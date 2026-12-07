@@ -1,12 +1,20 @@
 package com.dack.screentranslate.feature_anki.debug_sandbox;
 
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.widget.EditText;
 import android.widget.ScrollView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.work.WorkInfo;
+import androidx.work.WorkManager;
 
 import com.dack.screentranslate.common.model.Card;
 import com.dack.screentranslate.common.model.Deck;
@@ -17,11 +25,8 @@ import com.dack.screentranslate.common.model.enums.CardType;
 import com.dack.screentranslate.common.model.enums.Difficulty;
 import com.dack.screentranslate.common.utils.DataCallback;
 import com.dack.screentranslate.databinding.ActivityAnkiSandboxBinding;
-import com.dack.screentranslate.feature_anki.data.repository.CardRepository;
-import com.dack.screentranslate.feature_anki.data.repository.DeckRepository;
-import com.dack.screentranslate.feature_anki.data.repository.FlagRepository;
-import com.dack.screentranslate.feature_anki.data.repository.NoteRepository;
-import com.dack.screentranslate.feature_anki.data.repository.UserRepository;
+import com.dack.screentranslate.feature_anki.AnkiBackendFacade;
+import com.dack.screentranslate.feature_anki.worker.StudyReminderWorker;
 import com.google.firebase.Timestamp;
 
 import org.json.JSONException;
@@ -38,15 +43,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public class AnkiSandboxActivity extends AppCompatActivity {
 
+    private static final int REQUEST_POST_NOTIFICATIONS = 5001;
+
     private ActivityAnkiSandboxBinding binding;
-    private UserRepository userRepository;
-    private FlagRepository flagRepository;
-    private DeckRepository deckRepository;
-    private NoteRepository noteRepository;
-    private CardRepository cardRepository;
+    private AnkiBackendFacade ankiFacade;
 
     private final Map<String, Boolean> cardSuspendStates = new HashMap<>();
     private final Map<String, Note> studyNotesById = new HashMap<>();
@@ -62,15 +66,23 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         binding = ActivityAnkiSandboxBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
 
-        userRepository = new UserRepository();
-        flagRepository = new FlagRepository();
-        deckRepository = new DeckRepository();
-        noteRepository = new NoteRepository();
-        cardRepository = new CardRepository();
+        ankiFacade = AnkiBackendFacade.getInstance();
 
         setupListeners();
         renderCurrentStudyCard();
-        log("Anki Sandbox initialized. Default test user: " + textOf(binding.etUserId));
+        log("Anki Sandbox initialized via AnkiBackendFacade. Default test user: " + textOf(binding.etUserId));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode,
+                                           @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_POST_NOTIFICATIONS) {
+            boolean granted = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+            log("POST_NOTIFICATIONS permission " + (granted ? "GRANTED" : "DENIED") + ". Enqueueing reminder worker...");
+            enqueueImmediateReminderWorker();
+        }
     }
 
     private void setupListeners() {
@@ -106,6 +118,10 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         binding.btnStudyCorrect.setOnClickListener(v -> handleSubmitAnswer(true));
         binding.btnStudyWrong.setOnClickListener(v -> handleSubmitAnswer(false));
 
+        binding.btnTriggerReminderNow.setOnClickListener(v -> handleTriggerReminderNow());
+        binding.btnScheduleReminder.setOnClickListener(v -> handleSchedulePeriodicReminder());
+        binding.btnCancelReminder.setOnClickListener(v -> handleCancelPeriodicReminder());
+
         binding.btnClearConsole.setOnClickListener(v -> clearConsole());
     }
 
@@ -129,7 +145,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         );
 
         log("Seeding user + 3 default flags (Blue, Green, Red)...");
-        userRepository.createUserWithDefaultFlags(user, new DataCallback<User>() {
+        ankiFacade.createUserWithDefaultFlags(user, new DataCallback<User>() {
             @Override
             public void onSuccess(User result) {
                 binding.etUserId.setText(result.getId());
@@ -146,7 +162,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private void handleGetUserById() {
         String userId = textOf(binding.etUserId);
         log("Fetching user by ID: " + userId + "...");
-        userRepository.getUserById(userId, new DataCallback<User>() {
+        ankiFacade.getUserById(userId, new DataCallback<User>() {
             @Override
             public void onSuccess(User result) {
                 if (result == null) {
@@ -166,7 +182,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private void handleListFlags() {
         String userId = textOf(binding.etUserId);
         log("Listing flags for user: " + userId + "...");
-        flagRepository.getFlagsByUser(userId, new DataCallback<List<Flag>>() {
+        ankiFacade.getFlagsByUser(userId, new DataCallback<List<Flag>>() {
             @Override
             public void onSuccess(List<Flag> flags) {
                 log("SUCCESS getFlagsByUser (" + flags.size() + "):");
@@ -196,7 +212,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
 
         Flag flag = new Flag(null, userId, name, color, desc.isEmpty() ? null : desc, false, Timestamp.now());
         log("Creating custom flag '" + name + "' (" + color + ")...");
-        flagRepository.createFlag(flag, new DataCallback<Flag>() {
+        ankiFacade.createFlag(flag, new DataCallback<Flag>() {
             @Override
             public void onSuccess(Flag created) {
                 binding.etTargetFlagId.setText(created.getId());
@@ -223,7 +239,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         flag.setDescription(desc.isEmpty() ? null : desc);
 
         log("Updating flag [" + flagId + "]...");
-        flagRepository.updateFlag(flag, new DataCallback<Void>() {
+        ankiFacade.updateFlag(flag, new DataCallback<Void>() {
             @Override
             public void onSuccess(Void unused) {
                 log("SUCCESS updateFlag [" + flagId + "] -> name=" + name + ", color=" + color);
@@ -239,7 +255,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private void handleDeleteFlag() {
         String flagId = textOf(binding.etTargetFlagId);
         log("Deleting flag [" + flagId + "] (atomic card unlink + delete)...");
-        flagRepository.deleteFlag(flagId, new DataCallback<Void>() {
+        ankiFacade.deleteFlag(flagId, new DataCallback<Void>() {
             @Override
             public void onSuccess(Void unused) {
                 log("SUCCESS deleteFlag [" + flagId + "] (linked cards flag_id set to null)");
@@ -260,7 +276,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
 
         Deck deck = new Deck(null, userId, null, name, desc.isEmpty() ? null : desc, Timestamp.now());
         log("Creating root deck '" + name + "'...");
-        deckRepository.createDeck(deck, new DataCallback<Deck>() {
+        ankiFacade.createDeck(deck, new DataCallback<Deck>() {
             @Override
             public void onSuccess(Deck created) {
                 binding.etTargetDeckId.setText(created.getId());
@@ -287,7 +303,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
 
         Deck subDeck = new Deck(null, userId, parentDeckId, name, desc.isEmpty() ? null : desc, Timestamp.now());
         log("Creating sub-deck '" + name + "' under parent [" + parentDeckId + "]...");
-        deckRepository.createDeck(subDeck, new DataCallback<Deck>() {
+        ankiFacade.createDeck(subDeck, new DataCallback<Deck>() {
             @Override
             public void onSuccess(Deck created) {
                 log("SUCCESS createSubDeck:\n" + formatDeckJson(created));
@@ -303,7 +319,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private void handleListDecks() {
         String userId = textOf(binding.etUserId);
         log("Listing deck hierarchy for user: " + userId + "...");
-        deckRepository.getDecksByUser(userId, new DataCallback<List<Deck>>() {
+        ankiFacade.getDecksByUser(userId, new DataCallback<List<Deck>>() {
             @Override
             public void onSuccess(List<Deck> decks) {
                 log("SUCCESS getDecksByUser (" + decks.size() + "):");
@@ -378,7 +394,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         deck.setParentDeckId(newParentId.isEmpty() ? null : newParentId);
 
         log("Updating deck [" + deckId + "] -> name='" + name + "', parent=" + deck.getParentDeckId() + "...");
-        deckRepository.updateDeck(deck, new DataCallback<Void>() {
+        ankiFacade.updateDeck(deck, new DataCallback<Void>() {
             @Override
             public void onSuccess(Void unused) {
                 log("SUCCESS updateDeck [" + deckId + "]");
@@ -394,7 +410,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private void handleDeleteDeck() {
         String deckId = textOf(binding.etTargetDeckId);
         log("Recursively deleting deck [" + deckId + "] and all sub-decks...");
-        deckRepository.deleteDeck(deckId, new DataCallback<Void>() {
+        ankiFacade.deleteDeck(deckId, new DataCallback<Void>() {
             @Override
             public void onSuccess(Void unused) {
                 log("SUCCESS deleteDeck [" + deckId + "] (including all sub-decks)");
@@ -435,7 +451,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         );
 
         log("Creating note '" + word + "' in deck [" + deckId + "] with cardTypes=" + cardTypes + "...");
-        noteRepository.createNoteWithCards(note, cardTypes, new DataCallback<Note>() {
+        ankiFacade.createNoteWithCards(note, cardTypes, new DataCallback<Note>() {
             @Override
             public void onSuccess(Note created) {
                 binding.etTargetNoteId.setText(created.getId());
@@ -452,7 +468,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private void handleListNotesInDeck() {
         String deckId = textOf(binding.etTargetDeckId);
         log("Listing notes in deck [" + deckId + "]...");
-        noteRepository.getNotesByDeck(deckId, new DataCallback<List<Note>>() {
+        ankiFacade.getNotesByDeck(deckId, new DataCallback<List<Note>>() {
             @Override
             public void onSuccess(List<Note> notes) {
                 log("SUCCESS getNotesByDeck (" + notes.size() + "):");
@@ -493,7 +509,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         note.setExampleMeaning(exampleMeaning.isEmpty() ? null : exampleMeaning);
 
         log("Updating note [" + noteId + "]...");
-        noteRepository.updateNote(note, new DataCallback<Void>() {
+        ankiFacade.updateNote(note, new DataCallback<Void>() {
             @Override
             public void onSuccess(Void unused) {
                 log("SUCCESS updateNote [" + noteId + "] -> word='" + word + "', meaning='" + meaning + "'");
@@ -509,7 +525,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private void handleDeleteNoteCascade() {
         String noteId = textOf(binding.etTargetNoteId);
         log("Cascade deleting note [" + noteId + "] and all generated cards...");
-        noteRepository.deleteNoteCascade(noteId, new DataCallback<Void>() {
+        ankiFacade.deleteNoteCascade(noteId, new DataCallback<Void>() {
             @Override
             public void onSuccess(Void unused) {
                 log("SUCCESS deleteNoteCascade [" + noteId + "] (note + associated cards deleted)");
@@ -526,7 +542,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private void handleListCardsInDeck() {
         String deckId = textOf(binding.etTargetDeckId);
         log("Listing all cards in deck [" + deckId + "]...");
-        cardRepository.getCardsByDeck(deckId, new DataCallback<List<Card>>() {
+        ankiFacade.getCardsByDeck(deckId, new DataCallback<List<Card>>() {
             @Override
             public void onSuccess(List<Card> cards) {
                 logCardsList("getCardsByDeck", cards);
@@ -542,7 +558,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private void handleListCardsByNote() {
         String noteId = textOf(binding.etTargetNoteId);
         log("Listing cards for note [" + noteId + "]...");
-        cardRepository.getCardsByNote(noteId, new DataCallback<List<Card>>() {
+        ankiFacade.getCardsByNote(noteId, new DataCallback<List<Card>>() {
             @Override
             public void onSuccess(List<Card> cards) {
                 logCardsList("getCardsByNote", cards);
@@ -563,7 +579,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
             return;
         }
         log("Assigning flag [" + flagId + "] to card [" + cardId + "]...");
-        cardRepository.assignFlagToCard(cardId, flagId, new DataCallback<Void>() {
+        ankiFacade.assignFlagToCard(cardId, flagId, new DataCallback<Void>() {
             @Override
             public void onSuccess(Void unused) {
                 log("SUCCESS assignFlagToCard: card=" + cardId + ", flag_id=" + flagId);
@@ -579,7 +595,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private void handleRemoveFlagFromCard() {
         String cardId = textOf(binding.etTargetCardId);
         log("Removing flag from card [" + cardId + "]...");
-        cardRepository.assignFlagToCard(cardId, null, new DataCallback<Void>() {
+        ankiFacade.assignFlagToCard(cardId, null, new DataCallback<Void>() {
             @Override
             public void onSuccess(Void unused) {
                 log("SUCCESS removeFlagFromCard: card=" + cardId + ", flag_id=null");
@@ -597,7 +613,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         boolean currentSuspended = Boolean.TRUE.equals(cardSuspendStates.get(cardId));
         boolean nextSuspended = !currentSuspended;
         log("Toggling suspend for card [" + cardId + "] -> is_suspended=" + nextSuspended + "...");
-        cardRepository.toggleSuspendCard(cardId, nextSuspended, new DataCallback<Void>() {
+        ankiFacade.toggleSuspendCard(cardId, nextSuspended, new DataCallback<Void>() {
             @Override
             public void onSuccess(Void unused) {
                 cardSuspendStates.put(cardId, nextSuspended);
@@ -618,7 +634,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
             return;
         }
         log("Loading study queue for deck [" + deckId + "]...");
-        noteRepository.getNotesByDeck(deckId, new DataCallback<List<Note>>() {
+        ankiFacade.getNotesByDeck(deckId, new DataCallback<List<Note>>() {
             @Override
             public void onSuccess(List<Note> notes) {
                 studyNotesById.clear();
@@ -627,7 +643,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
                         studyNotesById.put(note.getId(), note);
                     }
                 }
-                cardRepository.getStudyQueue(
+                ankiFacade.getStudyQueue(
                         deckId,
                         User.DEFAULT_DAILY_NEW_LIMIT,
                         User.DEFAULT_DAILY_REVIEW_LIMIT,
@@ -672,7 +688,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         setStudyButtonsEnabled(false);
 
         log("Submitting difficulty=" + difficulty.name() + " (" + fixedDays + "d) for card [" + currentCard.getId() + "]...");
-        cardRepository.submitDifficultyReview(currentCard, difficulty, fixedDays, new DataCallback<Card>() {
+        ankiFacade.submitDifficultyReview(currentCard, difficulty, fixedDays, new DataCallback<Card>() {
             @Override
             public void onSuccess(Card updatedCard) {
                 studyActionInFlight = false;
@@ -712,7 +728,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         setStudyButtonsEnabled(false);
 
         log("Submitting answer=" + (isCorrect ? "CORRECT" : "WRONG") + " for card [" + currentCard.getId() + "]...");
-        cardRepository.submitAnswerReview(currentCard, isCorrect, new DataCallback<Card>() {
+        ankiFacade.submitAnswerReview(currentCard, isCorrect, new DataCallback<Card>() {
             @Override
             public void onSuccess(Card updatedCard) {
                 studyActionInFlight = false;
@@ -732,6 +748,56 @@ public class AnkiSandboxActivity extends AppCompatActivity {
                 renderCurrentStudyCard();
             }
         });
+    }
+
+    private void handleTriggerReminderNow() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            log("Requesting POST_NOTIFICATIONS permission...");
+            ActivityCompat.requestPermissions(
+                    this,
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS},
+                    REQUEST_POST_NOTIFICATIONS
+            );
+            return;
+        }
+        enqueueImmediateReminderWorker();
+    }
+
+    private void enqueueImmediateReminderWorker() {
+        String userId = textOf(binding.etUserId);
+        UUID workId = ankiFacade.triggerImmediateReminder(this, userId);
+        log("Enqueued OneTimeWorkRequest for StudyReminderWorker (userId=" + userId + ", workId=" + workId + ")");
+
+        WorkManager.getInstance(this)
+                .getWorkInfoByIdLiveData(workId)
+                .observe(this, workInfo -> {
+                    if (workInfo == null) {
+                        return;
+                    }
+                    WorkInfo.State state = workInfo.getState();
+                    if (state == WorkInfo.State.SUCCEEDED) {
+                        int dueCount = workInfo.getOutputData().getInt(StudyReminderWorker.KEY_DUE_COUNT, 0);
+                        log("StudyReminderWorker SUCCEEDED -> due_count=" + dueCount
+                                + (dueCount > 0 ? " (notification posted)" : " (no due cards, notification skipped)"));
+                    } else if (state == WorkInfo.State.FAILED) {
+                        log("StudyReminderWorker FAILED");
+                    } else {
+                        log("StudyReminderWorker state: " + state.name());
+                    }
+                });
+    }
+
+    private void handleSchedulePeriodicReminder() {
+        String userId = textOf(binding.etUserId);
+        UUID workId = ankiFacade.schedulePeriodicReminder(this, userId);
+        log("Scheduled periodic StudyReminderWorker every 12h (userId=" + userId + ", workId=" + workId + ")");
+    }
+
+    private void handleCancelPeriodicReminder() {
+        ankiFacade.cancelPeriodicReminder(this);
+        log("Cancelled periodic StudyReminderWorker.");
     }
 
     private void renderCurrentStudyCard() {

@@ -600,6 +600,45 @@
                     android:textAllCaps="false" />
             </LinearLayout>
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="6. Background Reminder Worker"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btnTriggerReminderNow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Trigger Study Reminder Now (OneTime)"
+                android:textAllCaps="false" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnScheduleReminder"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="Schedule (12h)"
+                    android:textAllCaps="false" />
+
+                <Button
+                    android:id="@+id/btnCancelReminder"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="Cancel Periodic"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
         </LinearLayout>
     </ScrollView>
 
