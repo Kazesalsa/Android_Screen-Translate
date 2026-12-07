@@ -14,6 +14,7 @@ import com.dack.screentranslate.common.model.Flag;
 import com.dack.screentranslate.common.model.Note;
 import com.dack.screentranslate.common.model.User;
 import com.dack.screentranslate.common.model.enums.CardType;
+import com.dack.screentranslate.common.model.enums.Difficulty;
 import com.dack.screentranslate.common.utils.DataCallback;
 import com.dack.screentranslate.databinding.ActivityAnkiSandboxBinding;
 import com.dack.screentranslate.feature_anki.data.repository.CardRepository;
@@ -27,8 +28,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -46,8 +49,12 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private CardRepository cardRepository;
 
     private final Map<String, Boolean> cardSuspendStates = new HashMap<>();
+    private final Map<String, Note> studyNotesById = new HashMap<>();
+    private final Deque<Card> studyQueue = new ArrayDeque<>();
+    private boolean studyActionInFlight = false;
     private final StringBuilder consoleBuffer = new StringBuilder();
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault());
+    private final SimpleDateFormat dateTimeFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault());
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -62,6 +69,7 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         cardRepository = new CardRepository();
 
         setupListeners();
+        renderCurrentStudyCard();
         log("Anki Sandbox initialized. Default test user: " + textOf(binding.etUserId));
     }
 
@@ -89,6 +97,14 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         binding.btnAssignFlagToCard.setOnClickListener(v -> handleAssignFlagToCard());
         binding.btnRemoveFlagFromCard.setOnClickListener(v -> handleRemoveFlagFromCard());
         binding.btnToggleSuspendCard.setOnClickListener(v -> handleToggleSuspendCard());
+
+        binding.btnLoadStudyQueue.setOnClickListener(v -> handleLoadStudyQueue());
+        binding.btnStudyAgain.setOnClickListener(v -> handleSubmitDifficulty(Difficulty.AGAIN, 0));
+        binding.btnStudyHard.setOnClickListener(v -> handleSubmitDifficulty(Difficulty.HARD, 1));
+        binding.btnStudyMedium.setOnClickListener(v -> handleSubmitDifficulty(Difficulty.MEDIUM, 3));
+        binding.btnStudyEasy.setOnClickListener(v -> handleSubmitDifficulty(Difficulty.EASY, 5));
+        binding.btnStudyCorrect.setOnClickListener(v -> handleSubmitAnswer(true));
+        binding.btnStudyWrong.setOnClickListener(v -> handleSubmitAnswer(false));
 
         binding.btnClearConsole.setOnClickListener(v -> clearConsole());
     }
@@ -593,6 +609,167 @@ public class AnkiSandboxActivity extends AppCompatActivity {
                 logError("toggleSuspendCard", e);
             }
         });
+    }
+
+    private void handleLoadStudyQueue() {
+        String deckId = textOf(binding.etTargetDeckId);
+        if (deckId.isEmpty()) {
+            log("ERROR loadStudyQueue: Set Target Deck ID first.");
+            return;
+        }
+        log("Loading study queue for deck [" + deckId + "]...");
+        noteRepository.getNotesByDeck(deckId, new DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> notes) {
+                studyNotesById.clear();
+                for (Note note : notes) {
+                    if (note.getId() != null) {
+                        studyNotesById.put(note.getId(), note);
+                    }
+                }
+                cardRepository.getStudyQueue(
+                        deckId,
+                        User.DEFAULT_DAILY_NEW_LIMIT,
+                        User.DEFAULT_DAILY_REVIEW_LIMIT,
+                        new DataCallback<List<Card>>() {
+                            @Override
+                            public void onSuccess(List<Card> cards) {
+                                studyQueue.clear();
+                                studyQueue.addAll(cards);
+                                log("SUCCESS loadStudyQueue: " + cards.size() + " due/new card(s) loaded.");
+                                renderCurrentStudyCard();
+                                Card top = studyQueue.peekFirst();
+                                if (top != null) {
+                                    log("Current top card:\n" + formatCardJson(top));
+                                }
+                            }
+
+                            @Override
+                            public void onError(Exception e) {
+                                logError("getStudyQueue", e);
+                            }
+                        }
+                );
+            }
+
+            @Override
+            public void onError(Exception e) {
+                logError("getNotesByDeck (study)", e);
+            }
+        });
+    }
+
+    private void handleSubmitDifficulty(Difficulty difficulty, int fixedDays) {
+        if (studyActionInFlight) {
+            return;
+        }
+        Card currentCard = studyQueue.peekFirst();
+        if (currentCard == null) {
+            log("Study queue is empty. Click 'Load Study Queue' first.");
+            return;
+        }
+        studyActionInFlight = true;
+        setStudyButtonsEnabled(false);
+
+        log("Submitting difficulty=" + difficulty.name() + " (" + fixedDays + "d) for card [" + currentCard.getId() + "]...");
+        cardRepository.submitDifficultyReview(currentCard, difficulty, fixedDays, new DataCallback<Card>() {
+            @Override
+            public void onSuccess(Card updatedCard) {
+                studyActionInFlight = false;
+                studyQueue.pollFirst();
+                boolean requeued = updatedCard.getDifficulty() == Difficulty.AGAIN && updatedCard.getInterval() == 0;
+                if (requeued) {
+                    studyQueue.addLast(updatedCard);
+                }
+                log("SUCCESS submitDifficultyReview [" + updatedCard.getId() + "] -> "
+                        + "status=" + updatedCard.getStatus().name()
+                        + ", difficulty=" + (updatedCard.getDifficulty() != null ? updatedCard.getDifficulty().name() : "null")
+                        + ", interval=" + updatedCard.getInterval() + "d"
+                        + ", dueDate=" + formatTimestamp(updatedCard.getDueDate())
+                        + (requeued ? " (re-queued for relearning)" : ""));
+                renderCurrentStudyCard();
+            }
+
+            @Override
+            public void onError(Exception e) {
+                studyActionInFlight = false;
+                logError("submitDifficultyReview", e);
+                renderCurrentStudyCard();
+            }
+        });
+    }
+
+    private void handleSubmitAnswer(boolean isCorrect) {
+        if (studyActionInFlight) {
+            return;
+        }
+        Card currentCard = studyQueue.peekFirst();
+        if (currentCard == null) {
+            log("Study queue is empty. Click 'Load Study Queue' first.");
+            return;
+        }
+        studyActionInFlight = true;
+        setStudyButtonsEnabled(false);
+
+        log("Submitting answer=" + (isCorrect ? "CORRECT" : "WRONG") + " for card [" + currentCard.getId() + "]...");
+        cardRepository.submitAnswerReview(currentCard, isCorrect, new DataCallback<Card>() {
+            @Override
+            public void onSuccess(Card updatedCard) {
+                studyActionInFlight = false;
+                studyQueue.pollFirst();
+                log("SUCCESS submitAnswerReview [" + updatedCard.getId() + "] -> "
+                        + "status=" + updatedCard.getStatus().name()
+                        + ", difficulty=" + (updatedCard.getDifficulty() != null ? updatedCard.getDifficulty().name() : "null")
+                        + ", interval=" + updatedCard.getInterval() + "d"
+                        + ", dueDate=" + formatTimestamp(updatedCard.getDueDate()));
+                renderCurrentStudyCard();
+            }
+
+            @Override
+            public void onError(Exception e) {
+                studyActionInFlight = false;
+                logError("submitAnswerReview", e);
+                renderCurrentStudyCard();
+            }
+        });
+    }
+
+    private void renderCurrentStudyCard() {
+        Card current = studyQueue.peekFirst();
+        if (current == null) {
+            binding.tvStudyCurrentCard.setText("Queue empty (0 remaining). Click 'Load Study Queue'.");
+            setStudyButtonsEnabled(false);
+            return;
+        }
+        Note note = studyNotesById.get(current.getNoteId());
+        String word = note != null ? note.getWord() : "(unknown note: " + current.getNoteId() + ")";
+        String meaning = note != null ? note.getMeaning() : "-";
+        String difficultyText = current.getDifficulty() != null ? current.getDifficulty().name() : "null";
+
+        String display = "Remaining: " + studyQueue.size()
+                + "\nCard ID: " + current.getId()
+                + "\nType: " + current.getCardType().name()
+                + "\nWord: " + word
+                + "\nMeaning: " + meaning
+                + "\nStatus: " + current.getStatus().name()
+                + " | Difficulty: " + difficultyText
+                + "\nInterval: " + current.getInterval() + "d"
+                + " | Due: " + formatTimestamp(current.getDueDate());
+        binding.tvStudyCurrentCard.setText(display);
+        setStudyButtonsEnabled(!studyActionInFlight);
+    }
+
+    private void setStudyButtonsEnabled(boolean enabled) {
+        binding.btnStudyAgain.setEnabled(enabled);
+        binding.btnStudyHard.setEnabled(enabled);
+        binding.btnStudyMedium.setEnabled(enabled);
+        binding.btnStudyEasy.setEnabled(enabled);
+        binding.btnStudyCorrect.setEnabled(enabled);
+        binding.btnStudyWrong.setEnabled(enabled);
+    }
+
+    private String formatTimestamp(@Nullable Timestamp timestamp) {
+        return timestamp != null ? dateTimeFormat.format(timestamp.toDate()) : "null";
     }
 
     private void logCardsList(String operation, List<Card> cards) {
