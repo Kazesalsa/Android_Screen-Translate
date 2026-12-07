@@ -289,6 +289,217 @@
                 android:text="Delete Deck (Recursive)"
                 android:textAllCaps="false" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="4. Notes &amp; Cards Section"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etNoteWord"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Word"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="ephemeral" />
+
+            <EditText
+                android:id="@+id/etNotePhonetic"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Phonetic"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="/ɪˈfem.ər.əl/" />
+
+            <EditText
+                android:id="@+id/etNotePartOfSpeech"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Part of Speech"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="adjective" />
+
+            <EditText
+                android:id="@+id/etNoteMeaning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Meaning"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="lasting for a very short time" />
+
+            <EditText
+                android:id="@+id/etNoteExample"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Example Sentence"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="Fame in the modern world is often ephemeral." />
+
+            <EditText
+                android:id="@+id/etNoteExampleMeaning"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Example Meaning"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="Danh tiếng trong thế giới hiện đại thường rất ngắn ngủi." />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <CheckBox
+                    android:id="@+id/cbFrontToBack"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:checked="true"
+                    android:text="F-&gt;B" />
+
+                <CheckBox
+                    android:id="@+id/cbBackToFront"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:checked="true"
+                    android:text="B-&gt;F" />
+
+                <CheckBox
+                    android:id="@+id/cbListening"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:checked="false"
+                    android:text="Listen" />
+            </LinearLayout>
+
+            <EditText
+                android:id="@+id/etTargetNoteId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Target Note ID (Update / Cards / Delete Cascade)"
+                android:inputType="text"
+                android:singleLine="true" />
+
+            <EditText
+                android:id="@+id/etTargetCardId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Target Card ID (Assign Flag / Suspend)"
+                android:inputType="text"
+                android:singleLine="true" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnCreateNoteWithCards"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="Create Note + Cards"
+                    android:textAllCaps="false" />
+
+                <Button
+                    android:id="@+id/btnListNotesInDeck"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="List Notes"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnUpdateNote"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="Update Note"
+                    android:textAllCaps="false" />
+
+                <Button
+                    android:id="@+id/btnDeleteNoteCascade"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="Delete Note Cascade"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnListCardsInDeck"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="List Deck Cards"
+                    android:textAllCaps="false" />
+
+                <Button
+                    android:id="@+id/btnListCardsByNote"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="List Note Cards"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnAssignFlagToCard"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="Assign Flag"
+                    android:textAllCaps="false" />
+
+                <Button
+                    android:id="@+id/btnRemoveFlagFromCard"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="Remove Flag"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnToggleSuspendCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Toggle Suspend Card"
+                android:textAllCaps="false" />
+
         </LinearLayout>
     </ScrollView>
 

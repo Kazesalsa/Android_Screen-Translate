@@ -8,13 +8,18 @@ import android.widget.ScrollView;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
+import com.dack.screentranslate.common.model.Card;
 import com.dack.screentranslate.common.model.Deck;
 import com.dack.screentranslate.common.model.Flag;
+import com.dack.screentranslate.common.model.Note;
 import com.dack.screentranslate.common.model.User;
+import com.dack.screentranslate.common.model.enums.CardType;
 import com.dack.screentranslate.common.utils.DataCallback;
 import com.dack.screentranslate.databinding.ActivityAnkiSandboxBinding;
+import com.dack.screentranslate.feature_anki.data.repository.CardRepository;
 import com.dack.screentranslate.feature_anki.data.repository.DeckRepository;
 import com.dack.screentranslate.feature_anki.data.repository.FlagRepository;
+import com.dack.screentranslate.feature_anki.data.repository.NoteRepository;
 import com.dack.screentranslate.feature_anki.data.repository.UserRepository;
 import com.google.firebase.Timestamp;
 
@@ -37,7 +42,10 @@ public class AnkiSandboxActivity extends AppCompatActivity {
     private UserRepository userRepository;
     private FlagRepository flagRepository;
     private DeckRepository deckRepository;
+    private NoteRepository noteRepository;
+    private CardRepository cardRepository;
 
+    private final Map<String, Boolean> cardSuspendStates = new HashMap<>();
     private final StringBuilder consoleBuffer = new StringBuilder();
     private final SimpleDateFormat timeFormat = new SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault());
 
@@ -50,6 +58,8 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         userRepository = new UserRepository();
         flagRepository = new FlagRepository();
         deckRepository = new DeckRepository();
+        noteRepository = new NoteRepository();
+        cardRepository = new CardRepository();
 
         setupListeners();
         log("Anki Sandbox initialized. Default test user: " + textOf(binding.etUserId));
@@ -69,6 +79,16 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         binding.btnListDecks.setOnClickListener(v -> handleListDecks());
         binding.btnUpdateDeck.setOnClickListener(v -> handleUpdateDeck());
         binding.btnDeleteDeck.setOnClickListener(v -> handleDeleteDeck());
+
+        binding.btnCreateNoteWithCards.setOnClickListener(v -> handleCreateNoteWithCards());
+        binding.btnListNotesInDeck.setOnClickListener(v -> handleListNotesInDeck());
+        binding.btnUpdateNote.setOnClickListener(v -> handleUpdateNote());
+        binding.btnDeleteNoteCascade.setOnClickListener(v -> handleDeleteNoteCascade());
+        binding.btnListCardsInDeck.setOnClickListener(v -> handleListCardsInDeck());
+        binding.btnListCardsByNote.setOnClickListener(v -> handleListCardsByNote());
+        binding.btnAssignFlagToCard.setOnClickListener(v -> handleAssignFlagToCard());
+        binding.btnRemoveFlagFromCard.setOnClickListener(v -> handleRemoveFlagFromCard());
+        binding.btnToggleSuspendCard.setOnClickListener(v -> handleToggleSuspendCard());
 
         binding.btnClearConsole.setOnClickListener(v -> clearConsole());
     }
@@ -372,6 +392,239 @@ public class AnkiSandboxActivity extends AppCompatActivity {
         });
     }
 
+    private void handleCreateNoteWithCards() {
+        String deckId = textOf(binding.etTargetDeckId);
+        String word = textOf(binding.etNoteWord);
+        String phonetic = textOf(binding.etNotePhonetic);
+        String partOfSpeech = textOf(binding.etNotePartOfSpeech);
+        String meaning = textOf(binding.etNoteMeaning);
+        String exampleSentence = textOf(binding.etNoteExample);
+        String exampleMeaning = textOf(binding.etNoteExampleMeaning);
+
+        List<CardType> cardTypes = collectSelectedCardTypes();
+        Timestamp now = Timestamp.now();
+        Note note = new Note(
+                null,
+                deckId,
+                word,
+                phonetic.isEmpty() ? null : phonetic,
+                partOfSpeech.isEmpty() ? null : partOfSpeech,
+                meaning,
+                exampleSentence.isEmpty() ? null : exampleSentence,
+                exampleMeaning.isEmpty() ? null : exampleMeaning,
+                null,
+                null,
+                now,
+                now
+        );
+
+        log("Creating note '" + word + "' in deck [" + deckId + "] with cardTypes=" + cardTypes + "...");
+        noteRepository.createNoteWithCards(note, cardTypes, new DataCallback<Note>() {
+            @Override
+            public void onSuccess(Note created) {
+                binding.etTargetNoteId.setText(created.getId());
+                log("SUCCESS createNoteWithCards:\n" + formatNoteJson(created));
+            }
+
+            @Override
+            public void onError(Exception e) {
+                logError("createNoteWithCards", e);
+            }
+        });
+    }
+
+    private void handleListNotesInDeck() {
+        String deckId = textOf(binding.etTargetDeckId);
+        log("Listing notes in deck [" + deckId + "]...");
+        noteRepository.getNotesByDeck(deckId, new DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> notes) {
+                log("SUCCESS getNotesByDeck (" + notes.size() + "):");
+                for (Note note : notes) {
+                    log(formatNoteJson(note));
+                }
+                if (!notes.isEmpty() && textOf(binding.etTargetNoteId).isEmpty()) {
+                    String firstId = notes.get(0).getId();
+                    if (firstId != null) {
+                        binding.etTargetNoteId.setText(firstId);
+                    }
+                }
+            }
+
+            @Override
+            public void onError(Exception e) {
+                logError("getNotesByDeck", e);
+            }
+        });
+    }
+
+    private void handleUpdateNote() {
+        String noteId = textOf(binding.etTargetNoteId);
+        String word = textOf(binding.etNoteWord);
+        String phonetic = textOf(binding.etNotePhonetic);
+        String partOfSpeech = textOf(binding.etNotePartOfSpeech);
+        String meaning = textOf(binding.etNoteMeaning);
+        String exampleSentence = textOf(binding.etNoteExample);
+        String exampleMeaning = textOf(binding.etNoteExampleMeaning);
+
+        Note note = new Note();
+        note.setId(noteId);
+        note.setWord(word);
+        note.setPhonetic(phonetic.isEmpty() ? null : phonetic);
+        note.setPartOfSpeech(partOfSpeech.isEmpty() ? null : partOfSpeech);
+        note.setMeaning(meaning);
+        note.setExampleSentence(exampleSentence.isEmpty() ? null : exampleSentence);
+        note.setExampleMeaning(exampleMeaning.isEmpty() ? null : exampleMeaning);
+
+        log("Updating note [" + noteId + "]...");
+        noteRepository.updateNote(note, new DataCallback<Void>() {
+            @Override
+            public void onSuccess(Void unused) {
+                log("SUCCESS updateNote [" + noteId + "] -> word='" + word + "', meaning='" + meaning + "'");
+            }
+
+            @Override
+            public void onError(Exception e) {
+                logError("updateNote", e);
+            }
+        });
+    }
+
+    private void handleDeleteNoteCascade() {
+        String noteId = textOf(binding.etTargetNoteId);
+        log("Cascade deleting note [" + noteId + "] and all generated cards...");
+        noteRepository.deleteNoteCascade(noteId, new DataCallback<Void>() {
+            @Override
+            public void onSuccess(Void unused) {
+                log("SUCCESS deleteNoteCascade [" + noteId + "] (note + associated cards deleted)");
+                binding.etTargetNoteId.setText("");
+            }
+
+            @Override
+            public void onError(Exception e) {
+                logError("deleteNoteCascade", e);
+            }
+        });
+    }
+
+    private void handleListCardsInDeck() {
+        String deckId = textOf(binding.etTargetDeckId);
+        log("Listing all cards in deck [" + deckId + "]...");
+        cardRepository.getCardsByDeck(deckId, new DataCallback<List<Card>>() {
+            @Override
+            public void onSuccess(List<Card> cards) {
+                logCardsList("getCardsByDeck", cards);
+            }
+
+            @Override
+            public void onError(Exception e) {
+                logError("getCardsByDeck", e);
+            }
+        });
+    }
+
+    private void handleListCardsByNote() {
+        String noteId = textOf(binding.etTargetNoteId);
+        log("Listing cards for note [" + noteId + "]...");
+        cardRepository.getCardsByNote(noteId, new DataCallback<List<Card>>() {
+            @Override
+            public void onSuccess(List<Card> cards) {
+                logCardsList("getCardsByNote", cards);
+            }
+
+            @Override
+            public void onError(Exception e) {
+                logError("getCardsByNote", e);
+            }
+        });
+    }
+
+    private void handleAssignFlagToCard() {
+        String cardId = textOf(binding.etTargetCardId);
+        String flagId = textOf(binding.etTargetFlagId);
+        if (flagId.isEmpty()) {
+            log("ERROR assignFlagToCard: Set Target Flag ID first (list or create a Flag).");
+            return;
+        }
+        log("Assigning flag [" + flagId + "] to card [" + cardId + "]...");
+        cardRepository.assignFlagToCard(cardId, flagId, new DataCallback<Void>() {
+            @Override
+            public void onSuccess(Void unused) {
+                log("SUCCESS assignFlagToCard: card=" + cardId + ", flag_id=" + flagId);
+            }
+
+            @Override
+            public void onError(Exception e) {
+                logError("assignFlagToCard", e);
+            }
+        });
+    }
+
+    private void handleRemoveFlagFromCard() {
+        String cardId = textOf(binding.etTargetCardId);
+        log("Removing flag from card [" + cardId + "]...");
+        cardRepository.assignFlagToCard(cardId, null, new DataCallback<Void>() {
+            @Override
+            public void onSuccess(Void unused) {
+                log("SUCCESS removeFlagFromCard: card=" + cardId + ", flag_id=null");
+            }
+
+            @Override
+            public void onError(Exception e) {
+                logError("removeFlagFromCard", e);
+            }
+        });
+    }
+
+    private void handleToggleSuspendCard() {
+        String cardId = textOf(binding.etTargetCardId);
+        boolean currentSuspended = Boolean.TRUE.equals(cardSuspendStates.get(cardId));
+        boolean nextSuspended = !currentSuspended;
+        log("Toggling suspend for card [" + cardId + "] -> is_suspended=" + nextSuspended + "...");
+        cardRepository.toggleSuspendCard(cardId, nextSuspended, new DataCallback<Void>() {
+            @Override
+            public void onSuccess(Void unused) {
+                cardSuspendStates.put(cardId, nextSuspended);
+                log("SUCCESS toggleSuspendCard: card=" + cardId + ", is_suspended=" + nextSuspended);
+            }
+
+            @Override
+            public void onError(Exception e) {
+                logError("toggleSuspendCard", e);
+            }
+        });
+    }
+
+    private void logCardsList(String operation, List<Card> cards) {
+        log("SUCCESS " + operation + " (" + cards.size() + "):");
+        for (Card card : cards) {
+            if (card.getId() != null) {
+                cardSuspendStates.put(card.getId(), card.isSuspended());
+            }
+            log(formatCardJson(card));
+        }
+        if (!cards.isEmpty() && textOf(binding.etTargetCardId).isEmpty()) {
+            String firstId = cards.get(0).getId();
+            if (firstId != null) {
+                binding.etTargetCardId.setText(firstId);
+            }
+        }
+    }
+
+    private List<CardType> collectSelectedCardTypes() {
+        List<CardType> types = new ArrayList<>();
+        if (binding.cbFrontToBack.isChecked()) {
+            types.add(CardType.FRONT_TO_BACK);
+        }
+        if (binding.cbBackToFront.isChecked()) {
+            types.add(CardType.BACK_TO_FRONT);
+        }
+        if (binding.cbListening.isChecked()) {
+            types.add(CardType.LISTENING);
+        }
+        return types;
+    }
+
     private String formatUserJson(User user) {
         JSONObject json = new JSONObject();
         try {
@@ -414,6 +667,44 @@ public class AnkiSandboxActivity extends AppCompatActivity {
             return json.toString();
         } catch (JSONException e) {
             return String.valueOf(deck.getId());
+        }
+    }
+
+    private String formatNoteJson(Note note) {
+        JSONObject json = new JSONObject();
+        try {
+            json.put("id", note.getId());
+            json.put("deck_id", note.getDeckId());
+            json.put("word", note.getWord());
+            json.put("phonetic", note.getPhonetic() != null ? note.getPhonetic() : JSONObject.NULL);
+            json.put("part_of_speech", note.getPartOfSpeech() != null ? note.getPartOfSpeech() : JSONObject.NULL);
+            json.put("meaning", note.getMeaning());
+            json.put("example_sentence", note.getExampleSentence() != null ? note.getExampleSentence() : JSONObject.NULL);
+            json.put("example_meaning", note.getExampleMeaning() != null ? note.getExampleMeaning() : JSONObject.NULL);
+            json.put("updated_at", note.getUpdatedAt() != null ? note.getUpdatedAt().toDate().toString() : JSONObject.NULL);
+            return json.toString(2);
+        } catch (JSONException e) {
+            return String.valueOf(note.getId());
+        }
+    }
+
+    private String formatCardJson(Card card) {
+        JSONObject json = new JSONObject();
+        try {
+            json.put("id", card.getId());
+            json.put("note_id", card.getNoteId());
+            json.put("deck_id", card.getDeckId());
+            json.put("flag_id", card.getFlagId() != null ? card.getFlagId() : JSONObject.NULL);
+            json.put("card_type", card.getCardType().name());
+            json.put("status", card.getStatus().name());
+            json.put("difficulty", card.getDifficulty() != null ? card.getDifficulty().name() : JSONObject.NULL);
+            json.put("is_suspended", card.isSuspended());
+            json.put("interval", card.getInterval());
+            json.put("last_reviewed_at", card.getLastReviewedAt() != null ? card.getLastReviewedAt().toDate().toString() : JSONObject.NULL);
+            json.put("due_date", card.getDueDate() != null ? card.getDueDate().toDate().toString() : JSONObject.NULL);
+            return json.toString(2);
+        } catch (JSONException e) {
+            return String.valueOf(card.getId());
         }
     }
 
