@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Anki Debug Sandbox"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="1. User &amp; Default Flags Seeding"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etUserId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="User ID"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="test_user_01" />
+
+            <EditText
+                android:id="@+id/etUsername"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Username"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="test_user_01" />
+
+            <EditText
+                android:id="@+id/etFullName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Full Name"
+                android:inputType="textPersonName"
+                android:singleLine="true"
+                android:text="Test User 01" />
+
+            <EditText
+                android:id="@+id/etEmail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Email"
+                android:inputType="textEmailAddress"
+                android:singleLine="true"
+                android:text="test_user_01@screentranslate.app" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnSeedUser"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="Seed User + Flags"
+                    android:textAllCaps="false" />
+
+                <Button
+                    android:id="@+id/btnGetUser"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="Get User By ID"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="2. Flags Section"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etFlagName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Flag Name"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="Purple" />
+
+            <EditText
+                android:id="@+id/etFlagColor"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Color Hex (e.g. #A855F7)"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="#A855F7" />
+
+            <EditText
+                android:id="@+id/etFlagDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Flag Description"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="Custom priority flag" />
+
+            <EditText
+                android:id="@+id/etTargetFlagId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Target Flag ID (Update / Delete)"
+                android:inputType="text"
+                android:singleLine="true" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnListFlags"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="List Flags"
+                    android:textAllCaps="false" />
+
+                <Button
+                    android:id="@+id/btnCreateFlag"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="Add Flag"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnUpdateFlag"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="Update Flag"
+                    android:textAllCaps="false" />
+
+                <Button
+                    android:id="@+id/btnDeleteFlag"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="Delete Flag"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="3. Decks Section"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <EditText
+                android:id="@+id/etRootDeckName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Root / Update Deck Name"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="English Root" />
+
+            <EditText
+                android:id="@+id/etSubDeckName"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Sub-Deck Name"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="Grammar Sub-Deck" />
+
+            <EditText
+                android:id="@+id/etDeckDesc"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Deck Description"
+                android:inputType="text"
+                android:singleLine="true"
+                android:text="Created from Anki Sandbox" />
+
+            <EditText
+                android:id="@+id/etTargetDeckId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="Target Deck ID (Parent / Update / Delete)"
+                android:inputType="text"
+                android:singleLine="true" />
+
+            <EditText
+                android:id="@+id/etUpdateParentDeckId"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="New Parent Deck ID (for Update, blank = root)"
+                android:inputType="text"
+                android:singleLine="true" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnCreateRootDeck"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="Create Root Deck"
+                    android:textAllCaps="false" />
+
+                <Button
+                    android:id="@+id/btnCreateSubDeck"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="Create Sub-Deck"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnListDecks"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:text="List Decks (Tree)"
+                    android:textAllCaps="false" />
+
+                <Button
+                    android:id="@+id/btnUpdateDeck"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:text="Update Deck"
+                    android:textAllCaps="false" />
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnDeleteDeck"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Delete Deck (Recursive)"
+                android:textAllCaps="false" />
+
+        </LinearLayout>
+    </ScrollView>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Console Log"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnClearConsole"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Clear"
+            android:textAllCaps="false" />
+    </LinearLayout>
+
+    <ScrollView
+        android:id="@+id/scrollConsole"
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:background="#111827"
+        android:nestedScrollingEnabled="true">
+
+        <TextView
+            android:id="@+id/tvConsoleLog"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:padding="10dp"
+            android:textColor="#E5E7EB"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+    </ScrollView>
+
+</LinearLayout>
