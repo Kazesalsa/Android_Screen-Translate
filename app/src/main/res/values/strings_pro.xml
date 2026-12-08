@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pro_upgrade_title">Nâng cấp gói Pro</string>
+    <string name="pro_status_free">Gói hiện tại: Miễn phí (Anh ↔ Việt)</string>
+    <string name="pro_status_active">Gói hiện tại: PRO (%1$s) • Hiệu lực đến %2$s</string>
+    <string name="pro_status_active_lifetime">Gói hiện tại: PRO (%1$s) • Vĩnh viễn</string>
+
+    <string name="pro_benefits_title">Quyền lợi gói Pro</string>
+    <string name="pro_benefits_detail">• Mở khóa nhận diện &amp; dịch đa ngôn ngữ (Nhật, Hàn, Trung, Pháp…)\n• Tải gói ngôn ngữ dịch offline trực tiếp trên máy\n• Thanh toán nhanh bằng VietQR động (PayOS)</string>
+
+    <string name="pro_select_plan_title">Chọn gói nâng cấp</string>
+    <string name="pro_plan_demo">Gói Dùng thử / Demo (7 ngày) — 2.000đ</string>
+    <string name="pro_plan_monthly">Gói Pro 1 Tháng (30 ngày) — 29.000đ</string>
+    <string name="pro_plan_yearly">Gói Pro 1 Năm (365 ngày) — 199.000đ</string>
+
+    <string name="pro_btn_create_qr">Thanh toán qua VietQR (PayOS)</string>
+    <string name="pro_qr_section_title">Quét mã VietQR để thanh toán</string>
+    <string name="pro_qr_polling_hint">Đang chờ chuyển khoản… Tự động kiểm tra mỗi 3 giây</string>
+    <string name="pro_label_amount">Số tiền:</string>
+    <string name="pro_label_account_number">Số tài khoản:</string>
+    <string name="pro_label_account_name">Chủ tài khoản:</string>
+    <string name="pro_label_transfer_content">Nội dung CK:</string>
+    <string name="pro_btn_copy">Sao chép</string>
+    <string name="pro_btn_open_payos">Mở trang thanh toán PayOS</string>
+    <string name="pro_btn_check_now">Kiểm tra giao dịch ngay</string>
+    <string name="pro_btn_cancel_order">Hủy giao dịch</string>
+
+    <string name="pro_msg_creating_order">Đang tạo mã VietQR trên PayOS…</string>
+    <string name="pro_msg_checking_status">Đang kiểm tra trạng thái thanh toán…</string>
+    <string name="pro_msg_not_paid_yet">Chưa ghi nhận tiền vào tài khoản. Vui lòng đợi vài giây sau khi chuyển khoản.</string>
+    <string name="pro_msg_paid_success">Thanh toán thành công! Tài khoản của bạn đã được nâng cấp lên PRO.</string>
+    <string name="pro_msg_order_cancelled">Giao dịch thanh toán đã bị hủy hoặc hết hạn.</string>
+    <string name="pro_msg_copied">Đã sao chép %1$s</string>
+</resources>
