@@ -23,6 +23,11 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".feature_overlay.service.ScreenTranslateService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+
     </application>
 
 </manifest>
