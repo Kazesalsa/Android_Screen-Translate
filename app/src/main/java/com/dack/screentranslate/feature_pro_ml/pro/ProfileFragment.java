@@ -16,12 +16,10 @@ import androidx.fragment.app.Fragment;
 
 import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.config.FirebaseConfig;
-import com.dack.screentranslate.common.config.FirestoreSeeder;
 import com.dack.screentranslate.common.contract.SubscriptionContract;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.feature_anki.AnkiBackendFacade;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
-import com.dack.screentranslate.feature_dictionary.data.local.model.DeckWithNoteCount;
 import com.dack.screentranslate.feature_dictionary.data.remote.RemoteSyncGateway;
 import com.dack.screentranslate.feature_dictionary.ui.HistoryActivity;
 import com.dack.screentranslate.feature_pro_ml.auth.LoginActivity;
@@ -31,15 +29,10 @@ import com.google.firebase.auth.FirebaseUser;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.List;
 import java.util.Locale;
 
 /**
- * Tab Hồ sơ &amp; Cài đặt chi tiết (TV2):
- * - Avatar chữ cái đầu tự động theo tên người dùng + nhãn FREE / PRO.
- * - 3 thẻ thống kê trực tiếp: số ngôn ngữ mở khóa, số từ vựng đã lưu (Room), hạn gói Pro.
- * - Banner nâng cấp Pro (PayOS VietQR) kèm mã đơn hàng gần nhất.
- * - Nhóm cài đặt: nhắc ôn tập Anki hằng ngày, lịch sử dịch, đồng bộ đám mây và đăng xuất có xác nhận.
+ * Tab Hồ sơ &amp; Cài đặt (TV2): thông tin tài khoản, gói PRO và cài đặt chính.
  */
 public class ProfileFragment extends Fragment {
 
@@ -49,17 +42,12 @@ public class ProfileFragment extends Fragment {
     private TextView tvProfileTierPill;
     private View layoutGuestAuthButtons;
 
-    private TextView tvStatLangCount;
-    private TextView tvStatVocabCount;
-    private TextView tvStatPlanExpiry;
-
     private TextView tvPlanStatus;
     private TextView tvLastOrder;
     private Button btnUpgradePro;
 
     private MaterialSwitch switchDailyReminder;
     private Button btnSyncCloud;
-    private Button btnSeedSample;
     private Button btnLogout;
 
     private SubscriptionManager subscriptionManager;
@@ -87,17 +75,12 @@ public class ProfileFragment extends Fragment {
         tvProfileTierPill = view.findViewById(R.id.tvProfileTierPill);
         layoutGuestAuthButtons = view.findViewById(R.id.layoutGuestAuthButtons);
 
-        tvStatLangCount = view.findViewById(R.id.tvStatLangCount);
-        tvStatVocabCount = view.findViewById(R.id.tvStatVocabCount);
-        tvStatPlanExpiry = view.findViewById(R.id.tvStatPlanExpiry);
-
         tvPlanStatus = view.findViewById(R.id.tvProfilePlanStatus);
         tvLastOrder = view.findViewById(R.id.tvProfileLastOrder);
         btnUpgradePro = view.findViewById(R.id.btnProfileUpgradePro);
 
         switchDailyReminder = view.findViewById(R.id.switchDailyReminder);
         btnSyncCloud = view.findViewById(R.id.btnProfileSyncCloud);
-        btnSeedSample = view.findViewById(R.id.btnProfileSeedSample);
         btnLogout = view.findViewById(R.id.btnProfileLogout);
 
         view.findViewById(R.id.btnProfileLogin).setOnClickListener(v ->
@@ -111,7 +94,6 @@ public class ProfileFragment extends Fragment {
 
         btnLogout.setOnClickListener(v -> confirmLogout());
         btnSyncCloud.setOnClickListener(v -> syncCloudNow());
-        btnSeedSample.setOnClickListener(v -> seedSampleFirestore());
 
         switchDailyReminder.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (suppressReminderSwitch) {
@@ -124,7 +106,7 @@ public class ProfileFragment extends Fragment {
             if (isChecked) {
                 AnkiBackendFacade.getInstance().schedulePeriodicReminder(requireContext(), userId);
                 Toast.makeText(requireContext(),
-                        "Đã bật nhắc ôn tập Anki hằng ngày.",
+                        "Đã bật nhắc ôn tập Anki.",
                         Toast.LENGTH_SHORT).show();
             } else {
                 AnkiBackendFacade.getInstance().cancelPeriodicReminder(requireContext());
@@ -133,8 +115,6 @@ public class ProfileFragment extends Fragment {
                         Toast.LENGTH_SHORT).show();
             }
         });
-
-        observeLocalVocabCount();
     }
 
     @Override
@@ -154,21 +134,6 @@ public class ProfileFragment extends Fragment {
                 // Giữ cache cục bộ
             }
         });
-    }
-
-    private void observeLocalVocabCount() {
-        DictionaryModule.getInstance(requireContext())
-                .getVocabRepository()
-                .observeDecksWithCount()
-                .observe(getViewLifecycleOwner(), (List<DeckWithNoteCount> decks) -> {
-                    int total = 0;
-                    if (decks != null) {
-                        for (DeckWithNoteCount item : decks) {
-                            total += item.getNoteCount();
-                        }
-                    }
-                    tvStatVocabCount.setText(String.valueOf(total));
-                });
     }
 
     private void refreshProfileUi() {
@@ -202,31 +167,26 @@ public class ProfileFragment extends Fragment {
     private void updatePlanUi() {
         boolean isPro = subscriptionManager.isPro();
         if (isPro) {
-            tvProfileTierPill.setText("PRO ★");
+            tvProfileTierPill.setText("PRO");
             tvProfileTierPill.setBackgroundResource(R.drawable.pro_badge_pill_pro);
             tvProfileTierPill.setTextColor(requireContext().getColor(R.color.brand_accent_pro_dark));
-            tvStatLangCount.setText("8 / 8");
-            btnUpgradePro.setText("Gia hạn / Xem gói PRO");
+            btnUpgradePro.setText("Gia hạn gói PRO");
 
             long expiresAt = subscriptionManager.getExpiresAtMillis();
             if (expiresAt > 0L) {
                 String fullDate = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
                         .format(new Date(expiresAt));
-                String shortDate = new SimpleDateFormat("dd/MM", Locale.getDefault())
-                        .format(new Date(expiresAt));
                 tvPlanStatus.setText(getString(
                         R.string.pro_status_active, subscriptionManager.getPlanCode(), fullDate));
-                tvStatPlanExpiry.setText(shortDate);
             } else {
                 tvPlanStatus.setText(getString(
                         R.string.pro_status_active_lifetime, subscriptionManager.getPlanCode()));
-                tvStatPlanExpiry.setText("∞");
             }
 
             long lastOrder = subscriptionManager.getLastOrderCode();
             if (lastOrder > 0L) {
                 tvLastOrder.setVisibility(View.VISIBLE);
-                tvLastOrder.setText("Mã giao dịch PayOS gần nhất: #" + lastOrder);
+                tvLastOrder.setText("Mã đơn gần nhất: #" + lastOrder);
             } else {
                 tvLastOrder.setVisibility(View.GONE);
             }
@@ -234,18 +194,16 @@ public class ProfileFragment extends Fragment {
             tvProfileTierPill.setText("FREE");
             tvProfileTierPill.setBackgroundResource(R.drawable.pro_badge_pill_free);
             tvProfileTierPill.setTextColor(requireContext().getColor(R.color.brand_primary_dark));
-            tvStatLangCount.setText("2 / 8");
-            tvStatPlanExpiry.setText("Free");
             tvPlanStatus.setText(R.string.pro_status_free);
             tvLastOrder.setVisibility(View.GONE);
-            btnUpgradePro.setText("Nâng cấp PRO chỉ từ 2.000đ");
+            btnUpgradePro.setText(R.string.pro_upgrade_title);
         }
     }
 
     private void confirmLogout() {
         new AlertDialog.Builder(requireContext())
-                .setTitle("Đăng xuất tài khoản?")
-                .setMessage("Dữ liệu từ điển cục bộ trên thiết bị vẫn được giữ lại.")
+                .setTitle("Đăng xuất?")
+                .setMessage("Dữ liệu từ điển cục bộ vẫn được giữ trên thiết bị.")
                 .setPositiveButton("Đăng xuất", (d, w) -> performLogout())
                 .setNegativeButton(R.string.common_cancel, null)
                 .show();
@@ -258,13 +216,13 @@ public class ProfileFragment extends Fragment {
             // Bỏ qua nếu Firebase chưa khởi tạo
         }
         subscriptionManager.clearLocalCache();
-        Toast.makeText(requireContext(), "Đã đăng xuất tài khoản.", Toast.LENGTH_SHORT).show();
+        Toast.makeText(requireContext(), "Đã đăng xuất.", Toast.LENGTH_SHORT).show();
         refreshProfileUi();
     }
 
     private void syncCloudNow() {
         btnSyncCloud.setEnabled(false);
-        btnSyncCloud.setText("Đang đồng bộ đám mây…");
+        btnSyncCloud.setText("Đang đồng bộ…");
         DictionaryModule.getInstance(requireContext()).getVocabRepository()
                 .syncNow(new RemoteSyncGateway.SyncCallback() {
                     @Override
@@ -275,7 +233,7 @@ public class ProfileFragment extends Fragment {
                         btnSyncCloud.setEnabled(true);
                         btnSyncCloud.setText(R.string.profile_btn_sync_cloud);
                         Toast.makeText(requireContext(),
-                                "Đồng bộ dữ liệu đám mây thành công!",
+                                "Đã đồng bộ dữ liệu.",
                                 Toast.LENGTH_SHORT).show();
                     }
 
@@ -291,33 +249,6 @@ public class ProfileFragment extends Fragment {
                                 Toast.LENGTH_SHORT).show();
                     }
                 });
-    }
-
-    private void seedSampleFirestore() {
-        btnSeedSample.setEnabled(false);
-        FirestoreSeeder.seedSampleData(new FirestoreSeeder.SeedCallback() {
-            @Override
-            public void onSuccess() {
-                if (!isAdded()) {
-                    return;
-                }
-                btnSeedSample.setEnabled(true);
-                Toast.makeText(requireContext(),
-                        "Đã khởi tạo dữ liệu mẫu trên Firestore!",
-                        Toast.LENGTH_SHORT).show();
-            }
-
-            @Override
-            public void onError(@NonNull Exception e) {
-                if (!isAdded()) {
-                    return;
-                }
-                btnSeedSample.setEnabled(true);
-                Toast.makeText(requireContext(),
-                        "Lỗi seed Firestore: " + e.getMessage(),
-                        Toast.LENGTH_SHORT).show();
-            }
-        });
     }
 
     @NonNull

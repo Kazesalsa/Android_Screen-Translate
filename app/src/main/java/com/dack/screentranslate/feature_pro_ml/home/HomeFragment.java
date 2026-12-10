@@ -30,7 +30,6 @@ import androidx.fragment.app.Fragment;
 import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.utils.PermissionHelper;
 import com.dack.screentranslate.common.utils.PrefsManager;
-import com.dack.screentranslate.feature_dictionary.ui.HistoryActivity;
 import com.dack.screentranslate.feature_overlay.service.ScreenTranslateService;
 import com.dack.screentranslate.feature_pro_ml.ml.MlKitTranslateManager;
 import com.dack.screentranslate.feature_pro_ml.pro.ProUpgradeActivity;
@@ -54,16 +53,16 @@ public class HomeFragment extends Fragment {
 
     private static final String[] LANG_CODES = {"en", "vi", "ja", "ko", "zh", "fr", "de", "es"};
     private static final String[] LANG_LABELS = {
-            "🇬🇧 Tiếng Anh", "🇻🇳 Tiếng Việt", "🇯🇵 Tiếng Nhật", "🇰🇷 Tiếng Hàn",
-            "🇨🇳 Tiếng Trung", "🇫🇷 Tiếng Pháp", "🇩🇪 Tiếng Đức", "🇪🇸 Tây Ban Nha"
+            "Tiếng Anh", "Tiếng Việt", "Tiếng Nhật", "Tiếng Hàn",
+            "Tiếng Trung", "Tiếng Pháp", "Tiếng Đức", "Tây Ban Nha"
     };
 
     private static final String[][] LANG_PRESETS = {
-            {"en", "vi", "🇬🇧 Anh → Việt"},
-            {"vi", "en", "🇻🇳 Việt → Anh"},
-            {"ja", "vi", "🇯🇵 Nhật → Việt"},
-            {"ko", "vi", "🇰🇷 Hàn → Việt"},
-            {"zh", "vi", "🇨🇳 Trung → Việt"}
+            {"en", "vi", "Anh → Việt"},
+            {"vi", "en", "Việt → Anh"},
+            {"ja", "vi", "Nhật → Việt"},
+            {"ko", "vi", "Hàn → Việt"},
+            {"zh", "vi", "Trung → Việt"}
     };
 
     private PrefsManager prefsManager;
@@ -293,13 +292,8 @@ public class HomeFragment extends Fragment {
     }
 
     private void bindEvents(@NonNull View root) {
-        View.OnClickListener openProListener = v ->
-                startActivity(new Intent(requireContext(), ProUpgradeActivity.class));
-        tvTierBadge.setOnClickListener(openProListener);
-        root.findViewById(R.id.cardHomeUpgradePro).setOnClickListener(openProListener);
-
-        root.findViewById(R.id.cardHomeHistory).setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), HistoryActivity.class)));
+        tvTierBadge.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), ProUpgradeActivity.class)));
 
         root.findViewById(R.id.rowPermOverlay).setOnClickListener(v -> {
             if (!PermissionHelper.hasOverlayPermission(requireContext())) {
@@ -406,7 +400,7 @@ public class HomeFragment extends Fragment {
     private void refreshTierAndSelections() {
         boolean isPro = subscriptionManager.isPro();
         if (isPro) {
-            tvTierBadge.setText("PRO ★");
+            tvTierBadge.setText("PRO");
             tvTierBadge.setBackgroundResource(R.drawable.pro_badge_pill_pro);
             tvTierBadge.setTextColor(requireContext().getColor(R.color.brand_accent_pro_dark));
         } else {
@@ -418,7 +412,7 @@ public class HomeFragment extends Fragment {
         List<String> labels = new ArrayList<>();
         for (int i = 0; i < LANG_CODES.length; i++) {
             boolean allowed = SubscriptionManager.isLanguageAllowedForTier(isPro, LANG_CODES[i]);
-            labels.add(allowed ? LANG_LABELS[i] : LANG_LABELS[i] + " 🔒");
+            labels.add(allowed ? LANG_LABELS[i] : LANG_LABELS[i] + " (PRO)");
         }
 
         suppressSpinnerEvents = true;
@@ -453,7 +447,7 @@ public class HomeFragment extends Fragment {
                     && SubscriptionManager.isLanguageAllowedForTier(isPro, dst);
 
             Chip chip = new Chip(requireContext());
-            chip.setText(allowed ? preset[2] : preset[2] + " 🔒");
+            chip.setText(allowed ? preset[2] : preset[2] + " (PRO)");
             chip.setOnClickListener(v -> {
                 if (!allowed) {
                     promptUpgradeForProLanguage(preset[2]);
@@ -538,7 +532,7 @@ public class HomeFragment extends Fragment {
                 btnPrepareModel.setEnabled(true);
                 progressModelDownload.setVisibility(View.GONE);
                 tvModelStatus.setTextColor(requireContext().getColor(R.color.status_success));
-                tvModelStatus.setText("✓ Đã sẵn sàng dịch offline: "
+                tvModelStatus.setText("Đã tải gói offline: "
                         + source.toUpperCase(Locale.ROOT) + " → " + target.toUpperCase(Locale.ROOT));
                 Toast.makeText(requireContext(), "Gói ngôn ngữ đã sẵn sàng trên thiết bị!", Toast.LENGTH_SHORT).show();
             }

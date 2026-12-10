@@ -450,13 +450,12 @@ public class ProUpgradeActivity extends AppCompatActivity {
                 : "Vĩnh viễn";
 
         new AlertDialog.Builder(this)
-                .setTitle("🎉 Nâng cấp PRO thành công!")
-                .setMessage("Gói kích hoạt: " + plan.title
-                        + "\nMã đơn PayOS: #" + orderCode
-                        + "\nSố tiền đã nhận: " + formatVnd(paidAmount)
-                        + "\nHiệu lực đến: " + expiryText
-                        + "\n\nToàn bộ ngôn ngữ Nhật, Hàn, Trung, Pháp, Đức, Tây Ban Nha đã được mở khóa!")
-                .setPositiveButton("Bắt đầu sử dụng", (d, w) -> finish())
+                .setTitle("Nâng cấp PRO thành công")
+                .setMessage("Gói: " + plan.title
+                        + "\nMã đơn: #" + orderCode
+                        + "\nSố tiền: " + formatVnd(paidAmount)
+                        + "\nHết hạn: " + expiryText)
+                .setPositiveButton("Đóng", (d, w) -> finish())
                 .show();
     }
 
