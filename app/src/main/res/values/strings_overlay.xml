@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="overlay_bubble_desc">Nút nổi dịch màn hình</string>
+    <string name="overlay_action_full">Cả màn</string>
+    <string name="overlay_action_region">Chọn vùng</string>
+    <string name="overlay_action_auto_on">Tự động: TẮT</string>
+    <string name="overlay_action_auto_off">Tự động: BẬT</string>
+    <string name="overlay_action_clear">Ẩn dịch</string>
+    <string name="overlay_action_stop">Tắt</string>
+    <string name="overlay_region_hint">Kéo tay khoanh vùng chữ cần dịch (chạm nhẹ để hủy)</string>
+    <string name="overlay_tap_to_save_hint">Chạm vào khối bản dịch để lưu từ mới • ✕ Ẩn</string>
+</resources>

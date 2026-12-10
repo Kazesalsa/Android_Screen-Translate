@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Screen Translate</string>
+    <string name="nav_home">Trang chủ</string>
+    <string name="nav_dictionary">Từ điển</string>
+    <string name="nav_study">Học Anki</string>
+    <string name="nav_profile">Hồ sơ</string>
+    <string name="common_cancel">Hủy</string>
+    <string name="common_save">Lưu</string>
+    <string name="common_delete">Xóa</string>
+    <string name="common_close">Đóng</string>
+    <string name="common_ok">Đồng ý</string>
+</resources>

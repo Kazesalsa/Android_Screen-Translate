@@ -1,76 +1,125 @@
 package com.dack.screentranslate.common.main;
 
-import android.content.Intent;
 import android.os.Bundle;
-import android.view.Gravity;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.TextView;
 
+import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentTransaction;
 
-import com.dack.screentranslate.common.config.FirestoreSeeder;
-import com.dack.screentranslate.feature_anki.debug_sandbox.AnkiSandboxActivity;
+import com.dack.screentranslate.R;
+import com.dack.screentranslate.feature_anki.ui.StudyFragment;
+import com.dack.screentranslate.feature_dictionary.DictionaryModule;
+import com.dack.screentranslate.feature_dictionary.ui.DictionaryFragment;
+import com.dack.screentranslate.feature_pro_ml.home.HomeFragment;
+import com.dack.screentranslate.feature_pro_ml.ml.MlKitTranslateManager;
+import com.dack.screentranslate.feature_pro_ml.pro.ProfileFragment;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
 
+/**
+ * Màn hình chính chứa thanh điều hướng 4 tab:
+ * Trang chủ (TV2 + TV1) · Từ điển (TV3) · Học Anki (TV4) · Hồ sơ (TV2).
+ */
 public class MainActivity extends AppCompatActivity {
 
-    private TextView statusTextView;
-    private Button seedButton;
+    private static final String KEY_SELECTED_TAB = "selected_tab_id";
+    private static final String TAG_HOME = "tab_home";
+    private static final String TAG_DICTIONARY = "tab_dictionary";
+    private static final String TAG_STUDY = "tab_study";
+    private static final String TAG_PROFILE = "tab_profile";
+
+    private BottomNavigationView bottomNavigationView;
+    private MlKitTranslateManager sharedTranslator;
+
+    @IdRes
+    private int currentTabId = R.id.nav_home;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setContentView(R.layout.common_activity_main);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setGravity(Gravity.CENTER);
-        root.setPadding(48, 48, 48, 48);
+        // Nối bộ dịch ML Kit (TV2) vào DictionaryModule (TV3) để tra từ có dịch fallback offline
+        sharedTranslator = new MlKitTranslateManager();
+        DictionaryModule.getInstance(this).registerWordTranslator(sharedTranslator);
 
-        statusTextView = new TextView(this);
-        statusTextView.setText("Đang kết nối và khởi tạo dữ liệu mẫu trên Cloud Firestore...");
-        statusTextView.setGravity(Gravity.CENTER);
-        statusTextView.setTextSize(16f);
+        bottomNavigationView = findViewById(R.id.bottomNavigationView);
+        bottomNavigationView.setOnItemSelectedListener(item -> {
+            switchTab(item.getItemId());
+            return true;
+        });
 
-        seedButton = new Button(this);
-        seedButton.setText("Seed lại dữ liệu mẫu");
-        seedButton.setOnClickListener(v -> runSeed());
-
-        Button sandboxButton = new Button(this);
-        sandboxButton.setText("Mở Anki Debug Sandbox");
-        sandboxButton.setOnClickListener(v -> startActivity(new Intent(this, AnkiSandboxActivity.class)));
-
-        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        btnParams.topMargin = 32;
-
-        root.addView(statusTextView);
-        root.addView(seedButton, btnParams);
-        root.addView(sandboxButton, btnParams);
-        setContentView(root);
-
-        runSeed();
+        if (savedInstanceState != null) {
+            currentTabId = savedInstanceState.getInt(KEY_SELECTED_TAB, R.id.nav_home);
+        }
+        bottomNavigationView.setSelectedItemId(currentTabId);
+        switchTab(currentTabId);
     }
 
-    private void runSeed() {
-        seedButton.setEnabled(false);
-        statusTextView.setText("Đang ghi 5 collection (users, flags, decks, notes, cards)...");
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putInt(KEY_SELECTED_TAB, currentTabId);
+    }
 
-        FirestoreSeeder.seedSampleData(new FirestoreSeeder.SeedCallback() {
-            @Override
-            public void onSuccess() {
-                statusTextView.setText("Thành công! Đã tạo 5 collection mẫu trên Cloud Firestore:\nusers, flags, decks, notes, cards.");
-                seedButton.setEnabled(true);
-            }
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        if (sharedTranslator != null) {
+            DictionaryModule.getInstance(this).registerWordTranslator(null);
+            sharedTranslator.close();
+            sharedTranslator = null;
+        }
+    }
 
-            @Override
-            public void onError(@NonNull Exception e) {
-                statusTextView.setText("Lỗi ghi Firestore:\n" + e.getMessage());
-                seedButton.setEnabled(true);
+    private void switchTab(@IdRes int tabId) {
+        currentTabId = tabId;
+        String targetTag = resolveTag(tabId);
+
+        FragmentTransaction tx = getSupportFragmentManager().beginTransaction();
+        for (Fragment existing : getSupportFragmentManager().getFragments()) {
+            if (existing != null && existing.isAdded() && !targetTag.equals(existing.getTag())) {
+                tx.hide(existing);
             }
-        });
+        }
+
+        Fragment target = getSupportFragmentManager().findFragmentByTag(targetTag);
+        if (target == null) {
+            target = createFragmentForTab(tabId);
+            tx.add(R.id.mainFragmentContainer, target, targetTag);
+        } else {
+            tx.show(target);
+        }
+        tx.commitAllowingStateLoss();
+    }
+
+    @NonNull
+    private String resolveTag(@IdRes int tabId) {
+        if (tabId == R.id.nav_dictionary) {
+            return TAG_DICTIONARY;
+        }
+        if (tabId == R.id.nav_study) {
+            return TAG_STUDY;
+        }
+        if (tabId == R.id.nav_profile) {
+            return TAG_PROFILE;
+        }
+        return TAG_HOME;
+    }
+
+    @NonNull
+    private Fragment createFragmentForTab(@IdRes int tabId) {
+        if (tabId == R.id.nav_dictionary) {
+            return new DictionaryFragment();
+        }
+        if (tabId == R.id.nav_study) {
+            return new StudyFragment();
+        }
+        if (tabId == R.id.nav_profile) {
+            return new ProfileFragment();
+        }
+        return new HomeFragment();
     }
 }

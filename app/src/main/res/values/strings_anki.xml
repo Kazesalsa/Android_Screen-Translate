@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="anki_title">Học Flashcard Anki (SRS)</string>
+    <string name="anki_subtitle">Lặp lại ngắt quãng giúp ghi nhớ từ vựng dài hạn</string>
+    <string name="anki_btn_new_deck">+ Tạo bộ thẻ</string>
+    <string name="anki_btn_refresh">Làm mới</string>
+    <string name="anki_btn_test_reminder">Thử nhắc học</string>
+    <string name="anki_btn_study_now">Học ngay</string>
+    <string name="anki_empty_decks">Chưa có bộ thẻ nào.\nHãy bấm “+ Tạo bộ thẻ” hoặc lưu từ mới từ màn hình dịch!</string>
+
+    <string name="anki_session_title">Ôn tập Flashcard</string>
+    <string name="anki_btn_show_answer">Hiện đáp án (Lật thẻ)</string>
+    <string name="anki_btn_speak">🔊 Nghe phát âm</string>
+    <string name="anki_btn_flag">Gắn cờ</string>
+    <string name="anki_btn_suspend">Tạm ẩn</string>
+    <string name="anki_rate_again">Quên\n(Học lại)</string>
+    <string name="anki_rate_hard">Khó\n(1 ngày)</string>
+    <string name="anki_rate_medium">Tốt\n(3 ngày)</string>
+    <string name="anki_rate_easy">Dễ\n(7 ngày)</string>
+    <string name="anki_session_done_title">🎉 Hoàn thành phiên ôn tập!</string>
+    <string name="anki_session_done_desc">Bạn đã ôn xong toàn bộ thẻ đến hạn trong bộ thẻ này.</string>
+    <string name="anki_btn_back_decks">Quay về danh sách bộ thẻ</string>
+</resources>

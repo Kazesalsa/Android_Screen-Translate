@@ -1,0 +1,200 @@
+package com.dack.screentranslate.feature_overlay.view;
+
+import android.content.Context;
+import android.graphics.PixelFormat;
+import android.view.ContextThemeWrapper;
+import android.view.Gravity;
+import android.view.LayoutInflater;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.Button;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.dack.screentranslate.R;
+
+/**
+ * Điều khiển nút nổi (Floating Bubble) kéo thả trên mọi ứng dụng bằng {@link WindowManager} (TV1).
+ * Chạm vào nút nổi để mở/đóng menu thao tác: Dịch cả màn hình, Chọn vùng, Auto-Translate, Ẩn dịch, Tắt.
+ */
+public class FloatingBubbleController {
+
+    private static final int CLICK_DRAG_THRESHOLD_PX = 14;
+
+    public interface BubbleActionListener {
+        void onCaptureFullScreen();
+
+        void onStartRegionSelect();
+
+        void onToggleAutoTranslate();
+
+        void onClearTranslationOverlay();
+
+        void onStopService();
+    }
+
+    private final Context themedContext;
+    private final WindowManager windowManager;
+    private final BubbleActionListener listener;
+
+    @Nullable
+    private View rootView;
+    @Nullable
+    private View menuLayout;
+    @Nullable
+    private Button btnAuto;
+    @Nullable
+    private WindowManager.LayoutParams layoutParams;
+    private boolean isShowing = false;
+    private boolean isMenuExpanded = false;
+
+    public FloatingBubbleController(@NonNull Context serviceContext,
+                                    @NonNull BubbleActionListener listener) {
+        this.themedContext = new ContextThemeWrapper(
+                serviceContext,
+                com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar
+        );
+        this.windowManager = (WindowManager) serviceContext.getSystemService(Context.WINDOW_SERVICE);
+        this.listener = listener;
+    }
+
+    public void show() {
+        if (isShowing || windowManager == null) {
+            return;
+        }
+
+        rootView = LayoutInflater.from(themedContext).inflate(R.layout.overlay_floating_bubble, null);
+        View bubbleMain = rootView.findViewById(R.id.btnBubbleMain);
+        menuLayout = rootView.findViewById(R.id.layoutBubbleMenu);
+        btnAuto = rootView.findViewById(R.id.btnOverlayAuto);
+
+        rootView.findViewById(R.id.btnOverlayFull).setOnClickListener(v -> {
+            collapseMenu();
+            listener.onCaptureFullScreen();
+        });
+        rootView.findViewById(R.id.btnOverlayRegion).setOnClickListener(v -> {
+            collapseMenu();
+            listener.onStartRegionSelect();
+        });
+        btnAuto.setOnClickListener(v -> {
+            collapseMenu();
+            listener.onToggleAutoTranslate();
+        });
+        rootView.findViewById(R.id.btnOverlayClear).setOnClickListener(v -> {
+            collapseMenu();
+            listener.onClearTranslationOverlay();
+        });
+        rootView.findViewById(R.id.btnOverlayStop).setOnClickListener(v -> {
+            collapseMenu();
+            listener.onStopService();
+        });
+
+        layoutParams = new WindowManager.LayoutParams(
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+                PixelFormat.TRANSLUCENT
+        );
+        layoutParams.gravity = Gravity.TOP | Gravity.START;
+        layoutParams.x = 16;
+        layoutParams.y = 260;
+
+        attachDragHandler(bubbleMain);
+
+        windowManager.addView(rootView, layoutParams);
+        isShowing = true;
+    }
+
+    public void updateAutoState(boolean autoTranslating) {
+        if (btnAuto != null) {
+            btnAuto.setText(autoTranslating
+                    ? R.string.overlay_action_auto_off
+                    : R.string.overlay_action_auto_on);
+        }
+    }
+
+    /**
+     * Tạm ẩn nút nổi ngay trước khi chụp màn hình để ảnh OCR không bị dính giao diện nút nổi.
+     */
+    public void setTemporarilyHidden(boolean hidden) {
+        if (rootView != null) {
+            rootView.setVisibility(hidden ? View.INVISIBLE : View.VISIBLE);
+        }
+    }
+
+    public void collapseMenu() {
+        isMenuExpanded = false;
+        if (menuLayout != null) {
+            menuLayout.setVisibility(View.GONE);
+        }
+    }
+
+    public void dismiss() {
+        if (!isShowing || rootView == null || windowManager == null) {
+            return;
+        }
+        try {
+            windowManager.removeView(rootView);
+        } catch (IllegalArgumentException ignored) {
+            // Đã gỡ trước đó
+        }
+        rootView = null;
+        menuLayout = null;
+        btnAuto = null;
+        isShowing = false;
+        isMenuExpanded = false;
+    }
+
+    private void toggleMenu() {
+        isMenuExpanded = !isMenuExpanded;
+        if (menuLayout != null) {
+            menuLayout.setVisibility(isMenuExpanded ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void attachDragHandler(@NonNull View dragView) {
+        dragView.setOnTouchListener(new View.OnTouchListener() {
+            private int initialX;
+            private int initialY;
+            private float initialTouchX;
+            private float initialTouchY;
+            private boolean dragged;
+
+            @Override
+            public boolean onTouch(View v, MotionEvent event) {
+                if (layoutParams == null || rootView == null || windowManager == null) {
+                    return false;
+                }
+                switch (event.getAction()) {
+                    case MotionEvent.ACTION_DOWN:
+                        initialX = layoutParams.x;
+                        initialY = layoutParams.y;
+                        initialTouchX = event.getRawX();
+                        initialTouchY = event.getRawY();
+                        dragged = false;
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        int dx = Math.round(event.getRawX() - initialTouchX);
+                        int dy = Math.round(event.getRawY() - initialTouchY);
+                        if (Math.abs(dx) > CLICK_DRAG_THRESHOLD_PX || Math.abs(dy) > CLICK_DRAG_THRESHOLD_PX) {
+                            dragged = true;
+                        }
+                        layoutParams.x = Math.max(0, initialX + dx);
+                        layoutParams.y = Math.max(0, initialY + dy);
+                        windowManager.updateViewLayout(rootView, layoutParams);
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (!dragged) {
+                            toggleMenu();
+                        }
+                        return true;
+                    default:
+                        return false;
+                }
+            }
+        });
+    }
+}
