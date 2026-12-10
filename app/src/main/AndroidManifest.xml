@@ -28,6 +28,10 @@
             android:exported="false"
             android:launchMode="singleTop" />
 
+        <activity
+            android:name=".feature_anki.debug_sandbox.AnkiSandboxActivity"
+            android:exported="false" />
+
         <service
             android:name=".feature_overlay.service.ScreenTranslateService"
             android:exported="false"

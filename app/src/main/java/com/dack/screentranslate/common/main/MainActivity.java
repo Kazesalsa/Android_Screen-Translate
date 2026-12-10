@@ -1,5 +1,6 @@
 package com.dack.screentranslate.common.main;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.widget.Button;
@@ -11,6 +12,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.dack.screentranslate.common.config.FirestoreSeeder;
+import com.dack.screentranslate.feature_anki.debug_sandbox.AnkiSandboxActivity;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -35,6 +37,10 @@ public class MainActivity extends AppCompatActivity {
         seedButton.setText("Seed lại dữ liệu mẫu");
         seedButton.setOnClickListener(v -> runSeed());
 
+        Button sandboxButton = new Button(this);
+        sandboxButton.setText("Mở Anki Debug Sandbox");
+        sandboxButton.setOnClickListener(v -> startActivity(new Intent(this, AnkiSandboxActivity.class)));
+
         LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
@@ -43,6 +49,7 @@ public class MainActivity extends AppCompatActivity {
 
         root.addView(statusTextView);
         root.addView(seedButton, btnParams);
+        root.addView(sandboxButton, btnParams);
         setContentView(root);
 
         runSeed();
