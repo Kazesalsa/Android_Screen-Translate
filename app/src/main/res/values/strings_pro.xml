@@ -1,78 +1,108 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Pro Upgrade & PayOS -->
-    <string name="pro_upgrade_title">Nâng cấp gói Pro</string>
+    <string name="pro_upgrade_title">Screen Translate PRO</string>
+    <string name="pro_upgrade_subtitle">Mở khóa nhận diện OCR &amp; dịch đa ngôn ngữ không giới hạn</string>
     <string name="pro_status_free">Gói hiện tại: Miễn phí (Anh ↔ Việt)</string>
-    <string name="pro_status_active">Gói hiện tại: PRO (%1$s) • Hiệu lực đến %2$s</string>
-    <string name="pro_status_active_lifetime">Gói hiện tại: PRO (%1$s) • Vĩnh viễn</string>
+    <string name="pro_status_active">PRO (%1$s) • Hiệu lực đến %2$s</string>
+    <string name="pro_status_active_lifetime">PRO (%1$s) • Vĩnh viễn</string>
 
+    <string name="pro_compare_title">So sánh gói Free và PRO</string>
     <string name="pro_benefits_title">Quyền lợi gói Pro</string>
-    <string name="pro_benefits_detail">• Mở khóa nhận diện &amp; dịch đa ngôn ngữ (Nhật, Hàn, Trung, Pháp…)\n• Tải gói ngôn ngữ dịch offline trực tiếp trên máy\n• Thanh toán nhanh bằng VietQR động (PayOS)</string>
+    <string name="pro_benefits_detail">• Mở khóa nhận diện &amp; dịch đa ngôn ngữ (Nhật, Hàn, Trung, Pháp, Đức, TBN)\n• Tải gói ngôn ngữ dịch offline trực tiếp trên thiết bị\n• Đồng bộ trạng thái Pro &amp; biên lai thanh toán trên Cloud Firestore</string>
 
     <string name="pro_select_plan_title">Chọn gói nâng cấp</string>
-    <string name="pro_plan_demo">Gói Dùng thử / Demo (7 ngày) — 2.000đ</string>
-    <string name="pro_plan_monthly">Gói Pro 1 Tháng (30 ngày) — 29.000đ</string>
-    <string name="pro_plan_yearly">Gói Pro 1 Năm (365 ngày) — 199.000đ</string>
+    <string name="pro_plan_demo_title">Gói Dùng thử / Demo</string>
+    <string name="pro_plan_demo_sub">7 ngày • Phù hợp trải nghiệm &amp; test VietQR</string>
+    <string name="pro_plan_demo_price">2.000đ</string>
+    <string name="pro_plan_monthly_title">Gói Pro 1 Tháng</string>
+    <string name="pro_plan_monthly_sub">30 ngày • ~960đ/ngày • Linh hoạt nhất</string>
+    <string name="pro_plan_monthly_price">29.000đ</string>
+    <string name="pro_plan_yearly_title">Gói Pro 1 Năm</string>
+    <string name="pro_plan_yearly_sub">365 ngày • ~16.500đ/tháng • Tối ưu chi phí</string>
+    <string name="pro_plan_yearly_price">199.000đ</string>
 
     <string name="pro_btn_create_qr">Thanh toán qua VietQR (PayOS)</string>
-    <string name="pro_qr_section_title">Quét mã VietQR để thanh toán</string>
+    <string name="pro_btn_create_qr_amount">Thanh toán %1$s qua VietQR (PayOS)</string>
+    <string name="pro_qr_section_title">Quét mã VietQR động (PayOS)</string>
+    <string name="pro_qr_scan_notice">Mở ứng dụng ngân hàng bất kỳ (MB, VCB, Techcombank, MoMo…) để quét mã</string>
     <string name="pro_qr_polling_hint">Đang chờ chuyển khoản… Tự động kiểm tra mỗi 3 giây</string>
-    <string name="pro_label_amount">Số tiền:</string>
-    <string name="pro_label_account_number">Số tài khoản:</string>
-    <string name="pro_label_account_name">Chủ tài khoản:</string>
-    <string name="pro_label_transfer_content">Nội dung CK:</string>
+    <string name="pro_qr_transfer_warning">Lưu ý: Giữ nguyên chính xác Nội dung chuyển khoản để hệ thống tự động mở khóa PRO sau 3–10 giây.</string>
+    <string name="pro_label_order_code">Mã đơn hàng</string>
+    <string name="pro_label_amount">Số tiền cần chuyển</string>
+    <string name="pro_label_account_number">Số tài khoản thụ hưởng</string>
+    <string name="pro_label_account_name">Chủ tài khoản</string>
+    <string name="pro_label_transfer_content">Nội dung chuyển khoản</string>
     <string name="pro_btn_copy">Sao chép</string>
-    <string name="pro_btn_open_payos">Mở trang thanh toán PayOS</string>
+    <string name="pro_btn_open_payos">Mở cổng thanh toán Web PayOS</string>
     <string name="pro_btn_check_now">Kiểm tra giao dịch ngay</string>
-    <string name="pro_btn_cancel_order">Hủy giao dịch</string>
+    <string name="pro_btn_cancel_order">Hủy giao dịch này</string>
 
-    <string name="pro_msg_creating_order">Đang tạo mã VietQR trên PayOS…</string>
-    <string name="pro_msg_checking_status">Đang kiểm tra trạng thái thanh toán…</string>
+    <string name="pro_msg_creating_order">Đang kết nối PayOS tạo mã VietQR động…</string>
+    <string name="pro_msg_checking_status">Đang đối soát giao dịch trực tiếp từ PayOS…</string>
     <string name="pro_msg_not_paid_yet">Chưa ghi nhận tiền vào tài khoản. Vui lòng đợi vài giây sau khi chuyển khoản.</string>
     <string name="pro_msg_paid_success">Thanh toán thành công! Tài khoản của bạn đã được nâng cấp lên PRO.</string>
     <string name="pro_msg_order_cancelled">Giao dịch thanh toán đã bị hủy hoặc hết hạn.</string>
     <string name="pro_msg_copied">Đã sao chép %1$s</string>
 
     <!-- Auth -->
-    <string name="auth_login_title">Đăng nhập</string>
-    <string name="auth_login_subtitle">Đồng bộ từ điển, tiến độ học Anki và gói Pro trên mọi thiết bị</string>
+    <string name="auth_login_title">Chào mừng trở lại</string>
+    <string name="auth_login_subtitle">Đăng nhập để đồng bộ từ điển, tiến độ Anki và gói Pro</string>
     <string name="auth_register_title">Tạo tài khoản mới</string>
-    <string name="auth_register_subtitle">Bắt đầu hành trình dịch màn hình &amp; học từ vựng thông minh</string>
+    <string name="auth_register_subtitle">Khởi tạo không gian dịch màn hình &amp; học từ vựng cá nhân</string>
     <string name="auth_hint_full_name">Họ và tên</string>
-    <string name="auth_hint_email">Email</string>
+    <string name="auth_hint_email">Địa chỉ Email</string>
     <string name="auth_hint_password">Mật khẩu (tối thiểu 6 ký tự)</string>
     <string name="auth_hint_confirm_password">Nhập lại mật khẩu</string>
     <string name="auth_btn_login">Đăng nhập</string>
-    <string name="auth_btn_register">Đăng ký</string>
+    <string name="auth_btn_logging_in">Đang đăng nhập…</string>
+    <string name="auth_btn_register">Tạo tài khoản</string>
+    <string name="auth_btn_registering">Đang tạo tài khoản…</string>
+    <string name="auth_btn_forgot_password">Quên mật khẩu?</string>
+    <string name="auth_btn_continue_guest">Tiếp tục dùng chế độ Khách (Offline)</string>
     <string name="auth_go_register">Chưa có tài khoản? Đăng ký ngay</string>
     <string name="auth_go_login">Đã có tài khoản? Đăng nhập</string>
 
     <!-- Home -->
     <string name="home_title">Screen Translate</string>
-    <string name="home_subtitle">Dịch trực tiếp mọi ứng dụng trên màn hình</string>
-    <string name="home_status_stopped">Trạng thái: Đang tắt</string>
-    <string name="home_status_running">Trạng thái: Đang chạy nút nổi dịch màn hình</string>
-    <string name="home_status_auto">Trạng thái: Đang tự động dịch (Auto-Translate)</string>
+    <string name="home_subtitle">ML Kit OCR &amp; Dịch offline trực tiếp</string>
+    <string name="home_status_stopped">Chưa kích hoạt dịch màn hình</string>
+    <string name="home_status_running">Nút nổi dịch màn hình đang hoạt động</string>
+    <string name="home_status_auto">Chế độ tự động dịch (Auto-Translate) đang bật</string>
+    <string name="home_hero_desc_stopped">Nhấn nút bên dưới để cấp quyền chụp màn hình và bật nút nổi trên mọi ứng dụng.</string>
+    <string name="home_hero_desc_running">Chuyển sang truyện, game hoặc tài liệu rồi chạm nút nổi màu xanh để dịch tức thì.</string>
     <string name="home_btn_start_overlay">Bật dịch màn hình</string>
     <string name="home_btn_stop_overlay">Tắt dịch màn hình</string>
+    <string name="home_btn_capture_now">Dịch thử ngay</string>
+    <string name="home_perm_title">Trạng thái quyền hệ thống</string>
+    <string name="home_perm_overlay">Hiển thị trên ứng dụng khác (Overlay)</string>
+    <string name="home_perm_notif">Thông báo nền (Android 13+)</string>
+    <string name="home_perm_granted">Đã cấp ✓</string>
+    <string name="home_perm_missing">Cấp quyền →</string>
+    <string name="home_lang_card_title">Cặp ngôn ngữ dịch</string>
     <string name="home_lang_source_label">Ngôn ngữ nguồn</string>
     <string name="home_lang_target_label">Ngôn ngữ đích</string>
     <string name="home_btn_swap_lang">⇄</string>
-    <string name="home_btn_download_model">Tải gói dịch offline cho cặp ngôn ngữ này</string>
+    <string name="home_btn_download_model">Tải trước gói dịch offline</string>
     <string name="home_switch_auto_translate">Tự động dịch liên tục (Auto-Translate)</string>
-    <string name="home_auto_translate_hint">Tự phát hiện khi màn hình thay đổi để dịch lại không cần bấm tay</string>
+    <string name="home_auto_translate_hint">Tự động nhận diện thay đổi khung hình (FrameDiff) để dịch lại không cần bấm tay</string>
+    <string name="home_auto_interval_label">Tốc độ quét khung hình:</string>
     <string name="home_btn_history">Lịch sử dịch</string>
-    <string name="home_btn_upgrade_pro">Nâng cấp Pro</string>
-    <string name="home_quick_guide_title">Hướng dẫn sử dụng nhanh</string>
-    <string name="home_quick_guide_body">1. Chọn cặp ngôn ngữ và bấm “Bật dịch màn hình”.\n2. Mở game, truyện hoặc tài liệu bất kỳ rồi chạm nút nổi màu xanh.\n3. Chạm vào bản dịch hiện đè để tách từ &amp; lưu ngay vào Từ điển Anki.</string>
+    <string name="home_btn_history_sub">Xem lại câu đã dịch</string>
+    <string name="home_btn_upgrade_pro">Nâng cấp PRO</string>
+    <string name="home_btn_upgrade_pro_sub">Mở Nhật · Hàn · Trung</string>
+    <string name="home_quick_guide_title">Quy trình sử dụng nhanh</string>
 
     <!-- Profile -->
     <string name="profile_title">Hồ sơ &amp; Cài đặt</string>
     <string name="profile_guest_name">Chế độ Khách (Offline)</string>
-    <string name="profile_guest_email">Đăng nhập để đồng bộ từ điển &amp; gói Pro lên đám mây</string>
-    <string name="profile_btn_logout">Đăng xuất</string>
+    <string name="profile_guest_email">Đăng nhập để đồng bộ từ điển, Anki &amp; gói Pro lên đám mây</string>
+    <string name="profile_btn_logout">Đăng xuất tài khoản</string>
+    <string name="profile_section_settings">Cài đặt &amp; Dữ liệu</string>
     <string name="profile_switch_reminder">Nhắc ôn tập Anki hằng ngày</string>
-    <string name="profile_reminder_hint">Gửi thông báo nhắc khi có thẻ đến hạn ôn tập</string>
+    <string name="profile_reminder_hint">Gửi thông báo WorkManager khi có thẻ đến hạn ôn</string>
+    <string name="profile_btn_history">Lịch sử dịch màn hình</string>
     <string name="profile_btn_sync_cloud">Đồng bộ dữ liệu đám mây ngay</string>
     <string name="profile_btn_seed_sample">Khởi tạo dữ liệu mẫu Firestore</string>
+    <string name="profile_app_version">Screen Translate v1.0 • ML Kit · Firebase · PayOS</string>
 </resources>
