@@ -1,6 +1,19 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("com.google.gms.google-services")
+}
+
+val localProperties = Properties().apply {
+    val localFile = rootProject.file("local.properties")
+    if (localFile.exists()) {
+        localFile.inputStream().use { load(it) }
+    }
+}
+
+fun getLocalProperty(key: String): String {
+    return localProperties.getProperty(key, "").trim().replace("\"", "\\\"")
 }
 
 android {
@@ -15,6 +28,11 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        // Doc key PayOS tu local.properties (khong hardcode trong source code)
+        buildConfigField("String", "PAYOS_CLIENT_ID", "\"${getLocalProperty("PAYOS_CLIENT_ID")}\"")
+        buildConfigField("String", "PAYOS_API_KEY", "\"${getLocalProperty("PAYOS_API_KEY")}\"")
+        buildConfigField("String", "PAYOS_CHECKSUM_KEY", "\"${getLocalProperty("PAYOS_CHECKSUM_KEY")}\"")
     }
 
     buildTypes {
@@ -34,6 +52,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 }
 

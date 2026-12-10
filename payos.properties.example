@@ -1,0 +1,5 @@
+# Sao chep 3 dong duoi day vao file local.properties o thu muc goc du an
+# (local.properties da nam trong .gitignore de tranh lo khoa bi mat len GitHub)
+PAYOS_CLIENT_ID=your-payos-client-id
+PAYOS_API_KEY=your-payos-api-key
+PAYOS_CHECKSUM_KEY=your-payos-checksum-key
