@@ -92,6 +92,12 @@
     <string name="home_btn_upgrade_pro">Nâng cấp PRO</string>
     <string name="home_btn_upgrade_pro_sub">Nhật · Hàn · Trung</string>
     <string name="home_quick_guide_title">Hướng dẫn</string>
+    <string name="home_sub_card_title">Phụ đề trực tiếp (Video / Game)</string>
+    <string name="home_sub_card_desc">Ghim vùng phụ đề ngoại ngữ để dịch song ngữ theo thời gian thực và lưu bản ghi.</string>
+    <string name="home_sub_btn_start">Ghim vùng phụ đề</string>
+    <string name="home_sub_btn_stop">Tắt phụ đề ghim</string>
+    <string name="home_sub_btn_transcript">Bản ghi</string>
+    <string name="home_sub_count_fmt">%1$d câu</string>
 
     <!-- Profile -->
     <string name="profile_title">Hồ sơ</string>

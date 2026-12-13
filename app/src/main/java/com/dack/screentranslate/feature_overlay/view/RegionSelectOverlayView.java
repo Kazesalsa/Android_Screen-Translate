@@ -42,21 +42,22 @@ public class RegionSelectOverlayView extends View {
 
     @Nullable
     private OnRegionSelectedListener listener;
+    private int hintStringResId = R.string.overlay_region_hint;
 
     public RegionSelectOverlayView(@NonNull Context context) {
         super(context);
         scrimPaint.setColor(Color.parseColor("#88000000"));
         scrimPaint.setStyle(Paint.Style.FILL);
 
-        borderPaint.setColor(Color.parseColor("#3B82F6"));
+        borderPaint.setColor(Color.parseColor("#4F46E5"));
         borderPaint.setStyle(Paint.Style.STROKE);
         borderPaint.setStrokeWidth(6f);
 
-        hintBgPaint.setColor(Color.parseColor("#CC111827"));
+        hintBgPaint.setColor(Color.parseColor("#DD0F172A"));
         hintBgPaint.setStyle(Paint.Style.FILL);
 
         textPaint.setColor(Color.WHITE);
-        textPaint.setTextSize(38f);
+        textPaint.setTextSize(34f);
         textPaint.setTextAlign(Paint.Align.CENTER);
     }
 
@@ -66,8 +67,16 @@ public class RegionSelectOverlayView extends View {
     @NonNull
     public static RegionSelectOverlayView show(@NonNull Context context,
                                                @NonNull OnRegionSelectedListener listener) {
+        return show(context, R.string.overlay_region_hint, listener);
+    }
+
+    @NonNull
+    public static RegionSelectOverlayView show(@NonNull Context context,
+                                               int customHintResId,
+                                               @NonNull OnRegionSelectedListener listener) {
         WindowManager wm = (WindowManager) context.getSystemService(Context.WINDOW_SERVICE);
         RegionSelectOverlayView view = new RegionSelectOverlayView(context);
+        view.hintStringResId = customHintResId;
 
         view.listener = new OnRegionSelectedListener() {
             @Override
@@ -130,7 +139,7 @@ public class RegionSelectOverlayView extends View {
     }
 
     private void drawHintBanner(@NonNull Canvas canvas, int width) {
-        String hint = getContext().getString(R.string.overlay_region_hint);
+        String hint = getContext().getString(hintStringResId);
         float bannerTop = 96f;
         float bannerBottom = 176f;
         canvas.drawRoundRect(32f, bannerTop, width - 32f, bannerBottom, 20f, 20f, hintBgPaint);

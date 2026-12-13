@@ -2,6 +2,7 @@ package com.dack.screentranslate.feature_overlay.view;
 
 import android.content.Context;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -17,7 +18,7 @@ import com.dack.screentranslate.R;
 
 /**
  * Điều khiển nút nổi (Floating Bubble) kéo thả trên mọi ứng dụng bằng {@link WindowManager} (TV1).
- * Chạm vào nút nổi để mở/đóng menu thao tác: Dịch cả màn hình, Chọn vùng, Auto-Translate, Ẩn dịch, Tắt.
+ * Chạm vào nút nổi để mở/đóng menu thao tác: Dịch cả màn hình, Chọn vùng, Phụ đề live, Auto-Translate, Ẩn dịch, Tắt.
  */
 public class FloatingBubbleController {
 
@@ -27,6 +28,8 @@ public class FloatingBubbleController {
         void onCaptureFullScreen();
 
         void onStartRegionSelect();
+
+        void onToggleSubtitleMode();
 
         void onToggleAutoTranslate();
 
@@ -38,11 +41,14 @@ public class FloatingBubbleController {
     private final Context themedContext;
     private final WindowManager windowManager;
     private final BubbleActionListener listener;
+    private final int[] screenLocation = new int[2];
 
     @Nullable
     private View rootView;
     @Nullable
     private View menuLayout;
+    @Nullable
+    private Button btnSubtitle;
     @Nullable
     private Button btnAuto;
     @Nullable
@@ -68,6 +74,7 @@ public class FloatingBubbleController {
         rootView = LayoutInflater.from(themedContext).inflate(R.layout.overlay_floating_bubble, null);
         View bubbleMain = rootView.findViewById(R.id.btnBubbleMain);
         menuLayout = rootView.findViewById(R.id.layoutBubbleMenu);
+        btnSubtitle = rootView.findViewById(R.id.btnOverlaySubtitle);
         btnAuto = rootView.findViewById(R.id.btnOverlayAuto);
 
         rootView.findViewById(R.id.btnOverlayFull).setOnClickListener(v -> {
@@ -77,6 +84,10 @@ public class FloatingBubbleController {
         rootView.findViewById(R.id.btnOverlayRegion).setOnClickListener(v -> {
             collapseMenu();
             listener.onStartRegionSelect();
+        });
+        btnSubtitle.setOnClickListener(v -> {
+            collapseMenu();
+            listener.onToggleSubtitleMode();
         });
         btnAuto.setOnClickListener(v -> {
             collapseMenu();
@@ -116,6 +127,28 @@ public class FloatingBubbleController {
         }
     }
 
+    public void updateSubtitleState(boolean subtitleActive) {
+        if (btnSubtitle != null) {
+            btnSubtitle.setText(subtitleActive
+                    ? R.string.overlay_action_subtitle_off
+                    : R.string.overlay_action_subtitle_on);
+        }
+    }
+
+    public boolean intersectsRegion(@NonNull Rect targetRect) {
+        if (!isShowing || rootView == null || rootView.getWidth() <= 0 || rootView.getHeight() <= 0) {
+            return false;
+        }
+        rootView.getLocationOnScreen(screenLocation);
+        Rect bubbleRect = new Rect(
+                screenLocation[0],
+                screenLocation[1],
+                screenLocation[0] + rootView.getWidth(),
+                screenLocation[1] + rootView.getHeight()
+        );
+        return Rect.intersects(bubbleRect, targetRect);
+    }
+
     /**
      * Tạm ẩn nút nổi ngay trước khi chụp màn hình để ảnh OCR không bị dính giao diện nút nổi.
      */
@@ -143,6 +176,7 @@ public class FloatingBubbleController {
         }
         rootView = null;
         menuLayout = null;
+        btnSubtitle = null;
         btnAuto = null;
         isShowing = false;
         isMenuExpanded = false;
