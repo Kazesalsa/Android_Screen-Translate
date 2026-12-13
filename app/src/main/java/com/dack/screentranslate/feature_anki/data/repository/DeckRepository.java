@@ -2,6 +2,7 @@ package com.dack.screentranslate.feature_anki.data.repository;
 
 import com.dack.screentranslate.common.model.Deck;
 import com.dack.screentranslate.common.utils.DataCallback;
+import com.dack.screentranslate.common.utils.ValidationUtils;
 import com.dack.screentranslate.feature_anki.data.remote.DeckRemoteDataSource;
 import com.google.firebase.Timestamp;
 
@@ -28,17 +29,18 @@ public class DeckRepository {
             callback.onError(new IllegalArgumentException("Deck must not be null"));
             return;
         }
-        if (isBlank(deck.getUserId())) {
+        if (ValidationUtils.isBlank(deck.getUserId())) {
             callback.onError(new IllegalArgumentException("User ID must not be empty"));
             return;
         }
-        if (isBlank(deck.getName())) {
+        if (ValidationUtils.isBlank(deck.getName())) {
             callback.onError(new IllegalArgumentException("Deck name must not be empty"));
             return;
         }
         deck.setUserId(deck.getUserId().trim());
         deck.setName(deck.getName().trim());
-        String normalizedParentId = normalizeNullable(deck.getParentDeckId());
+        deck.setDescription(ValidationUtils.normalizeNullable(deck.getDescription()));
+        String normalizedParentId = ValidationUtils.normalizeNullable(deck.getParentDeckId());
         deck.setParentDeckId(normalizedParentId);
         if (deck.getCreatedAt() == null) {
             deck.setCreatedAt(Timestamp.now());
@@ -71,7 +73,7 @@ public class DeckRepository {
     }
 
     public void getDecksByUser(String userId, DataCallback<List<Deck>> callback) {
-        if (isBlank(userId)) {
+        if (ValidationUtils.isBlank(userId)) {
             callback.onError(new IllegalArgumentException("User ID must not be empty"));
             return;
         }
@@ -79,18 +81,19 @@ public class DeckRepository {
     }
 
     public void updateDeck(Deck deck, DataCallback<Void> callback) {
-        if (deck == null || isBlank(deck.getId())) {
+        if (deck == null || ValidationUtils.isBlank(deck.getId())) {
             callback.onError(new IllegalArgumentException("Deck ID must not be empty"));
             return;
         }
-        if (isBlank(deck.getName())) {
+        if (ValidationUtils.isBlank(deck.getName())) {
             callback.onError(new IllegalArgumentException("Deck name must not be empty"));
             return;
         }
         String deckId = deck.getId().trim();
         deck.setId(deckId);
         deck.setName(deck.getName().trim());
-        String normalizedParentId = normalizeNullable(deck.getParentDeckId());
+        deck.setDescription(ValidationUtils.normalizeNullable(deck.getDescription()));
+        String normalizedParentId = ValidationUtils.normalizeNullable(deck.getParentDeckId());
         deck.setParentDeckId(normalizedParentId);
 
         if (normalizedParentId == null) {
@@ -103,7 +106,8 @@ public class DeckRepository {
             return;
         }
 
-        verifyNoCycle(deckId, normalizedParentId, new HashSet<>(), new DataCallback<Void>() {
+        String ownerUserId = ValidationUtils.normalizeNullable(deck.getUserId());
+        verifyNoCycle(deckId, ownerUserId, normalizedParentId, new HashSet<>(), new DataCallback<Void>() {
             @Override
             public void onSuccess(Void unused) {
                 remoteDataSource.updateDeck(deck, callback);
@@ -116,21 +120,36 @@ public class DeckRepository {
         });
     }
 
-    public void deleteDeck(String deckId, DataCallback<Void> callback) {
-        if (isBlank(deckId)) {
+    public void collectSubtreeDeckIds(String rootDeckId, DataCallback<List<String>> callback) {
+        if (ValidationUtils.isBlank(rootDeckId)) {
             callback.onError(new IllegalArgumentException("Deck ID must not be empty"));
             return;
         }
-        String trimmedId = deckId.trim();
+        String trimmedId = rootDeckId.trim();
         Set<String> visited = new HashSet<>();
         List<String> allDeckIds = new ArrayList<>();
         visited.add(trimmedId);
         allDeckIds.add(trimmedId);
 
-        collectDescendantsAndDelete(Collections.singletonList(trimmedId), visited, allDeckIds, callback);
+        collectDescendantsBfs(Collections.singletonList(trimmedId), visited, allDeckIds, callback);
+    }
+
+    public void deleteDeck(String deckId, DataCallback<Void> callback) {
+        collectSubtreeDeckIds(deckId, new DataCallback<List<String>>() {
+            @Override
+            public void onSuccess(List<String> allDeckIds) {
+                remoteDataSource.deleteDecksBatch(allDeckIds, callback);
+            }
+
+            @Override
+            public void onError(Exception e) {
+                callback.onError(e);
+            }
+        });
     }
 
     private void verifyNoCycle(String targetDeckId,
+                               String expectedOwnerId,
                                String currentAncestorId,
                                Set<String> visited,
                                DataCallback<Void> callback) {
@@ -153,7 +172,17 @@ public class DeckRepository {
                     callback.onError(new IllegalArgumentException("Parent deck not found: " + currentAncestorId));
                     return;
                 }
-                verifyNoCycle(targetDeckId, normalizeNullable(ancestor.getParentDeckId()), visited, callback);
+                if (expectedOwnerId != null && !expectedOwnerId.equals(ancestor.getUserId())) {
+                    callback.onError(new IllegalArgumentException("Parent deck belongs to another user"));
+                    return;
+                }
+                verifyNoCycle(
+                        targetDeckId,
+                        expectedOwnerId,
+                        ValidationUtils.normalizeNullable(ancestor.getParentDeckId()),
+                        visited,
+                        callback
+                );
             }
 
             @Override
@@ -163,10 +192,10 @@ public class DeckRepository {
         });
     }
 
-    private void collectDescendantsAndDelete(List<String> currentLevelIds,
-                                             Set<String> visited,
-                                             List<String> allDeckIds,
-                                             DataCallback<Void> callback) {
+    private void collectDescendantsBfs(List<String> currentLevelIds,
+                                       Set<String> visited,
+                                       List<String> allDeckIds,
+                                       DataCallback<List<String>> callback) {
         remoteDataSource.getChildDecks(currentLevelIds, new DataCallback<List<Deck>>() {
             @Override
             public void onSuccess(List<Deck> children) {
@@ -179,9 +208,9 @@ public class DeckRepository {
                     }
                 }
                 if (nextLevelIds.isEmpty()) {
-                    remoteDataSource.deleteDecksBatch(allDeckIds, callback);
+                    callback.onSuccess(allDeckIds);
                 } else {
-                    collectDescendantsAndDelete(nextLevelIds, visited, allDeckIds, callback);
+                    collectDescendantsBfs(nextLevelIds, visited, allDeckIds, callback);
                 }
             }
 
@@ -190,17 +219,5 @@ public class DeckRepository {
                 callback.onError(e);
             }
         });
-    }
-
-    private boolean isBlank(String value) {
-        return value == null || value.trim().isEmpty();
-    }
-
-    private String normalizeNullable(String value) {
-        if (value == null) {
-            return null;
-        }
-        String trimmed = value.trim();
-        return trimmed.isEmpty() ? null : trimmed;
     }
 }

@@ -115,7 +115,7 @@ public class StudyReminderWorker extends Worker {
                 if (card == null || card.isSuspended()) {
                     continue;
                 }
-                if (isDueOrRelearning(card, now)) {
+                if (isDueNow(card, now)) {
                     dueCount++;
                 }
             }
@@ -124,8 +124,8 @@ public class StudyReminderWorker extends Worker {
         return dueCount;
     }
 
-    private boolean isDueOrRelearning(Card card, Timestamp now) {
-        if (card.getStatus() == CardStatus.RELEARNING) {
+    private boolean isDueNow(Card card, Timestamp now) {
+        if (card.getStatus() == CardStatus.NEW) {
             return true;
         }
         Timestamp dueDate = card.getDueDate();

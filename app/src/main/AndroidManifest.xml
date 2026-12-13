@@ -20,10 +20,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".feature_anki.debug_sandbox.AnkiSandboxActivity"
-            android:exported="false" />
-
     </application>
 
 </manifest>

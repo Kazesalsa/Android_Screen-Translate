@@ -2,6 +2,7 @@ package com.dack.screentranslate.feature_anki.data.repository;
 
 import com.dack.screentranslate.common.model.Flag;
 import com.dack.screentranslate.common.utils.DataCallback;
+import com.dack.screentranslate.common.utils.ValidationUtils;
 import com.dack.screentranslate.feature_anki.data.remote.FlagRemoteDataSource;
 import com.google.firebase.Timestamp;
 
@@ -20,7 +21,7 @@ public class FlagRepository {
     }
 
     public void getFlagsByUser(String userId, DataCallback<List<Flag>> callback) {
-        if (isBlank(userId)) {
+        if (ValidationUtils.isBlank(userId)) {
             callback.onError(new IllegalArgumentException("User ID must not be empty"));
             return;
         }
@@ -32,21 +33,22 @@ public class FlagRepository {
             callback.onError(new IllegalArgumentException("Flag must not be null"));
             return;
         }
-        if (isBlank(flag.getUserId())) {
+        if (ValidationUtils.isBlank(flag.getUserId())) {
             callback.onError(new IllegalArgumentException("User ID must not be empty"));
             return;
         }
-        if (isBlank(flag.getName())) {
+        if (ValidationUtils.isBlank(flag.getName())) {
             callback.onError(new IllegalArgumentException("Flag name must not be empty"));
             return;
         }
-        if (isBlank(flag.getColorCode())) {
-            callback.onError(new IllegalArgumentException("Flag color code must not be empty"));
+        if (!ValidationUtils.isValidHexColor(flag.getColorCode())) {
+            callback.onError(new IllegalArgumentException("Flag color code must be a valid #RRGGBB hex value"));
             return;
         }
         flag.setUserId(flag.getUserId().trim());
         flag.setName(flag.getName().trim());
-        flag.setColorCode(flag.getColorCode().trim());
+        flag.setColorCode(ValidationUtils.normalizeHexColor(flag.getColorCode()));
+        flag.setDescription(ValidationUtils.normalizeNullable(flag.getDescription()));
         if (flag.getCreatedAt() == null) {
             flag.setCreatedAt(Timestamp.now());
         }
@@ -54,33 +56,30 @@ public class FlagRepository {
     }
 
     public void updateFlag(Flag flag, DataCallback<Void> callback) {
-        if (flag == null || isBlank(flag.getId())) {
+        if (flag == null || ValidationUtils.isBlank(flag.getId())) {
             callback.onError(new IllegalArgumentException("Flag ID must not be empty"));
             return;
         }
-        if (isBlank(flag.getName())) {
+        if (ValidationUtils.isBlank(flag.getName())) {
             callback.onError(new IllegalArgumentException("Flag name must not be empty"));
             return;
         }
-        if (isBlank(flag.getColorCode())) {
-            callback.onError(new IllegalArgumentException("Flag color code must not be empty"));
+        if (!ValidationUtils.isValidHexColor(flag.getColorCode())) {
+            callback.onError(new IllegalArgumentException("Flag color code must be a valid #RRGGBB hex value"));
             return;
         }
         flag.setId(flag.getId().trim());
         flag.setName(flag.getName().trim());
-        flag.setColorCode(flag.getColorCode().trim());
+        flag.setColorCode(ValidationUtils.normalizeHexColor(flag.getColorCode()));
+        flag.setDescription(ValidationUtils.normalizeNullable(flag.getDescription()));
         remoteDataSource.updateFlag(flag, callback);
     }
 
     public void deleteFlag(String flagId, DataCallback<Void> callback) {
-        if (isBlank(flagId)) {
+        if (ValidationUtils.isBlank(flagId)) {
             callback.onError(new IllegalArgumentException("Flag ID must not be empty"));
             return;
         }
         remoteDataSource.deleteFlag(flagId.trim(), callback);
-    }
-
-    private boolean isBlank(String value) {
-        return value == null || value.trim().isEmpty();
     }
 }
