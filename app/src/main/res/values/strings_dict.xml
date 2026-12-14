@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="dict_title">Từ điển cá nhân</string>
+    <string name="dict_search_hint">Tìm từ đã lưu hoặc nhập từ để tra nhanh…</string>
+    <string name="dict_btn_quick_lookup">Tra nhanh</string>
+    <string name="dict_btn_add_vocab">+ Thêm từ</string>
+    <string name="dict_btn_add_deck">+ Bộ thẻ</string>
+    <string name="dict_btn_history">Lịch sử</string>
+    <string name="dict_btn_sync">Đồng bộ</string>
+    <string name="dict_empty_state">Chưa có từ vựng nào.\nHãy dịch màn hình để chạm lưu từ hoặc bấm “+ Thêm từ”.</string>
+    <string name="dict_all_decks">Tất cả bộ thẻ</string>
+
+    <string name="dict_detail_title">Chi tiết từ vựng</string>
+    <string name="dict_hint_word">Từ vựng</string>
+    <string name="dict_hint_phonetic">Phiên âm (vd: /həˈloʊ/)</string>
+    <string name="dict_hint_pos">Loại từ (noun, verb, adj…)</string>
+    <string name="dict_hint_meaning">Nghĩa tiếng Việt</string>
+    <string name="dict_hint_example">Câu ví dụ (ngữ cảnh)</string>
+    <string name="dict_hint_example_meaning">Nghĩa câu ví dụ</string>
+    <string name="dict_btn_speak">🔊 Nghe phát âm</string>
+    <string name="dict_btn_save_changes">Lưu thay đổi</string>
+    <string name="dict_btn_delete_vocab">Xóa từ vựng này</string>
+    <string name="dict_switch_suspend">Tạm ẩn thẻ khi ôn tập (Suspend)</string>
+    <string name="dict_card_types_title">Chiều thẻ học Anki</string>
+
+    <string name="dict_history_title">Lịch sử dịch màn hình</string>
+    <string name="dict_history_search_hint">Tìm trong lịch sử dịch…</string>
+    <string name="dict_history_pinned_only">Chỉ mục đã ghim</string>
+    <string name="dict_history_clear">Xóa lịch sử</string>
+    <string name="dict_history_empty">Chưa có lịch sử dịch nào.</string>
+
+    <string name="dict_quicksave_title">Tách từ &amp; Lưu nhanh</string>
+    <string name="dict_quicksave_tap_hint">Chạm vào một từ bên dưới để tra nghĩa:</string>
+    <string name="dict_quicksave_save_btn">Lưu vào Từ điển</string>
+</resources>

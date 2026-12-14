@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="4dp">
+
+    <!-- Nút nổi tròn kéo thả -->
+    <FrameLayout
+        android:id="@+id/btnBubbleMain"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:background="@drawable/overlay_bubble_bg"
+        android:elevation="6dp">
+
+        <ImageView
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center"
+            android:contentDescription="@string/overlay_bubble_desc"
+            android:src="@drawable/ic_translate" />
+    </FrameLayout>
+
+    <!-- Thanh công cụ nổi thu gọn/mở rộng -->
+    <LinearLayout
+        android:id="@+id/layoutBubbleMenu"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/overlay_box_bg"
+        android:elevation="6dp"
+        android:orientation="vertical"
+        android:padding="8dp"
+        android:visibility="gone">
+
+        <Button
+            android:id="@+id/btnOverlayFull"
+            android:layout_width="136dp"
+            android:layout_height="38dp"
+            android:text="@string/overlay_action_full"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnOverlayRegion"
+            android:layout_width="136dp"
+            android:layout_height="38dp"
+            android:layout_marginTop="4dp"
+            android:text="@string/overlay_action_region"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnOverlayAuto"
+            android:layout_width="136dp"
+            android:layout_height="38dp"
+            android:layout_marginTop="4dp"
+            android:text="@string/overlay_action_auto_on"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnOverlayClear"
+            android:layout_width="136dp"
+            android:layout_height="38dp"
+            android:layout_marginTop="4dp"
+            android:text="@string/overlay_action_clear"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnOverlayStop"
+            android:layout_width="136dp"
+            android:layout_height="38dp"
+            android:layout_marginTop="4dp"
+            android:text="@string/overlay_action_stop"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+</LinearLayout>

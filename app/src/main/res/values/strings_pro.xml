@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pro Upgrade & PayOS -->
+    <string name="pro_upgrade_title">Nâng cấp PRO</string>
+    <string name="pro_upgrade_subtitle">Mở khóa dịch đa ngôn ngữ offline</string>
+    <string name="pro_status_free">Miễn phí (Anh ↔ Việt)</string>
+    <string name="pro_status_active">Gói PRO (%1$s) · Hết hạn %2$s</string>
+    <string name="pro_status_active_lifetime">Gói PRO (%1$s)</string>
+
+    <string name="pro_compare_title">Quyền lợi PRO</string>
+    <string name="pro_benefits_title">Quyền lợi PRO</string>
+    <string name="pro_benefits_detail">OCR &amp; dịch offline Nhật, Hàn, Trung, Pháp, Đức</string>
+
+    <string name="pro_select_plan_title">Chọn gói</string>
+    <string name="pro_plan_demo_title">Dùng thử</string>
+    <string name="pro_plan_demo_sub">7 ngày</string>
+    <string name="pro_plan_demo_price">2.000 đ</string>
+    <string name="pro_plan_monthly_title">1 tháng</string>
+    <string name="pro_plan_monthly_sub">30 ngày</string>
+    <string name="pro_plan_monthly_price">29.000 đ</string>
+    <string name="pro_plan_yearly_title">1 năm</string>
+    <string name="pro_plan_yearly_sub">365 ngày</string>
+    <string name="pro_plan_yearly_price">199.000 đ</string>
+
+    <string name="pro_btn_create_qr">Thanh toán qua VietQR</string>
+    <string name="pro_btn_create_qr_amount">Thanh toán %1$s qua VietQR</string>
+    <string name="pro_qr_section_title">Thanh toán VietQR</string>
+    <string name="pro_qr_scan_notice">Quét mã bằng ứng dụng ngân hàng</string>
+    <string name="pro_qr_polling_hint">Chờ chuyển khoản…</string>
+    <string name="pro_qr_transfer_warning">Giữ nguyên nội dung chuyển khoản để tự động kích hoạt.</string>
+    <string name="pro_label_order_code">Mã đơn</string>
+    <string name="pro_label_amount">Số tiền</string>
+    <string name="pro_label_account_number">Số tài khoản</string>
+    <string name="pro_label_account_name">Chủ tài khoản</string>
+    <string name="pro_label_transfer_content">Nội dung</string>
+    <string name="pro_btn_copy">Sao chép</string>
+    <string name="pro_btn_open_payos">Mở trang PayOS</string>
+    <string name="pro_btn_check_now">Kiểm tra giao dịch</string>
+    <string name="pro_btn_cancel_order">Hủy đơn</string>
+
+    <string name="pro_msg_creating_order">Đang tạo mã VietQR…</string>
+    <string name="pro_msg_checking_status">Đang kiểm tra giao dịch…</string>
+    <string name="pro_msg_not_paid_yet">Chưa ghi nhận thanh toán. Thử lại sau vài giây.</string>
+    <string name="pro_msg_paid_success">Đã kích hoạt gói PRO.</string>
+    <string name="pro_msg_order_cancelled">Đơn thanh toán đã hủy hoặc hết hạn.</string>
+    <string name="pro_msg_copied">Đã sao chép %1$s</string>
+
+    <!-- Auth -->
+    <string name="auth_login_title">Đăng nhập</string>
+    <string name="auth_login_subtitle">Đồng bộ từ điển, thẻ Anki và gói PRO.</string>
+    <string name="auth_register_title">Tạo tài khoản</string>
+    <string name="auth_register_subtitle">Lưu trữ từ vựng và gói PRO trên đám mây.</string>
+    <string name="auth_hint_full_name">Họ và tên</string>
+    <string name="auth_hint_email">Email</string>
+    <string name="auth_hint_password">Mật khẩu</string>
+    <string name="auth_hint_confirm_password">Nhập lại mật khẩu</string>
+    <string name="auth_btn_login">Đăng nhập</string>
+    <string name="auth_btn_logging_in">Đang đăng nhập…</string>
+    <string name="auth_btn_register">Tạo tài khoản</string>
+    <string name="auth_btn_registering">Đang tạo tài khoản…</string>
+    <string name="auth_btn_forgot_password">Quên mật khẩu?</string>
+    <string name="auth_btn_continue_guest">Dùng chế độ Khách (Offline)</string>
+    <string name="auth_go_register">Chưa có tài khoản? Đăng ký</string>
+    <string name="auth_go_login">Đã có tài khoản? Đăng nhập</string>
+
+    <!-- Home -->
+    <string name="home_title">Dịch màn hình</string>
+    <string name="home_subtitle">Dịch offline trực tiếp</string>
+    <string name="home_status_stopped">Chưa bật dịch màn hình</string>
+    <string name="home_status_running">Nút nổi đang chạy</string>
+    <string name="home_status_auto">Tự động dịch đang bật</string>
+    <string name="home_hero_desc_stopped">Bật để hiện nút nổi dịch trên ứng dụng khác.</string>
+    <string name="home_hero_desc_running">Chạm nút nổi trên màn hình để dịch.</string>
+    <string name="home_btn_start_overlay">Bật dịch màn hình</string>
+    <string name="home_btn_stop_overlay">Tắt dịch màn hình</string>
+    <string name="home_btn_capture_now">Dịch thử</string>
+    <string name="home_perm_title">Quyền hệ thống</string>
+    <string name="home_perm_overlay">Hiển thị trên ứng dụng khác</string>
+    <string name="home_perm_notif">Thông báo nền</string>
+    <string name="home_perm_granted">Đã cấp</string>
+    <string name="home_perm_missing">Cấp quyền</string>
+    <string name="home_lang_card_title">Ngôn ngữ dịch</string>
+    <string name="home_lang_source_label">Nguồn</string>
+    <string name="home_lang_target_label">Đích</string>
+    <string name="home_btn_swap_lang">Đảo ngôn ngữ</string>
+    <string name="home_btn_download_model">Tải gói dịch offline</string>
+    <string name="home_switch_auto_translate">Tự động dịch</string>
+    <string name="home_auto_translate_hint">Tự dịch lại khi nội dung màn hình thay đổi</string>
+    <string name="home_auto_interval_label">Chu kỳ quét</string>
+    <string name="home_btn_history">Lịch sử dịch</string>
+    <string name="home_btn_history_sub">Câu đã dịch</string>
+    <string name="home_btn_upgrade_pro">Nâng cấp PRO</string>
+    <string name="home_btn_upgrade_pro_sub">Nhật · Hàn · Trung</string>
+    <string name="home_quick_guide_title">Hướng dẫn</string>
+
+    <!-- Profile -->
+    <string name="profile_title">Hồ sơ</string>
+    <string name="profile_guest_name">Khách (Offline)</string>
+    <string name="profile_guest_email">Chưa đăng nhập</string>
+    <string name="profile_btn_logout">Đăng xuất</string>
+    <string name="profile_section_settings">Cài đặt</string>
+    <string name="profile_switch_reminder">Nhắc ôn tập Anki hằng ngày</string>
+    <string name="profile_reminder_hint">Thông báo khi có thẻ đến hạn</string>
+    <string name="profile_btn_history">Lịch sử dịch màn hình</string>
+    <string name="profile_btn_sync_cloud">Đồng bộ dữ liệu đám mây</string>
+    <string name="profile_btn_seed_sample">Tạo dữ liệu mẫu</string>
+    <string name="profile_app_version">v1.0</string>
+</resources>
