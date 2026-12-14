@@ -22,18 +22,40 @@ public class DeckRemoteDataSource {
     private static final int WHERE_IN_LIMIT = 10;
     private static final int MAX_BATCH_OPERATIONS = 450;
 
-    private final FirebaseFirestore firestore;
+    private FirebaseFirestore firestore;
 
     public DeckRemoteDataSource() {
-        this(FirebaseConfig.getInstance().getFirestore());
+        this(resolveFirestoreOrNull());
     }
 
     public DeckRemoteDataSource(FirebaseFirestore firestore) {
         this.firestore = firestore;
     }
 
+    private static FirebaseFirestore resolveFirestoreOrNull() {
+        try {
+            return FirebaseConfig.getInstance().getFirestore();
+        } catch (RuntimeException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private <T> FirebaseFirestore requireFirestore(DataCallback<T> callback) {
+        if (firestore == null) {
+            firestore = resolveFirestoreOrNull();
+        }
+        if (firestore == null && callback != null) {
+            callback.onError(new IllegalStateException("Chưa cấu hình Firebase (google-services.json)."));
+        }
+        return firestore;
+    }
+
     public void createDeck(Deck deck, DataCallback<Deck> callback) {
-        DocumentReference docRef = firestore.collection(FirestoreCollections.DECKS).document();
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        DocumentReference docRef = db.collection(FirestoreCollections.DECKS).document();
         deck.setId(docRef.getId());
         docRef.set(deck.toMap())
                 .addOnSuccessListener(unused -> callback.onSuccess(deck))
@@ -41,7 +63,11 @@ public class DeckRemoteDataSource {
     }
 
     public void getDeckById(String deckId, DataCallback<Deck> callback) {
-        firestore.collection(FirestoreCollections.DECKS)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.DECKS)
                 .document(deckId)
                 .get()
                 .addOnSuccessListener(doc -> callback.onSuccess(Deck.fromDocument(doc)))
@@ -49,7 +75,11 @@ public class DeckRemoteDataSource {
     }
 
     public void getDecksByUser(String userId, DataCallback<List<Deck>> callback) {
-        firestore.collection(FirestoreCollections.DECKS)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.DECKS)
                 .whereEqualTo(Deck.FIELD_USER_ID, userId)
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
@@ -70,17 +100,24 @@ public class DeckRemoteDataSource {
             callback.onSuccess(new ArrayList<>());
             return;
         }
+        if (requireFirestore(callback) == null) {
+            return;
+        }
         List<Deck> accumulated = new ArrayList<>();
         fetchChildDecksByChunk(parentDeckIds, 0, accumulated, callback);
     }
 
     public void updateDeck(Deck deck, DataCallback<Void> callback) {
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
         Map<String, Object> updates = new HashMap<>();
         updates.put(Deck.FIELD_NAME, deck.getName());
         updates.put(Deck.FIELD_DESCRIPTION, deck.getDescription());
         updates.put(Deck.FIELD_PARENT_DECK_ID, deck.getParentDeckId());
 
-        firestore.collection(FirestoreCollections.DECKS)
+        db.collection(FirestoreCollections.DECKS)
                 .document(deck.getId())
                 .update(updates)
                 .addOnSuccessListener(unused -> callback.onSuccess(null))
@@ -94,6 +131,10 @@ public class DeckRemoteDataSource {
     public void deleteDecksBatch(List<String> deckIds, DataCallback<Void> callback) {
         if (deckIds == null || deckIds.isEmpty()) {
             callback.onSuccess(null);
+            return;
+        }
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
             return;
         }
         List<DocumentReference> refsToDelete = new ArrayList<>();
@@ -116,7 +157,7 @@ public class DeckRemoteDataSource {
                                     @Override
                                     public void onSuccess(Void ignored) {
                                         for (String deckId : deckIds) {
-                                            refsToDelete.add(firestore.collection(FirestoreCollections.DECKS).document(deckId));
+                                            refsToDelete.add(db.collection(FirestoreCollections.DECKS).document(deckId));
                                         }
                                         commitDeleteChunks(refsToDelete, 0, callback);
                                     }

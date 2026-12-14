@@ -21,9 +21,11 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.model.Deck;
+import com.dack.screentranslate.common.utils.AppExecutors;
 import com.dack.screentranslate.common.utils.DataCallback;
 import com.dack.screentranslate.feature_anki.AnkiBackendFacade;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
+import com.dack.screentranslate.feature_dictionary.data.local.dao.AppDatabase;
 import com.dack.screentranslate.feature_dictionary.viewmodel.ResultCallback;
 import com.google.firebase.Timestamp;
 
@@ -65,11 +67,17 @@ public class StudyFragment extends Fragment {
         view.findViewById(R.id.btnAnkiNewDeck).setOnClickListener(v -> showCreateDeckDialog());
         view.findViewById(R.id.btnAnkiRefresh).setOnClickListener(v -> loadDecks());
         view.findViewById(R.id.btnAnkiTestReminder).setOnClickListener(v -> {
-            String userId = resolveCurrentUserId();
-            AnkiBackendFacade.getInstance().triggerImmediateReminder(requireContext(), userId);
-            Toast.makeText(requireContext(),
-                    "Đã kích hoạt kiểm tra nhắc ôn tập trong nền (WorkManager).",
-                    Toast.LENGTH_SHORT).show();
+            try {
+                String userId = resolveCurrentUserId();
+                AnkiBackendFacade.getInstance().triggerImmediateReminder(requireContext(), userId);
+                Toast.makeText(requireContext(),
+                        "Đã kích hoạt kiểm tra nhắc ôn tập trong nền (WorkManager).",
+                        Toast.LENGTH_SHORT).show();
+            } catch (Exception e) {
+                Toast.makeText(requireContext(),
+                        "Nhắc ôn tập cần kết nối Firebase: " + e.getMessage(),
+                        Toast.LENGTH_SHORT).show();
+            }
         });
     }
 
@@ -226,25 +234,42 @@ public class StudyFragment extends Fragment {
                         AnkiBackendFacade.getInstance().deleteDeck(deck.getId(), new DataCallback<Void>() {
                             @Override
                             public void onSuccess(Void data) {
-                                if (isAdded()) {
-                                    Toast.makeText(requireContext(), "Đã xóa bộ thẻ.", Toast.LENGTH_SHORT).show();
-                                    loadDecks();
-                                }
+                                deleteDeckLocalFallback(deck.getId(), false);
                             }
 
                             @Override
                             public void onError(Exception e) {
-                                if (isAdded()) {
-                                    Toast.makeText(requireContext(), "Lỗi xóa bộ thẻ: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-                                }
+                                deleteDeckLocalFallback(deck.getId(), true);
                             }
                         });
                     } catch (Exception e) {
-                        Toast.makeText(requireContext(), "Không thể xóa bộ thẻ: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                        deleteDeckLocalFallback(deck.getId(), true);
                     }
                 })
                 .setNegativeButton(R.string.common_cancel, null)
                 .show();
+    }
+
+    private void deleteDeckLocalFallback(@NonNull String deckId, boolean showToast) {
+        if (!isAdded()) {
+            return;
+        }
+        android.content.Context appContext = requireContext().getApplicationContext();
+        AppExecutors.getInstance().diskIO().execute(() -> {
+            try {
+                AppDatabase.getInstance(appContext).deckDao()
+                        .markPendingDelete(deckId, System.currentTimeMillis());
+            } catch (Exception ignored) {
+            }
+            AppExecutors.getInstance().mainThread().execute(() -> {
+                if (isAdded()) {
+                    Toast.makeText(requireContext(),
+                            showToast ? "Đã xóa bộ thẻ cục bộ." : "Đã xóa bộ thẻ.",
+                            Toast.LENGTH_SHORT).show();
+                    loadDecks();
+                }
+            });
+        });
     }
 
     private final class DeckAdapter extends RecyclerView.Adapter<DeckViewHolder> {

@@ -14,18 +14,40 @@ import java.util.Map;
 
 public class CardRemoteDataSource {
 
-    private final FirebaseFirestore firestore;
+    private FirebaseFirestore firestore;
 
     public CardRemoteDataSource() {
-        this(FirebaseConfig.getInstance().getFirestore());
+        this(resolveFirestoreOrNull());
     }
 
     public CardRemoteDataSource(FirebaseFirestore firestore) {
         this.firestore = firestore;
     }
 
+    private static FirebaseFirestore resolveFirestoreOrNull() {
+        try {
+            return FirebaseConfig.getInstance().getFirestore();
+        } catch (RuntimeException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private <T> FirebaseFirestore requireFirestore(DataCallback<T> callback) {
+        if (firestore == null) {
+            firestore = resolveFirestoreOrNull();
+        }
+        if (firestore == null && callback != null) {
+            callback.onError(new IllegalStateException("Chưa cấu hình Firebase (google-services.json)."));
+        }
+        return firestore;
+    }
+
     public void getCardsByDeck(String deckId, DataCallback<List<Card>> callback) {
-        firestore.collection(FirestoreCollections.CARDS)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.CARDS)
                 .whereEqualTo(Card.FIELD_DECK_ID, deckId)
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
@@ -42,7 +64,11 @@ public class CardRemoteDataSource {
     }
 
     public void getActiveCardsByDeck(String deckId, DataCallback<List<Card>> callback) {
-        firestore.collection(FirestoreCollections.CARDS)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.CARDS)
                 .whereEqualTo(Card.FIELD_DECK_ID, deckId)
                 .whereEqualTo(Card.FIELD_IS_SUSPENDED, false)
                 .get()
@@ -60,7 +86,11 @@ public class CardRemoteDataSource {
     }
 
     public void getCardsByNote(String noteId, DataCallback<List<Card>> callback) {
-        firestore.collection(FirestoreCollections.CARDS)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.CARDS)
                 .whereEqualTo(Card.FIELD_NOTE_ID, noteId)
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
@@ -77,7 +107,11 @@ public class CardRemoteDataSource {
     }
 
     public void assignFlagToCard(String cardId, String flagId, DataCallback<Void> callback) {
-        firestore.collection(FirestoreCollections.CARDS)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.CARDS)
                 .document(cardId)
                 .update(Card.FIELD_FLAG_ID, flagId)
                 .addOnSuccessListener(unused -> callback.onSuccess(null))
@@ -85,7 +119,11 @@ public class CardRemoteDataSource {
     }
 
     public void toggleSuspendCard(String cardId, boolean isSuspended, DataCallback<Void> callback) {
-        firestore.collection(FirestoreCollections.CARDS)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.CARDS)
                 .document(cardId)
                 .update(Card.FIELD_IS_SUSPENDED, isSuspended)
                 .addOnSuccessListener(unused -> callback.onSuccess(null))
@@ -93,6 +131,10 @@ public class CardRemoteDataSource {
     }
 
     public void updateCardReviewState(Card card, DataCallback<Card> callback) {
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
         Map<String, Object> updates = new HashMap<>();
         updates.put(Card.FIELD_STATUS, card.getStatusValue());
         updates.put(Card.FIELD_DIFFICULTY, card.getDifficultyValue());
@@ -100,7 +142,7 @@ public class CardRemoteDataSource {
         updates.put(Card.FIELD_LAST_REVIEWED_AT, card.getLastReviewedAt());
         updates.put(Card.FIELD_DUE_DATE, card.getDueDate());
 
-        firestore.collection(FirestoreCollections.CARDS)
+        db.collection(FirestoreCollections.CARDS)
                 .document(card.getId())
                 .update(updates)
                 .addOnSuccessListener(unused -> callback.onSuccess(card))

@@ -18,14 +18,25 @@ import com.dack.screentranslate.common.model.Card;
 import com.dack.screentranslate.common.model.Flag;
 import com.dack.screentranslate.common.model.Note;
 import com.dack.screentranslate.common.model.User;
+import com.dack.screentranslate.common.model.enums.CardStatus;
 import com.dack.screentranslate.common.model.enums.CardType;
 import com.dack.screentranslate.common.model.enums.Difficulty;
+import com.dack.screentranslate.common.utils.AppExecutors;
 import com.dack.screentranslate.common.utils.DataCallback;
 import com.dack.screentranslate.feature_anki.AnkiBackendFacade;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
+import com.dack.screentranslate.feature_dictionary.data.local.dao.AppDatabase;
+import com.dack.screentranslate.feature_dictionary.data.local.entity.CardEntity;
+import com.dack.screentranslate.feature_dictionary.data.local.entity.NoteEntity;
+import com.dack.screentranslate.feature_dictionary.data.local.entity.SyncStatus;
+import com.dack.screentranslate.feature_dictionary.data.mapper.DictionaryEntityMapper;
+import com.google.firebase.Timestamp;
+
+import android.database.Cursor;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -168,13 +179,14 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
     private void loadSessionData() {
         progressLoading.setVisibility(View.VISIBLE);
-        AnkiBackendFacade facade = AnkiBackendFacade.getInstance();
         String userId = DictionaryModule.getInstance(this)
                 .getUserSessionProvider()
                 .getCurrentUserId();
 
-        // Tải song song danh sách Flag của user để gắn cờ thẻ
         try {
+            AnkiBackendFacade facade = AnkiBackendFacade.getInstance();
+
+            // Tải song song danh sách Flag của user để gắn cờ thẻ
             facade.getFlagsByUser(userId, new DataCallback<List<Flag>>() {
                 @Override
                 public void onSuccess(List<Flag> data) {
@@ -186,7 +198,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
                 @Override
                 public void onError(Exception e) {
-                    // Bỏ qua nếu chưa có cờ
+                    // Bỏ qua nếu chưa có cờ hoặc chạy offline
                 }
             });
 
@@ -194,12 +206,15 @@ public class FlashcardSessionActivity extends AppCompatActivity {
             facade.getNotesByDeck(deckId, new DataCallback<List<Note>>() {
                 @Override
                 public void onSuccess(List<Note> notes) {
+                    if (notes == null || notes.isEmpty()) {
+                        // Nếu bộ thẻ chỉ mới lưu cục bộ trong Room -> fallback đọc từ Room
+                        loadSessionFromLocalRoom();
+                        return;
+                    }
                     noteMap.clear();
-                    if (notes != null) {
-                        for (Note note : notes) {
-                            if (note.getId() != null) {
-                                noteMap.put(note.getId(), note);
-                            }
+                    for (Note note : notes) {
+                        if (note.getId() != null) {
+                            noteMap.put(note.getId(), note);
                         }
                     }
                     // Bước 2: Tải hàng đợi thẻ cần học hôm nay theo hạn mức ngày
@@ -225,14 +240,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
                                 @Override
                                 public void onError(Exception e) {
-                                    if (isFinishing()) {
-                                        return;
-                                    }
-                                    progressLoading.setVisibility(View.GONE);
-                                    Toast.makeText(FlashcardSessionActivity.this,
-                                            "Lỗi tải hàng đợi học: " + e.getMessage(),
-                                            Toast.LENGTH_LONG).show();
-                                    showSessionCompleted();
+                                    loadSessionFromLocalRoom();
                                 }
                             }
                     );
@@ -240,21 +248,138 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
                 @Override
                 public void onError(Exception e) {
-                    if (isFinishing()) {
-                        return;
-                    }
-                    progressLoading.setVisibility(View.GONE);
-                    Toast.makeText(FlashcardSessionActivity.this,
-                            "Lỗi tải dữ liệu bộ thẻ: " + e.getMessage(),
-                            Toast.LENGTH_LONG).show();
-                    showSessionCompleted();
+                    loadSessionFromLocalRoom();
                 }
             });
         } catch (Exception e) {
-            progressLoading.setVisibility(View.GONE);
-            Toast.makeText(this, "Không thể kết nối Firestore: " + e.getMessage(), Toast.LENGTH_LONG).show();
-            showSessionCompleted();
+            loadSessionFromLocalRoom();
         }
+    }
+
+    /**
+     * Đọc phiên học Flashcard SRS trực tiếp từ cơ sở dữ liệu Room cục bộ khi chạy Offline
+     * (hoặc khi chưa có file google-services.json / chưa đăng nhập Firebase).
+     */
+    private void loadSessionFromLocalRoom() {
+        AppExecutors.getInstance().diskIO().execute(() -> {
+            Map<String, Note> localNotes = new HashMap<>();
+            List<Card> dueQueue = new ArrayList<>();
+            try {
+                AppDatabase db = AppDatabase.getInstance(getApplicationContext());
+                List<String> noteIds = new ArrayList<>();
+                try (Cursor cursor = db.query(
+                        "SELECT id FROM notes WHERE deck_id = ? AND sync_status != 2 ORDER BY created_at ASC",
+                        new Object[]{deckId}
+                )) {
+                    while (cursor.moveToNext()) {
+                        String id = cursor.getString(0);
+                        if (id != null && !id.isEmpty()) {
+                            noteIds.add(id);
+                        }
+                    }
+                }
+                if (!noteIds.isEmpty()) {
+                    List<NoteEntity> noteEntities = db.noteDao().getByIdsSync(noteIds);
+                    for (Note note : DictionaryEntityMapper.toNoteModels(noteEntities)) {
+                        if (note.getId() != null) {
+                            localNotes.put(note.getId(), note);
+                        }
+                    }
+                    List<CardEntity> cardEntities = db.cardDao().getCardsByNoteIdsSync(noteIds);
+                    dueQueue = buildLocalStudyQueue(
+                            DictionaryEntityMapper.toCardModels(cardEntities),
+                            User.DEFAULT_DAILY_NEW_LIMIT,
+                            User.DEFAULT_DAILY_REVIEW_LIMIT
+                    );
+                }
+            } catch (Exception ignored) {
+            }
+
+            final List<Card> resolvedQueue = dueQueue;
+            AppExecutors.getInstance().mainThread().execute(() -> {
+                if (isFinishing()) {
+                    return;
+                }
+                progressLoading.setVisibility(View.GONE);
+                noteMap.clear();
+                noteMap.putAll(localNotes);
+                studyQueue.clear();
+                studyQueue.addAll(resolvedQueue);
+                totalInitialCards = studyQueue.size();
+                completedCount = 0;
+                showNextCard();
+            });
+        });
+    }
+
+    @NonNull
+    private static List<Card> buildLocalStudyQueue(@NonNull List<Card> cards,
+                                                   int dailyNewLimit,
+                                                   int dailyReviewLimit) {
+        Timestamp now = Timestamp.now();
+        List<Card> relearningDue = new ArrayList<>();
+        List<Card> reviewDue = new ArrayList<>();
+        List<Card> newCards = new ArrayList<>();
+
+        for (Card card : cards) {
+            if (card == null || card.isSuspended()) {
+                continue;
+            }
+            CardStatus status = card.getStatus();
+            boolean due = card.getDueDate() == null || card.getDueDate().compareTo(now) <= 0;
+            if (status == CardStatus.RELEARNING && due) {
+                relearningDue.add(card);
+            } else if (status == CardStatus.REVIEW && due) {
+                reviewDue.add(card);
+            } else if (status == CardStatus.NEW) {
+                newCards.add(card);
+            }
+        }
+
+        Comparator<Card> dueDateAsc = Comparator.comparingLong(
+                c -> c.getDueDate() != null ? c.getDueDate().toDate().getTime() : 0L
+        );
+        relearningDue.sort(dueDateAsc);
+        reviewDue.sort(dueDateAsc);
+        newCards.sort(dueDateAsc);
+
+        List<Card> queue = new ArrayList<>();
+        int reviewsAdded = 0;
+        for (Card card : relearningDue) {
+            if (reviewsAdded >= dailyReviewLimit) {
+                break;
+            }
+            queue.add(card);
+            reviewsAdded++;
+        }
+        for (Card card : reviewDue) {
+            if (reviewsAdded >= dailyReviewLimit) {
+                break;
+            }
+            queue.add(card);
+            reviewsAdded++;
+        }
+        int newAdded = 0;
+        for (Card card : newCards) {
+            if (newAdded >= dailyNewLimit) {
+                break;
+            }
+            queue.add(card);
+            newAdded++;
+        }
+        return queue;
+    }
+
+    private void persistCardLocallyIfPresent(@NonNull Card card) {
+        AppExecutors.getInstance().diskIO().execute(() -> {
+            try {
+                AppDatabase db = AppDatabase.getInstance(getApplicationContext());
+                if (card.getNoteId() != null && db.noteDao().getByIdSync(card.getNoteId()) != null) {
+                    db.cardDao().upsert(DictionaryEntityMapper.toEntity(card, SyncStatus.PENDING_UPSERT));
+                }
+            } catch (Exception ignored) {
+            }
+        });
     }
 
     private void showNextCard() {
@@ -359,13 +484,15 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                 new DataCallback<Card>() {
                     @Override
                     public void onSuccess(Card updatedCard) {
+                        Card resolved = updatedCard != null ? updatedCard : reviewedCard;
+                        persistCardLocallyIfPresent(resolved);
                         if (isFinishing()) {
                             return;
                         }
                         setRatingButtonsEnabled(true);
                         if (difficulty == Difficulty.AGAIN) {
                             // Nếu chọn Quên -> đẩy lại vào cuối hàng đợi để ôn lại trong phiên
-                            studyQueue.offer(updatedCard != null ? updatedCard : reviewedCard);
+                            studyQueue.offer(resolved);
                         } else {
                             completedCount++;
                         }
@@ -374,14 +501,15 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(Exception e) {
+                        // Vẫn lưu tiến độ SRS đã tính bởi SrsScheduler vào Room cục bộ khi chạy Offline
+                        persistCardLocallyIfPresent(reviewedCard);
                         if (isFinishing()) {
                             return;
                         }
                         setRatingButtonsEnabled(true);
-                        Toast.makeText(FlashcardSessionActivity.this,
-                                "Lỗi lưu tiến độ SRS: " + e.getMessage(),
-                                Toast.LENGTH_SHORT).show();
-                        if (difficulty != Difficulty.AGAIN) {
+                        if (difficulty == Difficulty.AGAIN) {
+                            studyQueue.offer(reviewedCard);
+                        } else {
                             completedCount++;
                         }
                         showNextCard();
@@ -404,20 +532,25 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                 .setTitle("Chọn cờ đánh dấu cho thẻ")
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
                     String flagId = (which == 0) ? null : userFlags.get(which - 1).getId();
+                    final Card targetCard = currentCard;
                     AnkiBackendFacade.getInstance().assignFlagToCard(
-                            currentCard.getId(),
+                            targetCard.getId(),
                             flagId,
                             new DataCallback<Void>() {
                                 @Override
                                 public void onSuccess(Void data) {
+                                    targetCard.setFlagId(flagId);
+                                    persistCardLocallyIfPresent(targetCard);
                                     Toast.makeText(FlashcardSessionActivity.this,
                                             "Đã cập nhật cờ cho thẻ!", Toast.LENGTH_SHORT).show();
                                 }
 
                                 @Override
                                 public void onError(Exception e) {
+                                    targetCard.setFlagId(flagId);
+                                    persistCardLocallyIfPresent(targetCard);
                                     Toast.makeText(FlashcardSessionActivity.this,
-                                            "Lỗi gắn cờ: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                                            "Đã cập nhật cờ cục bộ cho thẻ!", Toast.LENGTH_SHORT).show();
                                 }
                             }
                     );
@@ -429,12 +562,15 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         if (currentCard == null || currentCard.getId() == null) {
             return;
         }
+        final Card targetCard = currentCard;
         AnkiBackendFacade.getInstance().toggleSuspendCard(
-                currentCard.getId(),
+                targetCard.getId(),
                 true,
                 new DataCallback<Void>() {
                     @Override
                     public void onSuccess(Void data) {
+                        targetCard.setSuspended(true);
+                        persistCardLocallyIfPresent(targetCard);
                         Toast.makeText(FlashcardSessionActivity.this,
                                 "Đã tạm ẩn thẻ này khỏi hàng đợi ôn tập.", Toast.LENGTH_SHORT).show();
                         completedCount++;
@@ -443,8 +579,12 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(Exception e) {
+                        targetCard.setSuspended(true);
+                        persistCardLocallyIfPresent(targetCard);
                         Toast.makeText(FlashcardSessionActivity.this,
-                                "Lỗi tạm ẩn thẻ: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                                "Đã tạm ẩn thẻ cục bộ khỏi hàng đợi ôn tập.", Toast.LENGTH_SHORT).show();
+                        completedCount++;
+                        showNextCard();
                     }
                 }
         );

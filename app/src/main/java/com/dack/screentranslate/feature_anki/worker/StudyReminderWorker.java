@@ -51,12 +51,11 @@ public class StudyReminderWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
-        String userId = resolveUserId();
-        if (userId == null || userId.trim().isEmpty()) {
-            return Result.success(buildOutputData(0));
-        }
-
         try {
+            String userId = resolveUserId();
+            if (userId == null || userId.trim().isEmpty()) {
+                return Result.success(buildOutputData(0));
+            }
             int dueCount = countDueCardsForUser(userId.trim());
             if (dueCount > 0) {
                 showReminderNotification(dueCount);
@@ -67,6 +66,9 @@ public class StudyReminderWorker extends Worker {
             return Result.retry();
         } catch (ExecutionException e) {
             return Result.retry();
+        } catch (IllegalStateException e) {
+            // Firebase chưa được cấu hình (chưa có google-services.json) -> kết thúc êm ở chế độ Offline
+            return Result.success(buildOutputData(0));
         } catch (Exception e) {
             return Result.failure();
         }
