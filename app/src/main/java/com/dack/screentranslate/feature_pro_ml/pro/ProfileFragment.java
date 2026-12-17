@@ -49,6 +49,7 @@ import java.util.Locale;
  */
 public class ProfileFragment extends Fragment {
 
+    private View ivMascotAvatar;
     private TextView tvAvatarInitials;
     private TextView tvProfileName;
     private TextView tvProfileEmail;
@@ -108,6 +109,7 @@ public class ProfileFragment extends Fragment {
         subscriptionManager = SubscriptionManager.getInstance(requireContext());
         prefsManager = PrefsManager.getInstance(requireContext());
 
+        ivMascotAvatar = view.findViewById(R.id.ivProfileMascotAvatar);
         tvAvatarInitials = view.findViewById(R.id.tvProfileAvatarInitials);
         tvProfileName = view.findViewById(R.id.tvProfileName);
         tvProfileEmail = view.findViewById(R.id.tvProfileEmail);
@@ -200,12 +202,19 @@ public class ProfileFragment extends Fragment {
             tvProfileName.setText(resolvedName);
             tvProfileEmail.setText(email != null ? email : currentUser.getUid());
             tvAvatarInitials.setText(extractInitials(resolvedName));
+            tvAvatarInitials.setVisibility(View.VISIBLE);
+            if (ivMascotAvatar != null) {
+                ivMascotAvatar.setVisibility(View.GONE);
+            }
             layoutGuestAuthButtons.setVisibility(View.GONE);
             btnLogout.setVisibility(View.VISIBLE);
         } else {
             tvProfileName.setText(R.string.profile_guest_name);
             tvProfileEmail.setText(R.string.profile_guest_email);
-            tvAvatarInitials.setText("O");
+            tvAvatarInitials.setVisibility(View.GONE);
+            if (ivMascotAvatar != null) {
+                ivMascotAvatar.setVisibility(View.VISIBLE);
+            }
             layoutGuestAuthButtons.setVisibility(View.VISIBLE);
             btnLogout.setVisibility(View.GONE);
         }

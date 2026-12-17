@@ -16,6 +16,7 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -106,9 +107,11 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private TextView tvCardBackSecondaryMeaning;
     private TextView tvCardBackExample;
     private TextView tvCardBackExampleMeaning;
+    private View btnCardCornerSpeak;
 
     // Session done & bottom controls
     private View layoutSessionDone;
+    private ImageView ivSessionDoneMascot;
     private TextView tvSessionDoneTitle;
     private TextView tvSessionDoneDesc;
     private Button btnPracticeAllAgain;
@@ -201,6 +204,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         layoutCardFlipSurface = findViewById(R.id.layoutCardFlipSurface);
         layoutCardFrontFace = findViewById(R.id.layoutCardFrontFace);
         layoutCardBackFace = findViewById(R.id.layoutCardBackFace);
+        btnCardCornerSpeak = findViewById(R.id.btnCardCornerSpeak);
 
         tvCardTypeBadge = findViewById(R.id.tvCardTypeBadge);
         viewCardFlagDotFront = findViewById(R.id.viewCardFlagDotFront);
@@ -220,6 +224,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         tvCardBackExampleMeaning = findViewById(R.id.tvCardBackExampleMeaning);
 
         layoutSessionDone = findViewById(R.id.layoutSessionDone);
+        ivSessionDoneMascot = findViewById(R.id.ivSessionDoneMascot);
         tvSessionDoneTitle = findViewById(R.id.tvSessionDoneTitle);
         tvSessionDoneDesc = findViewById(R.id.tvSessionDoneDesc);
         btnPracticeAllAgain = findViewById(R.id.btnPracticeAllAgain);
@@ -240,6 +245,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         findViewById(R.id.btnFlashcardBack).setOnClickListener(v -> finish());
         findViewById(R.id.btnDoneBack).setOnClickListener(v -> finish());
         findViewById(R.id.btnFlashcardSpeak).setOnClickListener(v -> speakCurrentWord());
+        btnCardCornerSpeak.setOnClickListener(v -> speakCurrentWord());
         btnFrontListeningSpeak.setOnClickListener(v -> speakCurrentWord());
         findViewById(R.id.btnFlashcardFlag).setOnClickListener(v -> showFlagPickerDialog());
         findViewById(R.id.btnFlashcardSuspend).setOnClickListener(v -> suspendCurrentCard());
@@ -347,6 +353,9 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                     isShowingBackFace = showBack;
                     layoutCardFrontFace.setVisibility(showBack ? View.GONE : View.VISIBLE);
                     layoutCardBackFace.setVisibility(showBack ? View.VISIBLE : View.GONE);
+                    if (showBack && btnCardCornerSpeak != null) {
+                        btnCardCornerSpeak.setVisibility(View.VISIBLE);
+                    }
                     applyCardFaceBorder(showBack);
 
                     cardFlashcard.setRotationY(inStartAngle);
@@ -781,6 +790,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         if (cardType == CardType.BACK_TO_FRONT) {
             // Mặt trước: Nghĩa -> Mặt sau: Từ vựng + Phiên âm/Từ loại
             btnFrontListeningSpeak.setVisibility(View.GONE);
+            btnCardCornerSpeak.setVisibility(View.GONE);
             tvCardFrontMain.setText(meaning);
             tvCardFrontSub.setVisibility(View.GONE);
 
@@ -790,6 +800,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         } else if (cardType == CardType.LISTENING) {
             // Mặt trước: Nút loa phát âm -> Mặt sau: Từ vựng + Nghĩa
             btnFrontListeningSpeak.setVisibility(View.VISIBLE);
+            btnCardCornerSpeak.setVisibility(View.VISIBLE);
             tvCardFrontMain.setText("Nghe phát âm");
             bindOptionalText(tvCardFrontSub, phonetic);
 
@@ -800,6 +811,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         } else {
             // FRONT_TO_BACK: Mặt trước: Từ vựng + Phiên âm/Từ loại -> Mặt sau: Nghĩa
             btnFrontListeningSpeak.setVisibility(View.GONE);
+            btnCardCornerSpeak.setVisibility(View.VISIBLE);
             tvCardFrontMain.setText(word);
             bindOptionalText(tvCardFrontSub, phoneticAndPos);
 
@@ -1011,10 +1023,12 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         layoutSessionDone.setVisibility(View.VISIBLE);
 
         if (noteMap.isEmpty() || allActiveDeckCards.isEmpty()) {
+            ivSessionDoneMascot.setImageResource(R.drawable.ic_mascot_sprout);
             tvSessionDoneTitle.setText(R.string.anki_deck_empty_title);
             tvSessionDoneDesc.setText(R.string.anki_deck_empty_desc);
             btnPracticeAllAgain.setText(R.string.anki_btn_open_dict);
         } else {
+            ivSessionDoneMascot.setImageResource(R.drawable.ic_mascot_celebrate);
             tvSessionDoneTitle.setText(R.string.anki_session_done_title);
             tvSessionDoneDesc.setText(R.string.anki_session_done_desc);
             btnPracticeAllAgain.setText(R.string.anki_btn_practice_all);

@@ -13,40 +13,72 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Minimal Top App Bar -->
-        <LinearLayout
+        <!-- Top App Bar with Mascot, Botanical Vine Watermark & Quick History Button -->
+        <FrameLayout
             android:id="@+id/topBarHome"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/card_bg"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="12dp">
+            android:background="@color/card_bg">
 
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/home_title"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+            <ImageView
+                android:layout_width="136dp"
+                android:layout_height="52dp"
+                android:layout_gravity="top|end"
+                android:importantForAccessibility="no"
+                android:scaleType="fitEnd"
+                android:src="@drawable/bg_botanical_header_vine" />
 
-            <TextView
-                android:id="@+id/tvHomeTierBadge"
-                android:layout_width="wrap_content"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="@drawable/pro_badge_pill_free"
-                android:clickable="true"
-                android:focusable="true"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="5dp"
-                android:text="FREE"
-                android:textColor="@color/brand_primary_dark"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:paddingVertical="10dp">
+
+                <ImageView
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_mascot_sprout" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="9dp"
+                    android:layout_weight="1"
+                    android:text="@string/home_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+
+                <ImageButton
+                    android:id="@+id/btnHomeHistory"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/dict_history_title"
+                    android:padding="10dp"
+                    android:src="@drawable/ic_pro_history"
+                    app:tint="@color/text_secondary" />
+
+                <TextView
+                    android:id="@+id/tvHomeTierBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/pro_badge_pill_free"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:paddingHorizontal="12dp"
+                    android:paddingVertical="5dp"
+                    android:text="FREE"
+                    android:textColor="@color/brand_primary_dark"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
 
         <View
             android:layout_width="match_parent"
@@ -165,7 +197,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Primary Workspace: Seamless Inline Translator (Zero Pop-ups) -->
+            <!-- Primary Workspace: Seamless Inline Translator (Zero Pop-ups + Subtle Botanical Watermark) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardInlineTranslator"
                 android:layout_width="match_parent"
@@ -177,10 +209,22 @@
                 app:strokeColor="@color/border_subtle"
                 app:strokeWidth="1dp">
 
-                <LinearLayout
+                <FrameLayout
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        android:layout_width="148dp"
+                        android:layout_height="112dp"
+                        android:layout_gravity="bottom|end"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitEnd"
+                        android:src="@drawable/bg_botanical_leaves" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
 
                     <!-- Input Canvas -->
                     <EditText
@@ -414,6 +458,7 @@
                         </LinearLayout>
                     </LinearLayout>
                 </LinearLayout>
+                </FrameLayout>
             </com.google.android.material.card.MaterialCardView>
 
             <!-- Section Header: Screen Overlay Controls -->

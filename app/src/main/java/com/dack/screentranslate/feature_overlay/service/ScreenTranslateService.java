@@ -6,8 +6,10 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
@@ -34,6 +36,7 @@ import com.dack.screentranslate.common.contract.VocabSaveContract;
 import com.dack.screentranslate.common.contract.WordTranslateContract;
 import com.dack.screentranslate.common.main.MainActivity;
 import com.dack.screentranslate.common.utils.PermissionHelper;
+import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.quicksave.QuickSaveWordDialogView;
 import com.dack.screentranslate.feature_overlay.subtitle.PinnedRegionFrameOverlayView;
@@ -73,6 +76,8 @@ public class ScreenTranslateService extends Service {
     public static final String ACTION_START = "com.dack.screentranslate.overlay.ACTION_START";
     public static final String ACTION_STOP = "com.dack.screentranslate.overlay.ACTION_STOP";
     public static final String ACTION_CAPTURE_ONCE = "com.dack.screentranslate.overlay.ACTION_CAPTURE_ONCE";
+    public static final String ACTION_CLEAR_OVERLAY = "com.dack.screentranslate.overlay.ACTION_CLEAR_OVERLAY";
+    public static final String ACTION_APP_VISIBILITY = "com.dack.screentranslate.overlay.ACTION_APP_VISIBILITY";
     public static final String ACTION_START_AUTO_TRANSLATE =
             "com.dack.screentranslate.overlay.ACTION_START_AUTO_TRANSLATE";
     public static final String ACTION_STOP_AUTO_TRANSLATE =
@@ -93,6 +98,7 @@ public class ScreenTranslateService extends Service {
     public static final String EXTRA_CROP_RECT = "extra_crop_rect";
     public static final String EXTRA_AUTO_INTERVAL_MS = "extra_auto_interval_ms";
     public static final String EXTRA_OPEN_SUBTITLE_ON_START = "extra_open_subtitle_on_start";
+    public static final String EXTRA_APP_IN_FOREGROUND = "extra_app_in_foreground";
 
     public static final String DEFAULT_SOURCE_LANG = "en";
     public static final String DEFAULT_TARGET_LANG = "vi";
@@ -105,6 +111,10 @@ public class ScreenTranslateService extends Service {
     private static final String CHANNEL_NAME = "Dịch màn hình trực tiếp";
     private static final int NOTIFICATION_ID = 1001;
     private static final int STOP_ACTION_REQUEST_CODE = 1002;
+    private static final int CLEAR_ACTION_REQUEST_CODE = 1003;
+
+    private static volatile boolean serviceInstanceAlive = false;
+    private static volatile boolean ownAppInForeground = false;
 
     /**
      * Khối văn bản đã OCR và dịch xong, có tọa độ {@code boundingBox} đã quy đổi về tọa độ màn hình thật
@@ -270,13 +280,31 @@ public class ScreenTranslateService extends Service {
     private int consecutiveEmptySubtitleFrames = 0;
     private volatile boolean isDestroyed = false;
 
+    private volatile boolean systemReceiverRegistered = false;
+    private final BroadcastReceiver systemNavigationReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null || intent.getAction() == null) {
+                return;
+            }
+            String act = intent.getAction();
+            if (Intent.ACTION_SCREEN_OFF.equals(act) || Intent.ACTION_CLOSE_SYSTEM_DIALOGS.equals(act)) {
+                // Người dùng khóa máy hoặc bấm Home / Đa nhiệm để thoát trang -> tự gỡ lớp bản dịch cũ
+                clearTranslationOverlayOnly();
+            }
+        }
+    };
+
     private final Runnable autoTranslateRunnable = new Runnable() {
         @Override
         public void run() {
             if (!isAutoTranslating || isDestroyed || !isProjectionActive()) {
                 return;
             }
-            captureAndTranslateInternal(autoCropRect, true);
+            // Không tự quét khi người dùng đang ở bên trong chính ứng dụng Screen Translate
+            if (!ownAppInForeground) {
+                captureAndTranslateInternal(autoCropRect, true);
+            }
             mainHandler.postDelayed(this, autoIntervalMs);
         }
     };
@@ -287,7 +315,7 @@ public class ScreenTranslateService extends Service {
             if (!isSubtitleModeActive || isDestroyed || !isProjectionActive()) {
                 return;
             }
-            if (!isSubtitlePaused && !pausedForQuickSave && pinnedSubtitleRect != null) {
+            if (!isSubtitlePaused && !pausedForQuickSave && !ownAppInForeground && pinnedSubtitleRect != null) {
                 captureAndTranslateSubtitleTick();
             }
             mainHandler.postDelayed(this, SUBTITLE_POLL_INTERVAL_MS);
@@ -295,6 +323,27 @@ public class ScreenTranslateService extends Service {
     };
 
     // --- Các hàm tiện ích tạo Intent khởi chạy / điều khiển Service ---
+
+    public static void notifyAppVisibility(@NonNull Context context, boolean inForeground) {
+        ownAppInForeground = inForeground;
+        if (!serviceInstanceAlive) {
+            return;
+        }
+        Intent intent = new Intent(context, ScreenTranslateService.class);
+        intent.setAction(ACTION_APP_VISIBILITY);
+        intent.putExtra(EXTRA_APP_IN_FOREGROUND, inForeground);
+        try {
+            context.startService(intent);
+        } catch (IllegalStateException ignored) {
+        }
+    }
+
+    @NonNull
+    public static Intent createClearOverlayIntent(@NonNull Context context) {
+        Intent intent = new Intent(context, ScreenTranslateService.class);
+        intent.setAction(ACTION_CLEAR_OVERLAY);
+        return intent;
+    }
 
     @NonNull
     public static Intent createStartIntent(@NonNull Context context,
@@ -423,8 +472,10 @@ public class ScreenTranslateService extends Service {
     public void onCreate() {
         super.onCreate();
         isDestroyed = false;
+        serviceInstanceAlive = true;
 
         ensureNotificationChannel();
+        registerSystemNavigationReceiver();
 
         diffExecutor = Executors.newSingleThreadExecutor();
         frameDiffDetector = new FrameDiffDetector();
@@ -442,6 +493,25 @@ public class ScreenTranslateService extends Service {
             notifyStateChanged();
             stopSelf();
         });
+    }
+
+    private void registerSystemNavigationReceiver() {
+        if (systemReceiverRegistered) {
+            return;
+        }
+        try {
+            IntentFilter filter = new IntentFilter();
+            filter.addAction(Intent.ACTION_SCREEN_OFF);
+            filter.addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS);
+            ContextCompat.registerReceiver(
+                    this,
+                    systemNavigationReceiver,
+                    filter,
+                    ContextCompat.RECEIVER_NOT_EXPORTED
+            );
+            systemReceiverRegistered = true;
+        } catch (Exception ignored) {
+        }
     }
 
     @Nullable
@@ -467,6 +537,18 @@ public class ScreenTranslateService extends Service {
             case ACTION_CAPTURE_ONCE:
                 Rect cropOnce = IntentCompat.getParcelableExtra(intent, EXTRA_CROP_RECT, Rect.class);
                 captureAndTranslate(cropOnce);
+                break;
+            case ACTION_CLEAR_OVERLAY:
+                handleUserDismissedTranslationOverlay();
+                break;
+            case ACTION_APP_VISIBILITY:
+                boolean inFg = intent.getBooleanExtra(EXTRA_APP_IN_FOREGROUND, false);
+                ownAppInForeground = inFg;
+                if (inFg) {
+                    clearTranslationOverlayOnly();
+                } else if (frameDiffDetector != null) {
+                    frameDiffDetector.reset();
+                }
                 break;
             case ACTION_START_AUTO_TRANSLATE:
                 Rect autoRect = IntentCompat.getParcelableExtra(intent, EXTRA_CROP_RECT, Rect.class);
@@ -834,7 +916,11 @@ public class ScreenTranslateService extends Service {
                 @Override
                 public void onCaptured(@NonNull Bitmap bitmap, @NonNull Rect appliedRect) {
                     restoreBubbleVisibility();
+                    if (!isAutoMode) {
+                        setBubbleProcessingState(true);
+                    }
                     if (isDestroyed) {
+                        setBubbleProcessingState(false);
                         recycleSafely(bitmap);
                         isProcessing.set(false);
                         return;
@@ -863,6 +949,7 @@ public class ScreenTranslateService extends Service {
                 @Override
                 public void onError(@NonNull Exception e) {
                     setOverlaysTemporarilyHidden(false);
+                    setBubbleProcessingState(false);
                     isProcessing.set(false);
                     notifyError(e);
                 }
@@ -933,6 +1020,7 @@ public class ScreenTranslateService extends Service {
                 recycleSafely(bitmap);
 
                 if (isDestroyed) {
+                    setBubbleProcessingState(false);
                     isProcessing.set(false);
                     return;
                 }
@@ -947,6 +1035,7 @@ public class ScreenTranslateService extends Service {
                             fromAutoMode,
                             elapsed
                     );
+                    setBubbleProcessingState(false);
                     isProcessing.set(false);
                     notifyTranslationResult(emptyResult);
                     return;
@@ -965,6 +1054,7 @@ public class ScreenTranslateService extends Service {
                         new MlKitTranslateManager.BatchTranslateCallback() {
                             @Override
                             public void onSuccess(@NonNull List<String> translatedTexts) {
+                                setBubbleProcessingState(false);
                                 if (isDestroyed) {
                                     isProcessing.set(false);
                                     return;
@@ -990,6 +1080,7 @@ public class ScreenTranslateService extends Service {
 
                             @Override
                             public void onError(@NonNull Exception e) {
+                                setBubbleProcessingState(false);
                                 isProcessing.set(false);
                                 notifyError(e);
                             }
@@ -999,6 +1090,7 @@ public class ScreenTranslateService extends Service {
 
             @Override
             public void onError(@NonNull Exception e) {
+                setBubbleProcessingState(false);
                 recycleSafely(bitmap);
                 isProcessing.set(false);
                 notifyError(e);
@@ -1065,6 +1157,13 @@ public class ScreenTranslateService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
+        PendingIntent clearPendingIntent = PendingIntent.getService(
+                this,
+                CLEAR_ACTION_REQUEST_CODE,
+                createClearOverlayIntent(this),
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
         PendingIntent stopPendingIntent = PendingIntent.getService(
                 this,
                 STOP_ACTION_REQUEST_CODE,
@@ -1073,13 +1172,14 @@ public class ScreenTranslateService extends Service {
         );
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_menu_search)
-                .setContentTitle("Screen Translate đang hoạt động")
+                .setSmallIcon(R.drawable.ic_translate)
+                .setContentTitle("Screen Translate")
                 .setContentText(contentText)
                 .setOngoing(true)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setContentIntent(contentPendingIntent)
-                .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Dừng", stopPendingIntent)
+                .addAction(0, "Ẩn dịch", clearPendingIntent)
+                .addAction(0, "Tắt nút nổi", stopPendingIntent)
                 .build();
     }
 
@@ -1336,7 +1436,7 @@ public class ScreenTranslateService extends Service {
 
                             @Override
                             public void onOverlayDismissed() {
-                                // Người dùng chủ động ẩn lớp dịch
+                                handleUserDismissedTranslationOverlay();
                             }
                         }
                 );
@@ -1374,16 +1474,18 @@ public class ScreenTranslateService extends Service {
                             public void onToggleAutoTranslate() {
                                 if (isAutoTranslating) {
                                     stopAutoTranslate();
+                                    PrefsManager.getInstance(ScreenTranslateService.this)
+                                            .setAutoTranslateEnabled(false);
                                 } else {
+                                    PrefsManager.getInstance(ScreenTranslateService.this)
+                                            .setAutoTranslateEnabled(true);
                                     startAutoTranslate(null, autoIntervalMs);
                                 }
                             }
 
                             @Override
                             public void onClearTranslationOverlay() {
-                                if (translationOverlayView != null) {
-                                    translationOverlayView.dismiss();
-                                }
+                                handleUserDismissedTranslationOverlay();
                             }
 
                             @Override
@@ -1396,6 +1498,40 @@ public class ScreenTranslateService extends Service {
             floatingBubbleController.show();
             floatingBubbleController.updateAutoState(isAutoTranslating);
             floatingBubbleController.updateSubtitleState(isSubtitleModeActive);
+        });
+    }
+
+    /**
+     * Chỉ gỡ lớp hộp bản dịch trên màn hình (dùng khi quay lại app chính hoặc khóa màn hình / về Home).
+     */
+    private void clearTranslationOverlayOnly() {
+        mainHandler.post(() -> {
+            if (translationOverlayView != null) {
+                translationOverlayView.dismiss();
+            }
+            if (floatingBubbleController != null) {
+                floatingBubbleController.setTranslationOverlayActive(false);
+            }
+        });
+    }
+
+    /**
+     * Khi người dùng chủ động đóng lớp bản dịch (chạm nền trống, bấm ✕ Đóng, bấm Back, hoặc bấm nút nổi ✕):
+     * đóng ngay lớp bản dịch VÀ dừng chế độ Tự động quét nếu đang chạy để không tự bật đè lại sau 1.5s.
+     */
+    private void handleUserDismissedTranslationOverlay() {
+        if (isAutoTranslating) {
+            stopAutoTranslate();
+            PrefsManager.getInstance(this).setAutoTranslateEnabled(false);
+        }
+        clearTranslationOverlayOnly();
+    }
+
+    private void setBubbleProcessingState(boolean processing) {
+        mainHandler.post(() -> {
+            if (floatingBubbleController != null) {
+                floatingBubbleController.setProcessing(processing);
+            }
         });
     }
 
@@ -1700,8 +1836,19 @@ public class ScreenTranslateService extends Service {
         lastTranslationResult = result;
         logTranslationToHistory(result);
         mainHandler.post(() -> {
+            boolean hasBlocks = !result.getBlocks().isEmpty();
             if (!isDestroyed && translationOverlayView != null && PermissionHelper.hasOverlayPermission(this)) {
-                translationOverlayView.renderBlocks(result.getBlocks());
+                if (result.isFromAutoTranslate() && ownAppInForeground) {
+                    translationOverlayView.dismiss();
+                    hasBlocks = false;
+                } else {
+                    translationOverlayView.renderBlocks(result.getBlocks(), result.isFromAutoTranslate());
+                }
+            } else {
+                hasBlocks = false;
+            }
+            if (!isDestroyed && floatingBubbleController != null) {
+                floatingBubbleController.setTranslationOverlayActive(hasBlocks);
             }
             for (ServiceListener listener : listeners) {
                 listener.onTranslationResult(result);
@@ -1740,8 +1887,16 @@ public class ScreenTranslateService extends Service {
     @Override
     public void onDestroy() {
         isDestroyed = true;
+        serviceInstanceAlive = false;
         isAutoTranslating = false;
         isSubtitleModeActive = false;
+        if (systemReceiverRegistered) {
+            try {
+                unregisterReceiver(systemNavigationReceiver);
+            } catch (IllegalArgumentException ignored) {
+            }
+            systemReceiverRegistered = false;
+        }
         dismissAllOverlayViews();
         mainHandler.removeCallbacksAndMessages(null);
 

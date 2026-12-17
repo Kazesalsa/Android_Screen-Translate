@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="88dp"
+    android:height="88dp"
+    android:viewportWidth="88"
+    android:viewportHeight="88">
+
+    <!-- Các chiếc lá nhỏ bay xung quanh chúc mừng hoàn thành phiên học -->
+    <path
+        android:fillColor="@color/botanical_leaf_bright"
+        android:pathData="M14,22 C18,16 24,18 22,24 C18,26 14,25 14,22 Z" />
+    <path
+        android:fillColor="@color/mascot_beak"
+        android:pathData="M72,20 C76,16 80,20 77,25 C73,26 70,23 72,20 Z" />
+    <path
+        android:fillColor="@color/botanical_leaf_stem"
+        android:pathData="M12,48 C8,44 12,38 17,41 C18,45 15,49 12,48 Z" />
+    <path
+        android:fillColor="@color/botanical_leaf_bright"
+        android:pathData="M75,46 C79,42 82,47 78,51 C74,51 73,48 75,46 Z" />
+
+    <!-- Bóng đổ chân -->
+    <path
+        android:fillColor="@color/botanical_watermark"
+        android:pathData="M26,78 a18,4 0 1,0 36,0 a18,4 0 1,0 -36,0" />
+
+    <!-- Mầm cây xanh vươn cao rạng rỡ -->
+    <path
+        android:pathData="M44,24 C44,17 45,12 47,8"
+        android:strokeColor="@color/botanical_leaf_stem"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.5" />
+    <path
+        android:fillColor="@color/botanical_leaf_bright"
+        android:pathData="M45,13 C52,5 62,5 64,12 C58,18 49,18 45,13 Z" />
+    <path
+        android:fillColor="@color/botanical_leaf_stem"
+        android:pathData="M44,15 C38,8 28,8 26,14 C32,20 40,20 44,15 Z" />
+
+    <!-- Hai cánh vẫy cao vui mừng -->
+    <path
+        android:fillColor="@color/mascot_wing"
+        android:pathData="M21,42 C11,34 10,24 17,24 C22,25 25,33 24,42 Z" />
+    <path
+        android:fillColor="@color/mascot_wing"
+        android:pathData="M67,42 C77,34 78,24 71,24 C66,25 63,33 64,42 Z" />
+
+    <!-- Thân Cú Mầm -->
+    <path
+        android:fillColor="@color/mascot_body"
+        android:pathData="M44,23 C60,23 68,34 68,49 C68,64 59,73 44,73 C29,73 20,64 20,49 C20,34 28,23 44,23 Z" />
+
+    <!-- Bụng kem -->
+    <path
+        android:fillColor="@color/mascot_belly"
+        android:pathData="M44,48 C54,48 59,54 59,62 C59,69 53,72 44,72 C35,72 29,69 29,62 C29,54 34,48 44,48 Z" />
+
+    <!-- Hốc mắt trắng & đôi mắt cười cong vút (^ ^) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M28,39 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M45,39 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0" />
+    <path
+        android:pathData="M31.5,40.5 Q35.5,35.5 39.5,40.5"
+        android:strokeColor="#0F172A"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.3" />
+    <path
+        android:pathData="M48.5,40.5 Q52.5,35.5 56.5,40.5"
+        android:strokeColor="#0F172A"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.3" />
+
+    <!-- Mỏ cười -->
+    <path
+        android:fillColor="@color/mascot_beak"
+        android:pathData="M40.5,43 L47.5,43 L44,48 Z" />
+
+    <!-- Hai chân nhỏ -->
+    <path
+        android:fillColor="@color/mascot_beak"
+        android:pathData="M35,72.5 a3,1.8 0 1,0 6,0 a3,1.8 0 1,0 -6,0" />
+    <path
+        android:fillColor="@color/mascot_beak"
+        android:pathData="M47,72.5 a3,1.8 0 1,0 6,0 a3,1.8 0 1,0 -6,0" />
+</vector>

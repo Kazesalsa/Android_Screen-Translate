@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="76dp"
+    android:height="76dp"
+    android:viewportWidth="80"
+    android:viewportHeight="80">
+
+    <!-- Bóng đổ chân mềm mại -->
+    <path
+        android:fillColor="@color/botanical_watermark"
+        android:pathData="M22,72 a18,4 0 1,0 36,0 a18,4 0 1,0 -36,0" />
+
+    <!-- Cuống & Mầm cây xanh trên đỉnh đầu linh vật Cú Mầm (Koto) -->
+    <path
+        android:pathData="M40,22 C40,16 41,12 43,9"
+        android:strokeColor="@color/botanical_leaf_stem"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4" />
+    <path
+        android:fillColor="@color/botanical_leaf_bright"
+        android:pathData="M41,13 C47,6 56,6 58,12 C53,17 45,17 41,13 Z" />
+    <path
+        android:fillColor="@color/botanical_leaf_stem"
+        android:pathData="M40,15 C35,9 26,9 24,14 C29,19 36,19 40,15 Z" />
+
+    <!-- Hai tai tròn nhỏ -->
+    <path
+        android:fillColor="@color/mascot_wing"
+        android:pathData="M21,27 C19,20 25,18 30,23 Z" />
+    <path
+        android:fillColor="@color/mascot_wing"
+        android:pathData="M59,27 C61,20 55,18 50,23 Z" />
+
+    <!-- Thân Cú Mầm tròn bầu bĩnh -->
+    <path
+        android:fillColor="@color/mascot_body"
+        android:pathData="M40,20 C56,20 64,31 64,46 C64,61 55,69 40,69 C25,69 16,61 16,46 C16,31 24,20 40,20 Z" />
+
+    <!-- Bụng kem sáng mềm mại -->
+    <path
+        android:fillColor="@color/mascot_belly"
+        android:pathData="M40,45 C50,45 55,51 55,59 C55,65 49,68 40,68 C31,68 25,65 25,59 C25,51 30,45 40,45 Z" />
+
+    <!-- Hai cánh ôm nhẹ hai bên -->
+    <path
+        android:fillColor="@color/mascot_wing"
+        android:pathData="M17,42 C12,46 13,57 19,61 C22,56 22,47 17,42 Z" />
+    <path
+        android:fillColor="@color/mascot_wing"
+        android:pathData="M63,42 C68,46 67,57 61,61 C58,56 58,47 63,42 Z" />
+
+    <!-- Hốc mắt sáng tạo biểu cảm thân thiện -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,36 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M41,36 a7.5,7.5 0 1,0 15,0 a7.5,7.5 0 1,0 -15,0" />
+
+    <!-- Con ngươi & ánh mắt long lanh -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M28,36.5 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M44,36.5 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M31.5,34.8 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M47.5,34.8 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0" />
+
+    <!-- Mỏ vàng cam nhỏ xinh -->
+    <path
+        android:fillColor="@color/mascot_beak"
+        android:pathData="M37,40 L43,40 L40,44.5 Z" />
+
+    <!-- Họa tiết 3 chiếc lông nhỏ trên bụng -->
+    <path
+        android:pathData="M35,54 Q37,56 39,54 M41,54 Q43,56 45,54 M38,59 Q40,61 42,59"
+        android:strokeColor="@color/botanical_leaf_bright"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.5" />
+
+    <!-- Hai chân nhỏ -->
+    <path
+        android:fillColor="@color/mascot_beak"
+        android:pathData="M31,68.5 a3,1.8 0 1,0 6,0 a3,1.8 0 1,0 -6,0" />
+    <path
+        android:fillColor="@color/mascot_beak"
+        android:pathData="M43,68.5 a3,1.8 0 1,0 6,0 a3,1.8 0 1,0 -6,0" />
+</vector>

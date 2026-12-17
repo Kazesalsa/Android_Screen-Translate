@@ -34,4 +34,14 @@
 
     <color name="overlay_scrim">#AA000000</color>
     <color name="overlay_box_bg">#EE0F172A</color>
+
+    <!-- Họa tiết lá cây ẩn & Linh vật Cú Mầm (Dark Mode) -->
+    <color name="botanical_watermark">#2234D399</color>
+    <color name="botanical_watermark_deep">#2B2DD4BF</color>
+    <color name="botanical_leaf_bright">#34D399</color>
+    <color name="botanical_leaf_stem">#10B981</color>
+    <color name="mascot_body">#6366F1</color>
+    <color name="mascot_wing">#4338CA</color>
+    <color name="mascot_belly">#E0E7FF</color>
+    <color name="mascot_beak">#FBBF24</color>
 </resources>

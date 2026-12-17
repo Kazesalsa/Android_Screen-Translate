@@ -1,6 +1,9 @@
 package com.dack.screentranslate.feature_overlay.view;
 
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
 import android.view.ContextThemeWrapper;
@@ -10,6 +13,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.ImageView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -18,7 +22,11 @@ import com.dack.screentranslate.R;
 
 /**
  * Điều khiển nút nổi (Floating Bubble) kéo thả trên mọi ứng dụng bằng {@link WindowManager} (TV1).
- * Chạm vào nút nổi để mở/đóng menu thao tác: Dịch cả màn hình, Chọn vùng, Phụ đề live, Auto-Translate, Ẩn dịch, Tắt.
+ * <ul>
+ *     <li>Khi đang hiển thị lớp bản dịch trên màn hình: nút nổi tự chuyển thành nút <b>✕ đỏ</b>
+ *         và luôn nổi trên cùng — chạm 1 lần để đóng ngay bản dịch!</li>
+ *     <li>Khi đang rảnh: chạm để mở/đóng menu thao tác nhanh.</li>
+ * </ul>
  */
 public class FloatingBubbleController {
 
@@ -46,6 +54,10 @@ public class FloatingBubbleController {
     @Nullable
     private View rootView;
     @Nullable
+    private View bubbleMainView;
+    @Nullable
+    private ImageView ivBubbleIcon;
+    @Nullable
     private View menuLayout;
     @Nullable
     private Button btnSubtitle;
@@ -53,8 +65,12 @@ public class FloatingBubbleController {
     private Button btnAuto;
     @Nullable
     private WindowManager.LayoutParams layoutParams;
+    @Nullable
+    private ObjectAnimator pulseAnimator;
+
     private boolean isShowing = false;
     private boolean isMenuExpanded = false;
+    private boolean isTranslationOverlayActive = false;
 
     public FloatingBubbleController(@NonNull Context serviceContext,
                                     @NonNull BubbleActionListener listener) {
@@ -72,7 +88,8 @@ public class FloatingBubbleController {
         }
 
         rootView = LayoutInflater.from(themedContext).inflate(R.layout.overlay_floating_bubble, null);
-        View bubbleMain = rootView.findViewById(R.id.btnBubbleMain);
+        bubbleMainView = rootView.findViewById(R.id.btnBubbleMain);
+        ivBubbleIcon = rootView.findViewById(R.id.ivBubbleMainIcon);
         menuLayout = rootView.findViewById(R.id.layoutBubbleMenu);
         btnSubtitle = rootView.findViewById(R.id.btnOverlaySubtitle);
         btnAuto = rootView.findViewById(R.id.btnOverlayAuto);
@@ -115,10 +132,83 @@ public class FloatingBubbleController {
         layoutParams.x = marginPx;
         layoutParams.y = topPx;
 
-        attachDragHandler(bubbleMain);
+        attachDragHandler(bubbleMainView);
+        applyOverlayActiveVisuals();
 
         windowManager.addView(rootView, layoutParams);
         isShowing = true;
+    }
+
+    /**
+     * Đảm bảo nút nổi luôn có Z-order cao hơn lớp bản dịch vừa gắn lên WindowManager.
+     */
+    public void bringToFront() {
+        if (!isShowing || rootView == null || layoutParams == null || windowManager == null) {
+            return;
+        }
+        try {
+            windowManager.removeView(rootView);
+            windowManager.addView(rootView, layoutParams);
+        } catch (IllegalArgumentException ignored) {
+        }
+    }
+
+    /**
+     * Đồng bộ trạng thái khi lớp bản dịch toàn màn hình / vùng đang hiển thị:
+     * nút nổi biến thành nút ✕ đóng nhanh chỉ với 1 chạm.
+     */
+    public void setTranslationOverlayActive(boolean active) {
+        if (this.isTranslationOverlayActive == active) {
+            if (active) {
+                bringToFront();
+            }
+            return;
+        }
+        this.isTranslationOverlayActive = active;
+        if (active) {
+            collapseMenu();
+        }
+        applyOverlayActiveVisuals();
+        if (active) {
+            bringToFront();
+        }
+    }
+
+    private void applyOverlayActiveVisuals() {
+        if (bubbleMainView == null || ivBubbleIcon == null) {
+            return;
+        }
+        if (isTranslationOverlayActive) {
+            bubbleMainView.setBackgroundResource(R.drawable.overlay_bubble_close_bg);
+            ivBubbleIcon.setImageResource(R.drawable.ic_close);
+            ivBubbleIcon.setColorFilter(Color.WHITE);
+        } else {
+            bubbleMainView.setBackgroundResource(R.drawable.overlay_bubble_bg);
+            ivBubbleIcon.setImageResource(R.drawable.ic_translate);
+            ivBubbleIcon.clearColorFilter();
+        }
+    }
+
+    public void setProcessing(boolean processing) {
+        if (bubbleMainView == null) {
+            return;
+        }
+        if (processing) {
+            if (pulseAnimator == null) {
+                pulseAnimator = ObjectAnimator.ofFloat(bubbleMainView, View.ALPHA, 1f, 0.45f);
+                pulseAnimator.setDuration(420L);
+                pulseAnimator.setRepeatMode(ValueAnimator.REVERSE);
+                pulseAnimator.setRepeatCount(ValueAnimator.INFINITE);
+            }
+            if (!pulseAnimator.isRunning()) {
+                pulseAnimator.start();
+            }
+        } else {
+            if (pulseAnimator != null) {
+                pulseAnimator.cancel();
+            }
+            bubbleMainView.setAlpha(1f);
+        }
     }
 
     public void updateAutoState(boolean autoTranslating) {
@@ -170,20 +260,31 @@ public class FloatingBubbleController {
     }
 
     public void dismiss() {
+        setProcessing(false);
         if (!isShowing || rootView == null || windowManager == null) {
             return;
         }
         try {
             windowManager.removeView(rootView);
         } catch (IllegalArgumentException ignored) {
-            // Đã gỡ trước đó
         }
         rootView = null;
+        bubbleMainView = null;
+        ivBubbleIcon = null;
         menuLayout = null;
         btnSubtitle = null;
         btnAuto = null;
         isShowing = false;
         isMenuExpanded = false;
+        isTranslationOverlayActive = false;
+    }
+
+    private void onBubbleTapped() {
+        if (isTranslationOverlayActive) {
+            listener.onClearTranslationOverlay();
+            return;
+        }
+        toggleMenu();
     }
 
     private void toggleMenu() {
@@ -249,7 +350,7 @@ public class FloatingBubbleController {
                     case MotionEvent.ACTION_UP:
                         activePointerId = MotionEvent.INVALID_POINTER_ID;
                         if (!dragged) {
-                            toggleMenu();
+                            onBubbleTapped();
                         }
                         return true;
                     case MotionEvent.ACTION_CANCEL:

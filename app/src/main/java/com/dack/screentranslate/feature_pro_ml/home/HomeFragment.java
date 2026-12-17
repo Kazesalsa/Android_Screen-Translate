@@ -46,6 +46,7 @@ import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.domain.lookup.LookupResponse;
 import com.dack.screentranslate.feature_dictionary.domain.tokenizer.WordToken;
 import com.dack.screentranslate.feature_dictionary.quicksave.QuickSaveController;
+import com.dack.screentranslate.feature_dictionary.ui.HistoryActivity;
 import com.dack.screentranslate.feature_dictionary.viewmodel.ResultCallback;
 import com.dack.screentranslate.feature_overlay.service.ScreenTranslateService;
 import com.dack.screentranslate.feature_overlay.subtitle.SubtitleSessionManager;
@@ -411,6 +412,11 @@ public class HomeFragment extends Fragment {
     }
 
     private void bindEvents() {
+        View btnHistory = getView() != null ? getView().findViewById(R.id.btnHomeHistory) : null;
+        if (btnHistory != null) {
+            btnHistory.setOnClickListener(v ->
+                    startActivity(new Intent(requireContext(), HistoryActivity.class)));
+        }
         tvTierBadge.setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), ProUpgradeActivity.class)));
 
@@ -522,10 +528,11 @@ public class HomeFragment extends Fragment {
         });
 
         btnCaptureNow.setOnClickListener(v -> {
-            if (isProjectionActive) {
-                requireContext().startService(
-                        ScreenTranslateService.createCaptureOnceIntent(requireContext(), null));
-                Toast.makeText(requireContext(), "Đang quét màn hình…", Toast.LENGTH_SHORT).show();
+            if (isProjectionActive && isAdded()) {
+                final Context appCtx = requireContext().getApplicationContext();
+                requireActivity().moveTaskToBack(true);
+                mainHandler.postDelayed(() -> appCtx.startService(
+                        ScreenTranslateService.createCaptureOnceIntent(appCtx, null)), 360L);
             }
         });
 
@@ -1083,6 +1090,12 @@ public class HomeFragment extends Fragment {
             btnStartSubtitle.setText(isProjectionActive && isSubtitleModeActive
                     ? R.string.home_sub_btn_stop
                     : R.string.home_sub_btn_start);
+        }
+        if (switchAutoTranslate != null && isProjectionActive) {
+            suppressSwitchEvents = true;
+            switchAutoTranslate.setChecked(isAutoTranslating);
+            chipGroupAutoSpeed.setVisibility(isAutoTranslating ? View.VISIBLE : View.GONE);
+            suppressSwitchEvents = false;
         }
         if (isProjectionActive) {
             viewStatusDot.setBackgroundResource(R.drawable.pro_status_dot_active);

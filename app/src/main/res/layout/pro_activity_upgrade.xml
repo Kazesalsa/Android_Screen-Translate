@@ -70,7 +70,7 @@
             android:orientation="vertical"
             android:padding="16dp">
 
-            <!-- Concise PRO Benefits Card -->
+            <!-- Concise PRO Benefits Card with Subtle Botanical Watermark -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -80,6 +80,14 @@
                 app:cardElevation="0dp"
                 app:strokeColor="@color/border_subtle"
                 app:strokeWidth="1dp">
+
+                <ImageView
+                    android:layout_width="148dp"
+                    android:layout_height="108dp"
+                    android:layout_gravity="bottom|end"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitEnd"
+                    android:src="@drawable/bg_botanical_leaves" />
 
                 <LinearLayout
                     android:layout_width="match_parent"

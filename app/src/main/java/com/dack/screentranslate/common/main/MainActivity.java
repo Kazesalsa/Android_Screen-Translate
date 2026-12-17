@@ -16,6 +16,7 @@ import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_anki.ui.StudyFragment;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.ui.DictionaryFragment;
+import com.dack.screentranslate.feature_overlay.service.ScreenTranslateService;
 import com.dack.screentranslate.feature_pro_ml.home.HomeFragment;
 import com.dack.screentranslate.feature_pro_ml.ml.MlKitTranslateManager;
 import com.dack.screentranslate.feature_pro_ml.pro.ProfileFragment;
@@ -65,6 +66,18 @@ public class MainActivity extends AppCompatActivity {
         }
         bottomNavigationView.setSelectedItemId(currentTabId);
         switchTab(currentTabId);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        ScreenTranslateService.notifyAppVisibility(this, true);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        ScreenTranslateService.notifyAppVisibility(this, false);
     }
 
     private void setupEdgeToEdge() {

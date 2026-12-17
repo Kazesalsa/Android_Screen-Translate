@@ -11,24 +11,37 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Clean Unified Top App Bar -->
-        <LinearLayout
+        <!-- Clean Unified Top App Bar with Subtle Botanical Vine -->
+        <FrameLayout
             android:id="@+id/topBarProfile"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/card_bg"
-            android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingVertical="14dp">
+            android:background="@color/card_bg">
 
-            <TextView
-                android:layout_width="wrap_content"
+            <ImageView
+                android:layout_width="136dp"
+                android:layout_height="52dp"
+                android:layout_gravity="top|end"
+                android:importantForAccessibility="no"
+                android:scaleType="fitEnd"
+                android:src="@drawable/bg_botanical_header_vine" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/profile_title"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+                android:orientation="vertical"
+                android:paddingHorizontal="16dp"
+                android:paddingVertical="14dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/profile_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+        </FrameLayout>
 
         <View
             android:layout_width="match_parent"
@@ -52,6 +65,14 @@
                 app:strokeColor="@color/border_subtle"
                 app:strokeWidth="1dp">
 
+                <ImageView
+                    android:layout_width="148dp"
+                    android:layout_height="112dp"
+                    android:layout_gravity="bottom|end"
+                    android:importantForAccessibility="no"
+                    android:scaleType="fitEnd"
+                    android:src="@drawable/bg_botanical_leaves" />
+
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -64,16 +85,29 @@
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
-                        <TextView
-                            android:id="@+id/tvProfileAvatarInitials"
+                        <FrameLayout
                             android:layout_width="48dp"
-                            android:layout_height="48dp"
-                            android:background="@drawable/pro_avatar_circle"
-                            android:gravity="center"
-                            android:text="K"
-                            android:textColor="@color/brand_primary_dark"
-                            android:textSize="17sp"
-                            android:textStyle="bold" />
+                            android:layout_height="48dp">
+
+                            <ImageView
+                                android:id="@+id/ivProfileMascotAvatar"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_mascot_sprout" />
+
+                            <TextView
+                                android:id="@+id/tvProfileAvatarInitials"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="@drawable/pro_avatar_circle"
+                                android:gravity="center"
+                                android:text="U"
+                                android:textColor="@color/brand_primary_dark"
+                                android:textSize="17sp"
+                                android:textStyle="bold"
+                                android:visibility="gone" />
+                        </FrameLayout>
 
                         <LinearLayout
                             android:layout_width="0dp"
