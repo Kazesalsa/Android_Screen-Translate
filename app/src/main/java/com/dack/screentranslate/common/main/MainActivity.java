@@ -10,6 +10,8 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentTransaction;
 
 import com.dack.screentranslate.R;
+import com.dack.screentranslate.common.utils.PrefsManager;
+import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_anki.ui.StudyFragment;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.ui.DictionaryFragment;
@@ -24,6 +26,7 @@ import com.google.android.material.bottomnavigation.BottomNavigationView;
  */
 public class MainActivity extends AppCompatActivity {
 
+    public static final String EXTRA_OPEN_TAB_ID = "extra_open_tab_id";
     private static final String KEY_SELECTED_TAB = "selected_tab_id";
     private static final String TAG_HOME = "tab_home";
     private static final String TAG_DICTIONARY = "tab_dictionary";
@@ -38,6 +41,7 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        PrefsManager.getInstance(this).applySavedTheme();
         super.onCreate(savedInstanceState);
         setContentView(R.layout.common_activity_main);
 
@@ -46,6 +50,8 @@ public class MainActivity extends AppCompatActivity {
         DictionaryModule.getInstance(this).registerWordTranslator(sharedTranslator);
 
         bottomNavigationView = findViewById(R.id.bottomNavigationView);
+        EdgeToEdgeSetup();
+
         bottomNavigationView.setOnItemSelectedListener(item -> {
             switchTab(item.getItemId());
             return true;
@@ -53,9 +59,24 @@ public class MainActivity extends AppCompatActivity {
 
         if (savedInstanceState != null) {
             currentTabId = savedInstanceState.getInt(KEY_SELECTED_TAB, R.id.nav_home);
+        } else if (getIntent() != null && getIntent().hasExtra(EXTRA_OPEN_TAB_ID)) {
+            currentTabId = getIntent().getIntExtra(EXTRA_OPEN_TAB_ID, R.id.nav_home);
         }
         bottomNavigationView.setSelectedItemId(currentTabId);
         switchTab(currentTabId);
+    }
+
+    private void EdgeToEdgeSetup() {
+        androidx.activity.EdgeToEdge.enable(this);
+        WindowInsetsHelper.applyBottomInset(bottomNavigationView, false);
+    }
+
+    public void navigateToTab(@IdRes int tabId) {
+        if (bottomNavigationView != null) {
+            bottomNavigationView.setSelectedItemId(tabId);
+        } else {
+            switchTab(tabId);
+        }
     }
 
     @Override

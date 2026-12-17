@@ -151,6 +151,11 @@ public class ProUpgradeActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.pro_activity_upgrade);
+        com.dack.screentranslate.common.utils.WindowInsetsHelper.setupActivityEdgeToEdge(
+                this,
+                findViewById(R.id.topBarProUpgrade),
+                findViewById(R.id.scrollProUpgrade)
+        );
 
         subscriptionManager = SubscriptionManager.getInstance(this);
         paymentService = new PayOsPaymentService();
@@ -449,7 +454,7 @@ public class ProUpgradeActivity extends AppCompatActivity {
                 ? new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(new Date(expiresAt))
                 : "Vĩnh viễn";
 
-        new AlertDialog.Builder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Nâng cấp PRO thành công")
                 .setMessage("Gói: " + plan.title
                         + "\nMã đơn: #" + orderCode

@@ -72,6 +72,12 @@ public class SubtitleTranscriptActivity extends AppCompatActivity {
         EditText etSearch = findViewById(R.id.etTranscriptSearch);
         RecyclerView rvItems = findViewById(R.id.rvTranscriptItems);
 
+        com.dack.screentranslate.common.utils.WindowInsetsHelper.setupActivityEdgeToEdge(
+                this,
+                findViewById(R.id.topBarTranscript),
+                rvItems
+        );
+
         rvItems.setLayoutManager(new LinearLayoutManager(this));
         adapter = new TranscriptAdapter();
         rvItems.setAdapter(adapter);
@@ -151,7 +157,7 @@ public class SubtitleTranscriptActivity extends AppCompatActivity {
         if (allEntries.isEmpty()) {
             return;
         }
-        new AlertDialog.Builder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Xóa bản ghi phiên này?")
                 .setMessage("Toàn bộ " + allEntries.size() + " câu phụ đề đã thu trong phiên sẽ bị xóa.")
                 .setPositiveButton(R.string.common_delete, (d, w) -> {

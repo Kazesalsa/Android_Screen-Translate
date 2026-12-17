@@ -54,13 +54,19 @@ public class TranslationOverlayView extends FrameLayout {
             return;
         }
 
+        float density = getResources().getDisplayMetrics().density;
+        int padBannerH = Math.round(14f * density);
+        int padBannerV = Math.round(8f * density);
+        int padBoxH = Math.round(10f * density);
+        int padBoxV = Math.round(6f * density);
+
         // Thanh nhỏ phía trên nhắc người dùng chạm từ để lưu hoặc bấm để ẩn
         TextView dismissBanner = new TextView(getContext());
         dismissBanner.setText(R.string.overlay_tap_to_save_hint);
         dismissBanner.setTextColor(Color.WHITE);
-        dismissBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        dismissBanner.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         dismissBanner.setBackgroundResource(R.drawable.overlay_box_bg);
-        dismissBanner.setPadding(24, 12, 24, 12);
+        dismissBanner.setPadding(padBannerH, padBannerV, padBannerH, padBannerV);
         dismissBanner.setOnClickListener(v -> {
             dismiss();
             listener.onOverlayDismissed();
@@ -70,34 +76,37 @@ public class TranslationOverlayView extends FrameLayout {
                 LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL
         );
-        bannerParams.topMargin = 36;
+        bannerParams.topMargin = Math.round(48f * density);
         addView(dismissBanner, bannerParams);
 
-        int fallbackTop = 120;
+        int fallbackTop = Math.round(96f * density);
         int screenWidth = getResources().getDisplayMetrics().widthPixels;
+        int minBoxWidth = Math.round(88f * density);
+        int edgeMargin = Math.round(8f * density);
 
         for (ScreenTranslateService.TranslatedBlock block : blocks) {
             TextView boxView = new TextView(getContext());
             boxView.setText(block.getTranslatedText());
             boxView.setTextColor(Color.WHITE);
-            boxView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+            boxView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+            boxView.setLineSpacing(2f * density, 1f);
             boxView.setBackgroundResource(R.drawable.overlay_box_bg);
-            boxView.setPadding(14, 8, 14, 8);
+            boxView.setPadding(padBoxH, padBoxV, padBoxH, padBoxV);
             boxView.setOnClickListener(v -> listener.onBlockClicked(block));
 
             Rect box = block.getBoundingBox();
             LayoutParams params;
             if (box != null && box.width() > 0 && box.height() > 0) {
-                int minWidth = Math.max(box.width(), 120);
-                int clampedWidth = Math.min(minWidth, Math.max(120, screenWidth - Math.max(0, box.left) - 16));
+                int minWidth = Math.max(box.width(), minBoxWidth);
+                int clampedWidth = Math.min(minWidth, Math.max(minBoxWidth, screenWidth - Math.max(0, box.left) - edgeMargin * 2));
                 params = new LayoutParams(clampedWidth, LayoutParams.WRAP_CONTENT);
-                params.leftMargin = Math.max(8, box.left);
-                params.topMargin = Math.max(8, box.top);
+                params.leftMargin = Math.max(edgeMargin, box.left);
+                params.topMargin = Math.max(edgeMargin, box.top);
             } else {
                 params = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-                params.leftMargin = 24;
+                params.leftMargin = edgeMargin * 2;
                 params.topMargin = fallbackTop;
-                fallbackTop += 84;
+                fallbackTop += Math.round(56f * density);
             }
             addView(boxView, params);
         }

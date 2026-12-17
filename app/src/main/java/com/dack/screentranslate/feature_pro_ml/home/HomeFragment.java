@@ -30,6 +30,7 @@ import androidx.fragment.app.Fragment;
 import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.utils.PermissionHelper;
 import com.dack.screentranslate.common.utils.PrefsManager;
+import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_overlay.service.ScreenTranslateService;
 import com.dack.screentranslate.feature_overlay.subtitle.SubtitleSessionManager;
 import com.dack.screentranslate.feature_overlay.subtitle.SubtitleTranscriptActivity;
@@ -46,9 +47,9 @@ import java.util.Locale;
 
 /**
  * Tab Trang chủ chi tiết (TV2 + điều khiển Overlay TV1):
- * - Thẻ Hero đổi màu động theo trạng thái dịch màn hình + nút dịch thử nhanh.
+ * - Thẻ Hero đổi màu động theo trạng thái dịch màn hình + dịch văn bản nhanh / dịch thử.
  * - Bảng trạng thái quyền hệ thống (Overlay + Notification) cho phép cấp quyền 1 chạm.
- * - Chọn cặp ngôn ngữ có cờ quốc gia, preset 1 chạm, nút xoay đảo ngôn ngữ, tải gói ML Kit offline.
+ * - Chọn cặp ngôn ngữ, preset 1 chạm, nút xoay đảo ngôn ngữ, tự động kiểm tra & tải gói ML Kit offline.
  * - Cấu hình Auto-Translate kèm tốc độ quét khung hình (1.0s / 1.5s / 3.0s).
  */
 public class HomeFragment extends Fragment {
@@ -78,6 +79,7 @@ public class HomeFragment extends Fragment {
     private TextView tvActiveLangPill;
     private TextView tvHeroDesc;
     private Button btnToggleOverlay;
+    private Button btnQuickText;
     private Button btnCaptureNow;
 
     private TextView tvPermOverlayBadge;
@@ -304,6 +306,10 @@ public class HomeFragment extends Fragment {
     }
 
     private void bindViews(@NonNull View view) {
+        View topBar = view.findViewById(R.id.topBarHome);
+        if (topBar != null) {
+            WindowInsetsHelper.applyTopInset(topBar);
+        }
         tvTierBadge = view.findViewById(R.id.tvHomeTierBadge);
         layoutHero = view.findViewById(R.id.layoutHomeHero);
         viewStatusDot = view.findViewById(R.id.viewHomeStatusDot);
@@ -311,6 +317,7 @@ public class HomeFragment extends Fragment {
         tvActiveLangPill = view.findViewById(R.id.tvHomeActiveLangPill);
         tvHeroDesc = view.findViewById(R.id.tvHomeHeroDesc);
         btnToggleOverlay = view.findViewById(R.id.btnToggleOverlay);
+        btnQuickText = view.findViewById(R.id.btnHomeQuickText);
         btnCaptureNow = view.findViewById(R.id.btnHomeCaptureNow);
 
         tvSubCountBadge = view.findViewById(R.id.tvHomeSubCountBadge);
@@ -341,6 +348,14 @@ public class HomeFragment extends Fragment {
         btnStartSubtitle.setOnClickListener(v -> handleSubtitleButtonClick());
         btnOpenTranscript.setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), SubtitleTranscriptActivity.class)));
+
+        if (btnQuickText != null) {
+            btnQuickText.setOnClickListener(v -> {
+                if (translateManager != null) {
+                    QuickTextTranslateBottomSheet.show(requireContext(), translateManager);
+                }
+            });
+        }
 
         root.findViewById(R.id.rowPermOverlay).setOnClickListener(v -> {
             if (!PermissionHelper.hasOverlayPermission(requireContext())) {
@@ -535,6 +550,34 @@ public class HomeFragment extends Fragment {
         String pair = prefsManager.getSourceLang().toUpperCase(Locale.ROOT)
                 + " → " + prefsManager.getTargetLang().toUpperCase(Locale.ROOT);
         tvActiveLangPill.setText(pair);
+        checkOfflineModelReadiness();
+    }
+
+    private void checkOfflineModelReadiness() {
+        if (translateManager == null || !isAdded()) {
+            return;
+        }
+        String source = prefsManager.getSourceLang();
+        String target = prefsManager.getTargetLang();
+        translateManager.areModelsDownloaded(source, target, downloaded -> {
+            if (!isAdded() || tvModelStatus == null || btnPrepareModel == null) {
+                return;
+            }
+            if (progressModelDownload.getVisibility() == View.VISIBLE) {
+                return;
+            }
+            String pairLabel = source.toUpperCase(Locale.ROOT) + " → " + target.toUpperCase(Locale.ROOT);
+            tvModelStatus.setVisibility(View.VISIBLE);
+            if (downloaded) {
+                tvModelStatus.setTextColor(requireContext().getColor(R.color.status_success));
+                tvModelStatus.setText("Gói ngoại tuyến " + pairLabel + " đã sẵn sàng trên máy.");
+                btnPrepareModel.setText(R.string.home_btn_model_ready);
+            } else {
+                tvModelStatus.setTextColor(requireContext().getColor(R.color.text_secondary));
+                tvModelStatus.setText("Cần tải gói ngôn ngữ " + pairLabel + " (~30 MB) cho lần đầu dùng offline.");
+                btnPrepareModel.setText(R.string.home_btn_download_model);
+            }
+        });
     }
 
     private void swapLanguages() {
@@ -579,9 +622,11 @@ public class HomeFragment extends Fragment {
                 }
                 btnPrepareModel.setEnabled(true);
                 progressModelDownload.setVisibility(View.GONE);
+                btnPrepareModel.setText(R.string.home_btn_model_ready);
                 tvModelStatus.setTextColor(requireContext().getColor(R.color.status_success));
-                tvModelStatus.setText("Đã tải gói offline: "
-                        + source.toUpperCase(Locale.ROOT) + " → " + target.toUpperCase(Locale.ROOT));
+                tvModelStatus.setText("Gói ngoại tuyến "
+                        + source.toUpperCase(Locale.ROOT) + " → " + target.toUpperCase(Locale.ROOT)
+                        + " đã sẵn sàng trên máy.");
                 Toast.makeText(requireContext(), "Gói ngôn ngữ đã sẵn sàng trên thiết bị!", Toast.LENGTH_SHORT).show();
             }
 
@@ -592,8 +637,9 @@ public class HomeFragment extends Fragment {
                 }
                 btnPrepareModel.setEnabled(true);
                 progressModelDownload.setVisibility(View.GONE);
+                btnPrepareModel.setText(R.string.home_btn_download_model);
                 tvModelStatus.setTextColor(requireContext().getColor(R.color.status_danger));
-                tvModelStatus.setText("Lỗi tải model: " + e.getMessage());
+                tvModelStatus.setText("Chưa thể tải gói ngôn ngữ. Hãy kiểm tra kết nối mạng rồi thử lại.");
             }
         });
     }
@@ -611,11 +657,11 @@ public class HomeFragment extends Fragment {
         if (granted) {
             badge.setText(R.string.home_perm_granted);
             badge.setTextColor(requireContext().getColor(R.color.status_success));
-            badge.setBackgroundColor(requireContext().getColor(R.color.status_success_bg));
+            badge.setBackgroundResource(R.drawable.bg_status_pill_success);
         } else {
             badge.setText(R.string.home_perm_missing);
             badge.setTextColor(requireContext().getColor(R.color.status_warning));
-            badge.setBackgroundColor(requireContext().getColor(R.color.status_warning_bg));
+            badge.setBackgroundResource(R.drawable.bg_status_pill_warning);
         }
     }
 
@@ -697,6 +743,9 @@ public class HomeFragment extends Fragment {
             tvHeroDesc.setText(R.string.home_hero_desc_running);
             btnToggleOverlay.setText(R.string.home_btn_stop_overlay);
             btnCaptureNow.setVisibility(View.VISIBLE);
+            if (btnQuickText != null) {
+                btnQuickText.setVisibility(View.GONE);
+            }
         } else {
             layoutHero.setBackgroundResource(R.drawable.home_hero_gradient);
             viewStatusDot.setBackgroundResource(R.drawable.pro_status_dot_idle);
@@ -704,6 +753,9 @@ public class HomeFragment extends Fragment {
             tvHeroDesc.setText(R.string.home_hero_desc_stopped);
             btnToggleOverlay.setText(R.string.home_btn_start_overlay);
             btnCaptureNow.setVisibility(View.GONE);
+            if (btnQuickText != null) {
+                btnQuickText.setVisibility(View.VISIBLE);
+            }
         }
     }
 

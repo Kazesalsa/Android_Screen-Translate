@@ -60,7 +60,7 @@ public class FloatingBubbleController {
                                     @NonNull BubbleActionListener listener) {
         this.themedContext = new ContextThemeWrapper(
                 serviceContext,
-                com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar
+                R.style.Theme_ScreenTranslate
         );
         this.windowManager = (WindowManager) serviceContext.getSystemService(Context.WINDOW_SERVICE);
         this.listener = listener;
@@ -102,6 +102,8 @@ public class FloatingBubbleController {
             listener.onStopService();
         });
 
+        int marginPx = dpToPx(12);
+        int topPx = dpToPx(140);
         layoutParams = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
@@ -110,8 +112,8 @@ public class FloatingBubbleController {
                 PixelFormat.TRANSLUCENT
         );
         layoutParams.gravity = Gravity.TOP | Gravity.START;
-        layoutParams.x = 16;
-        layoutParams.y = 260;
+        layoutParams.x = marginPx;
+        layoutParams.y = topPx;
 
         attachDragHandler(bubbleMain);
 
@@ -124,6 +126,7 @@ public class FloatingBubbleController {
             btnAuto.setText(autoTranslating
                     ? R.string.overlay_action_auto_off
                     : R.string.overlay_action_auto_on);
+            btnAuto.setTextColor(autoTranslating ? 0xFF4ADE80 : 0xFFF8FAFC);
         }
     }
 
@@ -132,6 +135,7 @@ public class FloatingBubbleController {
             btnSubtitle.setText(subtitleActive
                     ? R.string.overlay_action_subtitle_off
                     : R.string.overlay_action_subtitle_on);
+            btnSubtitle.setTextColor(subtitleActive ? 0xFF4ADE80 : 0xFFF8FAFC);
         }
     }
 
@@ -186,7 +190,20 @@ public class FloatingBubbleController {
         isMenuExpanded = !isMenuExpanded;
         if (menuLayout != null) {
             menuLayout.setVisibility(isMenuExpanded ? View.VISIBLE : View.GONE);
+            if (isMenuExpanded && layoutParams != null && rootView != null && windowManager != null) {
+                int screenWidth = themedContext.getResources().getDisplayMetrics().widthPixels;
+                int maxAllowedX = Math.max(0, screenWidth - dpToPx(236));
+                if (layoutParams.x > maxAllowedX) {
+                    layoutParams.x = maxAllowedX;
+                    windowManager.updateViewLayout(rootView, layoutParams);
+                }
+            }
         }
+    }
+
+    private int dpToPx(int dp) {
+        float density = themedContext.getResources().getDisplayMetrics().density;
+        return Math.round(dp * density);
     }
 
     private void attachDragHandler(@NonNull View dragView) {
@@ -196,14 +213,16 @@ public class FloatingBubbleController {
             private float initialTouchX;
             private float initialTouchY;
             private boolean dragged;
+            private int activePointerId = MotionEvent.INVALID_POINTER_ID;
 
             @Override
             public boolean onTouch(View v, MotionEvent event) {
                 if (layoutParams == null || rootView == null || windowManager == null) {
                     return false;
                 }
-                switch (event.getAction()) {
+                switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        activePointerId = event.getPointerId(0);
                         initialX = layoutParams.x;
                         initialY = layoutParams.y;
                         initialTouchX = event.getRawX();
@@ -211,19 +230,31 @@ public class FloatingBubbleController {
                         dragged = false;
                         return true;
                     case MotionEvent.ACTION_MOVE:
+                        if (activePointerId == MotionEvent.INVALID_POINTER_ID) {
+                            return false;
+                        }
                         int dx = Math.round(event.getRawX() - initialTouchX);
                         int dy = Math.round(event.getRawY() - initialTouchY);
                         if (Math.abs(dx) > CLICK_DRAG_THRESHOLD_PX || Math.abs(dy) > CLICK_DRAG_THRESHOLD_PX) {
                             dragged = true;
                         }
-                        layoutParams.x = Math.max(0, initialX + dx);
-                        layoutParams.y = Math.max(0, initialY + dy);
+                        int screenW = themedContext.getResources().getDisplayMetrics().widthPixels;
+                        int screenH = themedContext.getResources().getDisplayMetrics().heightPixels;
+                        int maxX = Math.max(0, screenW - Math.max(dpToPx(56), rootView.getWidth()));
+                        int maxY = Math.max(0, screenH - dpToPx(88));
+                        layoutParams.x = Math.max(0, Math.min(maxX, initialX + dx));
+                        layoutParams.y = Math.max(dpToPx(24), Math.min(maxY, initialY + dy));
                         windowManager.updateViewLayout(rootView, layoutParams);
                         return true;
                     case MotionEvent.ACTION_UP:
+                        activePointerId = MotionEvent.INVALID_POINTER_ID;
                         if (!dragged) {
                             toggleMenu();
                         }
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                        activePointerId = MotionEvent.INVALID_POINTER_ID;
+                        dragged = false;
                         return true;
                     default:
                         return false;

@@ -6,7 +6,9 @@
     android:layout_marginBottom="10dp"
     app:cardBackgroundColor="@color/card_bg"
     app:cardCornerRadius="14dp"
-    app:cardElevation="2dp">
+    app:cardElevation="0dp"
+    app:strokeColor="@color/border_subtle"
+    app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -22,35 +24,58 @@
 
             <TextView
                 android:id="@+id/tvHistoryLangPair"
-                android:layout_width="0dp"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textColor="@color/brand_primary"
-                android:textSize="12sp"
+                android:background="@drawable/pro_badge_pill_free"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="3dp"
+                android:textColor="@color/brand_primary_dark"
+                android:textSize="11sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvHistoryPinnedBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/pro_badge_pill_pro"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="2.5dp"
+                android:text="Đã ghim"
+                android:textColor="@color/brand_accent_pro_dark"
+                android:textSize="10.5sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
 
             <TextView
                 android:id="@+id/tvHistoryTime"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp" />
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
         </LinearLayout>
 
         <TextView
             android:id="@+id/tvHistorySource"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:textColor="@color/text_primary"
-            android:textSize="14sp" />
+            android:layout_marginTop="8dp"
+            android:lineSpacingExtra="2dp"
+            android:textColor="@color/text_secondary"
+            android:textSize="13.5sp" />
 
         <TextView
             android:id="@+id/tvHistoryTranslated"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:textColor="@color/brand_secondary"
+            android:lineSpacingExtra="2dp"
+            android:textColor="@color/text_primary"
             android:textSize="15sp"
             android:textStyle="bold" />
 
@@ -58,7 +83,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:gravity="end"
+            android:gravity="end|center_vertical"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
@@ -66,22 +91,29 @@
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Lưu từ" />
+                android:minHeight="38dp"
+                android:text="Lưu từ"
+                android:textSize="12.5sp"
+                app:cornerRadius="10dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnHistoryPin"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Ghim" />
+                android:minHeight="38dp"
+                android:text="Ghim"
+                android:textSize="12.5sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnHistoryDelete"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minHeight="38dp"
                 android:text="@string/common_delete"
-                android:textColor="@color/status_danger" />
+                android:textColor="@color/status_danger"
+                android:textSize="12.5sp" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/overlay_subtitle_bar_bg"
@@ -93,20 +94,16 @@
             android:textSize="11sp"
             android:textStyle="bold" />
 
-        <TextView
+        <ImageButton
             android:id="@+id/btnSubClose"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="28dp"
+            android:layout_height="26dp"
             android:layout_marginStart="5dp"
             android:background="@drawable/overlay_subtitle_pill_bg"
-            android:clickable="true"
-            android:focusable="true"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="4dp"
-            android:text="✕"
-            android:textColor="#FCA5A5"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:contentDescription="@string/common_close"
+            android:padding="6dp"
+            android:src="@drawable/ic_close"
+            app:tint="#FCA5A5" />
     </LinearLayout>
 
     <View

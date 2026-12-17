@@ -12,8 +12,9 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Clean White Top App Bar (matches TV3 style) -->
+        <!-- Clean Unified Top App Bar -->
         <LinearLayout
+            android:id="@+id/topBarHome"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/card_bg"
@@ -127,6 +128,16 @@
                         android:text="@string/home_btn_start_overlay"
                         android:textSize="14sp"
                         android:textStyle="bold"
+                        app:cornerRadius="12dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnHomeQuickText"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:paddingVertical="11dp"
+                        android:text="@string/home_btn_quick_text"
                         app:cornerRadius="12dp" />
 
                     <com.google.android.material.button.MaterialButton
@@ -283,12 +294,12 @@
 
                         <ImageButton
                             android:id="@+id/btnSwapLang"
-                            android:layout_width="38dp"
-                            android:layout_height="38dp"
-                            android:layout_marginHorizontal="8dp"
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:layout_marginHorizontal="6dp"
                             android:background="@drawable/pro_step_circle"
                             android:contentDescription="@string/home_btn_swap_lang"
-                            android:padding="8dp"
+                            android:padding="11dp"
                             android:src="@drawable/ic_pro_swap"
                             app:tint="@color/brand_primary" />
 

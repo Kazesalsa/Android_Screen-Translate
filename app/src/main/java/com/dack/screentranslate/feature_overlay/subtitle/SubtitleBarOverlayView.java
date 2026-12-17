@@ -83,7 +83,7 @@ public class SubtitleBarOverlayView {
                                   @NonNull ActionListener listener) {
         this.themedContext = new ContextThemeWrapper(
                 serviceContext,
-                com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar
+                R.style.Theme_ScreenTranslate
         );
         this.windowManager = (WindowManager) serviceContext.getSystemService(Context.WINDOW_SERVICE);
         this.listener = listener;

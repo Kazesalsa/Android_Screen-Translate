@@ -31,10 +31,12 @@ public class RegionSelectOverlayView extends View {
 
     private final Paint scrimPaint = new Paint();
     private final Paint borderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint cornerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint hintBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final Rect selectionRect = new Rect();
+    private final int minSelectionSizePx;
     private float startX;
     private float startY;
     private boolean isDragging = false;
@@ -46,18 +48,28 @@ public class RegionSelectOverlayView extends View {
 
     public RegionSelectOverlayView(@NonNull Context context) {
         super(context);
-        scrimPaint.setColor(Color.parseColor("#88000000"));
+        float density = context.getResources().getDisplayMetrics().density;
+        float scaledDensity = context.getResources().getDisplayMetrics().scaledDensity;
+        minSelectionSizePx = Math.max(MIN_SELECTION_SIZE_PX, Math.round(28f * density));
+
+        scrimPaint.setColor(Color.parseColor("#8C020617"));
         scrimPaint.setStyle(Paint.Style.FILL);
 
-        borderPaint.setColor(Color.parseColor("#4F46E5"));
+        borderPaint.setColor(Color.parseColor("#6366F1"));
         borderPaint.setStyle(Paint.Style.STROKE);
-        borderPaint.setStrokeWidth(6f);
+        borderPaint.setStrokeWidth(2f * density);
 
-        hintBgPaint.setColor(Color.parseColor("#DD0F172A"));
+        cornerPaint.setColor(Color.WHITE);
+        cornerPaint.setStyle(Paint.Style.STROKE);
+        cornerPaint.setStrokeWidth(3.5f * density);
+        cornerPaint.setStrokeCap(Paint.Cap.ROUND);
+
+        hintBgPaint.setColor(Color.parseColor("#EB0F172A"));
         hintBgPaint.setStyle(Paint.Style.FILL);
 
         textPaint.setColor(Color.WHITE);
-        textPaint.setTextSize(34f);
+        textPaint.setTextSize(13.5f * scaledDensity);
+        textPaint.setFakeBoldText(true);
         textPaint.setTextAlign(Paint.Align.CENTER);
     }
 
@@ -136,19 +148,45 @@ public class RegionSelectOverlayView extends View {
         canvas.drawRect(selectionRect.right, selectionRect.top, width, selectionRect.bottom, scrimPaint);
 
         canvas.drawRect(selectionRect, borderPaint);
+        drawCornerHandles(canvas, selectionRect);
+    }
+
+    private void drawCornerHandles(@NonNull Canvas canvas, @NonNull Rect r) {
+        float density = getResources().getDisplayMetrics().density;
+        float arm = Math.min(14f * density, Math.min(r.width(), r.height()) / 2f);
+        if (arm <= 0f) {
+            return;
+        }
+        // Góc trái trên
+        canvas.drawLine(r.left, r.top, r.left + arm, r.top, cornerPaint);
+        canvas.drawLine(r.left, r.top, r.left, r.top + arm, cornerPaint);
+        // Góc phải trên
+        canvas.drawLine(r.right - arm, r.top, r.right, r.top, cornerPaint);
+        canvas.drawLine(r.right, r.top, r.right, r.top + arm, cornerPaint);
+        // Góc trái dưới
+        canvas.drawLine(r.left, r.bottom - arm, r.left, r.bottom, cornerPaint);
+        canvas.drawLine(r.left, r.bottom, r.left + arm, r.bottom, cornerPaint);
+        // Góc phải dưới
+        canvas.drawLine(r.right - arm, r.bottom, r.right, r.bottom, cornerPaint);
+        canvas.drawLine(r.right, r.bottom - arm, r.right, r.bottom, cornerPaint);
     }
 
     private void drawHintBanner(@NonNull Canvas canvas, int width) {
+        float density = getResources().getDisplayMetrics().density;
         String hint = getContext().getString(hintStringResId);
-        float bannerTop = 96f;
-        float bannerBottom = 176f;
-        canvas.drawRoundRect(32f, bannerTop, width - 32f, bannerBottom, 20f, 20f, hintBgPaint);
-        canvas.drawText(hint, width / 2f, bannerTop + 52f, textPaint);
+        float marginH = 16f * density;
+        float bannerTop = 52f * density;
+        float bannerHeight = 44f * density;
+        float radius = 12f * density;
+        canvas.drawRoundRect(marginH, bannerTop, width - marginH, bannerTop + bannerHeight, radius, radius, hintBgPaint);
+        Paint.FontMetrics fm = textPaint.getFontMetrics();
+        float textCenterY = bannerTop + bannerHeight / 2f - (fm.ascent + fm.descent) / 2f;
+        canvas.drawText(hint, width / 2f, textCenterY, textPaint);
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        switch (event.getAction()) {
+        switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
                 startX = event.getX();
                 startY = event.getY();
@@ -158,20 +196,22 @@ public class RegionSelectOverlayView extends View {
                 return true;
 
             case MotionEvent.ACTION_MOVE:
-                int left = (int) Math.min(startX, event.getX());
-                int top = (int) Math.min(startY, event.getY());
-                int right = (int) Math.max(startX, event.getX());
-                int bottom = (int) Math.max(startY, event.getY());
+                if (!isDragging) {
+                    return false;
+                }
+                int left = (int) Math.max(0f, Math.min(startX, event.getX()));
+                int top = (int) Math.max(0f, Math.min(startY, event.getY()));
+                int right = (int) Math.min(getWidth(), Math.max(startX, event.getX()));
+                int bottom = (int) Math.min(getHeight(), Math.max(startY, event.getY()));
                 selectionRect.set(left, top, right, bottom);
                 invalidate();
                 return true;
 
             case MotionEvent.ACTION_UP:
-            case MotionEvent.ACTION_CANCEL:
                 isDragging = false;
                 if (listener != null) {
-                    if (selectionRect.width() >= MIN_SELECTION_SIZE_PX
-                            && selectionRect.height() >= MIN_SELECTION_SIZE_PX) {
+                    if (selectionRect.width() >= minSelectionSizePx
+                            && selectionRect.height() >= minSelectionSizePx) {
                         getLocationOnScreen(viewOffsetOnScreen);
                         Rect screenRect = new Rect(selectionRect);
                         screenRect.offset(viewOffsetOnScreen[0], viewOffsetOnScreen[1]);
@@ -179,6 +219,13 @@ public class RegionSelectOverlayView extends View {
                     } else {
                         listener.onCancelled();
                     }
+                }
+                return true;
+
+            case MotionEvent.ACTION_CANCEL:
+                isDragging = false;
+                if (listener != null) {
+                    listener.onCancelled();
                 }
                 return true;
 

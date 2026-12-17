@@ -155,14 +155,15 @@ public class QuickSaveWordDialogView extends FrameLayout {
     }
 
     /**
-     * Hiển thị popup dạng {@link AlertDialog} trong Activity/Fragment (Lịch sử dịch, Từ điển).
+     * Hiển thị popup dạng hộp thoại Material 3 trong Activity/Fragment (Lịch sử dịch, Từ điển, Bản ghi).
      */
     public static void showInDialog(@NonNull Context activityContext,
                                     @NonNull String sentence,
                                     @NonNull String sourceLang,
                                     @NonNull String targetLang) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(activityContext);
-        final AlertDialog[] dialogRef = new AlertDialog[1];
+        com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
+                new com.google.android.material.dialog.MaterialAlertDialogBuilder(activityContext);
+        final androidx.appcompat.app.AlertDialog[] dialogRef = new androidx.appcompat.app.AlertDialog[1];
         QuickSaveWordDialogView contentView = new QuickSaveWordDialogView(
                 activityContext,
                 sentence,
@@ -175,7 +176,10 @@ public class QuickSaveWordDialogView extends FrameLayout {
                 }
         );
         builder.setView(contentView);
-        AlertDialog dialog = builder.create();
+        androidx.appcompat.app.AlertDialog dialog = builder.create();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
         dialog.setOnDismissListener(d -> contentView.releaseResources());
         dialogRef[0] = dialog;
         dialog.show();
@@ -200,9 +204,7 @@ public class QuickSaveWordDialogView extends FrameLayout {
 
     private void initTts(@NonNull Context appContext) {
         textToSpeech = new TextToSpeech(appContext, status -> {
-            if (status == TextToSpeech.SUCCESS && textToSpeech != null) {
-                Locale locale = resolveLocale(sourceLang);
-                textToSpeech.setLanguage(locale);
+            if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true;
             }
         });
@@ -212,9 +214,8 @@ public class QuickSaveWordDialogView extends FrameLayout {
         if (currentWord == null || currentWord.isEmpty()) {
             return;
         }
-        if (ttsReady && textToSpeech != null) {
-            textToSpeech.speak(currentWord, TextToSpeech.QUEUE_FLUSH, null, "quick_save_tts");
-        } else {
+        if (!com.dack.screentranslate.common.utils.TtsLocaleHelper.speak(
+                textToSpeech, ttsReady, currentWord, sourceLang, "quick_save_tts")) {
             Toast.makeText(getContext(), "Trình phát âm TTS chưa sẵn sàng.", Toast.LENGTH_SHORT).show();
         }
     }
@@ -418,28 +419,6 @@ public class QuickSaveWordDialogView extends FrameLayout {
 
     @NonNull
     private static Context wrapMaterialTheme(@NonNull Context context) {
-        return new ContextThemeWrapper(context,
-                com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
-    }
-
-    @NonNull
-    private static Locale resolveLocale(@NonNull String langCode) {
-        String code = langCode.toLowerCase(Locale.ROOT);
-        if (code.startsWith("ja")) {
-            return Locale.JAPANESE;
-        }
-        if (code.startsWith("ko")) {
-            return Locale.KOREAN;
-        }
-        if (code.startsWith("zh")) {
-            return Locale.CHINESE;
-        }
-        if (code.startsWith("fr")) {
-            return Locale.FRENCH;
-        }
-        if (code.startsWith("de")) {
-            return Locale.GERMAN;
-        }
-        return Locale.US;
+        return new ContextThemeWrapper(context, R.style.Theme_ScreenTranslate);
     }
 }

@@ -1,6 +1,5 @@
 package com.dack.screentranslate.feature_dictionary.ui;
 
-import android.app.AlertDialog;
 import android.content.Intent;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
@@ -9,6 +8,7 @@ import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
@@ -26,6 +26,9 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.utils.PrefsManager;
+import com.dack.screentranslate.common.utils.SrsUiFormatter;
+import com.dack.screentranslate.common.utils.TtsLocaleHelper;
+import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.data.local.model.DeckWithNoteCount;
 import com.dack.screentranslate.feature_dictionary.data.local.model.DictionaryItemSummary;
@@ -35,10 +38,12 @@ import com.dack.screentranslate.feature_dictionary.viewmodel.DictionaryViewModel
 import com.dack.screentranslate.feature_dictionary.viewmodel.SortMode;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Tab Từ điển cá nhân (TV3): tìm kiếm, lọc theo bộ thẻ, sắp xếp, tra cứu nhanh,
@@ -61,6 +66,7 @@ public class DictionaryFragment extends Fragment {
     private PrefsManager prefsManager;
     private VocabAdapter adapter;
 
+    private TextView tvSubtitleCount;
     private EditText etSearch;
     private ChipGroup chipGroupDecks;
     private Spinner spinnerSort;
@@ -85,11 +91,17 @@ public class DictionaryFragment extends Fragment {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
+        View topBar = view.findViewById(R.id.topBarDictionary);
+        if (topBar != null) {
+            WindowInsetsHelper.applyTopInset(topBar);
+        }
+
         prefsManager = PrefsManager.getInstance(requireContext());
         DictionaryModule module = DictionaryModule.getInstance(requireContext());
         viewModel = new ViewModelProvider(this, module.getViewModelFactory())
                 .get(DictionaryViewModel.class);
 
+        tvSubtitleCount = view.findViewById(R.id.tvDictSubtitleCount);
         etSearch = view.findViewById(R.id.etDictSearch);
         chipGroupDecks = view.findViewById(R.id.chipGroupDecks);
         spinnerSort = view.findViewById(R.id.spinnerDictSort);
@@ -131,8 +143,7 @@ public class DictionaryFragment extends Fragment {
 
     private void initTts() {
         textToSpeech = new TextToSpeech(requireContext().getApplicationContext(), status -> {
-            if (status == TextToSpeech.SUCCESS && textToSpeech != null) {
-                textToSpeech.setLanguage(Locale.US);
+            if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true;
             }
         });
@@ -161,18 +172,16 @@ public class DictionaryFragment extends Fragment {
 
         root.findViewById(R.id.btnDictSync).setOnClickListener(v -> viewModel.refreshSync());
 
-        root.findViewById(R.id.btnDictQuickLookup).setOnClickListener(v -> {
-            String query = etSearch.getText().toString().trim();
-            if (query.isEmpty()) {
-                Toast.makeText(requireContext(), "Nhập từ hoặc câu vào ô tìm kiếm để tra nhanh.", Toast.LENGTH_SHORT).show();
-                return;
+        root.findViewById(R.id.btnDictQuickLookup).setOnClickListener(v -> triggerQuickLookup());
+
+        etSearch.setOnEditorActionListener((v, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                if (adapter.getItemCount() == 0 && !etSearch.getText().toString().trim().isEmpty()) {
+                    triggerQuickLookup();
+                }
+                return true;
             }
-            QuickSaveWordDialogView.showInDialog(
-                    requireContext(),
-                    query,
-                    prefsManager.getSourceLang(),
-                    prefsManager.getTargetLang()
-            );
+            return false;
         });
 
         root.findViewById(R.id.btnDictAddDeck).setOnClickListener(v -> showCreateDeckDialog());
@@ -181,7 +190,6 @@ public class DictionaryFragment extends Fragment {
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                // No-op
             }
 
             @Override
@@ -191,9 +199,22 @@ public class DictionaryFragment extends Fragment {
 
             @Override
             public void afterTextChanged(Editable s) {
-                // No-op
             }
         });
+    }
+
+    private void triggerQuickLookup() {
+        String query = etSearch.getText().toString().trim();
+        if (query.isEmpty()) {
+            Toast.makeText(requireContext(), "Nhập từ hoặc câu vào ô tìm kiếm để tra nghĩa nhanh.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        QuickSaveWordDialogView.showInDialog(
+                requireContext(),
+                query,
+                prefsManager.getSourceLang(),
+                prefsManager.getTargetLang()
+        );
     }
 
     private void observeViewModel() {
@@ -201,6 +222,9 @@ public class DictionaryFragment extends Fragment {
             List<DictionaryItemSummary> list = items != null ? items : new ArrayList<>();
             adapter.submitList(list);
             tvEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
+            if (tvSubtitleCount != null) {
+                tvSubtitleCount.setText(list.size() + " từ hiển thị");
+            }
         });
 
         viewModel.getDecksWithCount().observe(getViewLifecycleOwner(), decks -> {
@@ -216,9 +240,11 @@ public class DictionaryFragment extends Fragment {
                 return;
             }
             if (state.isSuccess()) {
-                Toast.makeText(requireContext(), "Đã đồng bộ Từ điển thành công!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), "Đã đồng bộ Từ điển với đám mây.", Toast.LENGTH_SHORT).show();
             } else if (state.isError()) {
-                Toast.makeText(requireContext(), "Đồng bộ: " + state.getErrorMessage(), Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(),
+                        "Đang dùng Từ điển Offline trên máy (đăng nhập ở tab Hồ sơ để đồng bộ đám mây).",
+                        Toast.LENGTH_SHORT).show();
             }
         });
 
@@ -232,8 +258,13 @@ public class DictionaryFragment extends Fragment {
     private void renderDeckChips() {
         chipGroupDecks.removeAllViews();
 
+        int totalNotes = 0;
+        for (DeckWithNoteCount item : currentDecks) {
+            totalNotes += item.getNoteCount();
+        }
+
         Chip allChip = new Chip(requireContext());
-        allChip.setText(getString(R.string.dict_all_decks));
+        allChip.setText(getString(R.string.dict_all_decks) + " (" + totalNotes + ")");
         allChip.setCheckable(true);
         allChip.setChecked(selectedDeckId == null);
         allChip.setOnClickListener(v -> {
@@ -260,68 +291,48 @@ public class DictionaryFragment extends Fragment {
     }
 
     private void showCreateDeckDialog() {
-        LinearLayout container = new LinearLayout(requireContext());
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(48, 24, 48, 8);
+        LinearLayout container = createDialogFormContainer();
+        TextInputEditText etName = addOutlinedField(container, "Tên bộ thẻ (vd: TOEIC, Manga Nhật…)", 0);
+        TextInputEditText etDesc = addOutlinedField(container, "Mô tả ngắn (tùy chọn)", 10);
 
-        EditText etName = new EditText(requireContext());
-        etName.setHint("Tên bộ thẻ (vd: TOEIC, Manga Nhật…)");
-        container.addView(etName);
-
-        EditText etDesc = new EditText(requireContext());
-        etDesc.setHint("Mô tả ngắn (tùy chọn)");
-        container.addView(etDesc);
-
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Tạo bộ thẻ mới")
                 .setView(container)
                 .setPositiveButton(R.string.common_save, (d, which) -> {
-                    String name = etName.getText().toString().trim();
+                    String name = textOf(etName);
                     if (name.isEmpty()) {
                         Toast.makeText(requireContext(), "Tên bộ thẻ không được để trống.", Toast.LENGTH_SHORT).show();
                         return;
                     }
-                    viewModel.createDeck(name, null, etDesc.getText().toString().trim());
+                    viewModel.createDeck(name, null, textOf(etDesc));
                 })
                 .setNegativeButton(R.string.common_cancel, null)
                 .show();
     }
 
     private void showAddVocabDialog() {
-        LinearLayout container = new LinearLayout(requireContext());
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(48, 24, 48, 8);
+        LinearLayout container = createDialogFormContainer();
+        TextInputEditText etWord = addOutlinedField(container, "Từ vựng (bắt buộc)", 0);
+        TextInputEditText etMeaning = addOutlinedField(container, "Nghĩa tiếng Việt (bắt buộc)", 10);
+        TextInputEditText etPhonetic = addOutlinedField(container, "Phiên âm (tùy chọn)", 10);
+        TextInputEditText etPos = addOutlinedField(container, "Loại từ (noun, verb, adj…)", 10);
+        TextInputEditText etExample = addOutlinedField(container, "Câu ví dụ (tùy chọn)", 10);
 
-        EditText etWord = new EditText(requireContext());
-        etWord.setHint("Từ vựng (bắt buộc)");
-        container.addView(etWord);
-
-        EditText etMeaning = new EditText(requireContext());
-        etMeaning.setHint("Nghĩa tiếng Việt (bắt buộc)");
-        container.addView(etMeaning);
-
-        EditText etPhonetic = new EditText(requireContext());
-        etPhonetic.setHint("Phiên âm (tùy chọn)");
-        container.addView(etPhonetic);
-
-        EditText etExample = new EditText(requireContext());
-        etExample.setHint("Câu ví dụ (tùy chọn)");
-        container.addView(etExample);
-
-        new AlertDialog.Builder(requireContext())
+        new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Thêm từ vựng mới")
                 .setView(container)
                 .setPositiveButton(R.string.common_save, (d, which) -> {
-                    String word = etWord.getText().toString().trim();
-                    String meaning = etMeaning.getText().toString().trim();
+                    String word = textOf(etWord);
+                    String meaning = textOf(etMeaning);
                     if (word.isEmpty() || meaning.isEmpty()) {
-                        Toast.makeText(requireContext(), "Vui lòng nhập đầy đủ từ và nghĩa.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(requireContext(), "Vui lòng nhập đầy đủ từ vựng và nghĩa.", Toast.LENGTH_SHORT).show();
                         return;
                     }
                     VocabRepository.NoteCreateInput input = new VocabRepository.NoteCreateInput.Builder(word, meaning)
                             .deckId(selectedDeckId)
-                            .phonetic(etPhonetic.getText().toString().trim())
-                            .exampleSentence(etExample.getText().toString().trim())
+                            .phonetic(textOf(etPhonetic))
+                            .partOfSpeech(textOf(etPos))
+                            .exampleSentence(textOf(etExample))
                             .build();
                     viewModel.addNote(input);
                 })
@@ -329,9 +340,53 @@ public class DictionaryFragment extends Fragment {
                 .show();
     }
 
+    @NonNull
+    private LinearLayout createDialogFormContainer() {
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(20f * density);
+        int padTop = Math.round(12f * density);
+        int padBottom = Math.round(4f * density);
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(padH, padTop, padH, padBottom);
+        return container;
+    }
+
+    @NonNull
+    private TextInputEditText addOutlinedField(@NonNull LinearLayout parent,
+                                               @NonNull String hint,
+                                               int topMarginDp) {
+        float density = getResources().getDisplayMetrics().density;
+        TextInputLayout til = new TextInputLayout(
+                requireContext(),
+                null,
+                com.google.android.material.R.attr.textInputOutlinedStyle
+        );
+        til.setHint(hint);
+        float radius = 12f * density;
+        til.setBoxCornerRadii(radius, radius, radius, radius);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+        );
+        lp.topMargin = Math.round(topMarginDp * density);
+        til.setLayoutParams(lp);
+
+        TextInputEditText editText = new TextInputEditText(til.getContext());
+        editText.setSingleLine(true);
+        til.addView(editText);
+        parent.addView(til);
+        return editText;
+    }
+
+    @NonNull
+    private static String textOf(@Nullable TextInputEditText et) {
+        return et != null && et.getText() != null ? et.getText().toString().trim() : "";
+    }
+
     private void speakWord(@NonNull String word) {
-        if (ttsReady && textToSpeech != null) {
-            textToSpeech.speak(word, TextToSpeech.QUEUE_FLUSH, null, "dict_tts");
+        if (!TtsLocaleHelper.speak(textToSpeech, ttsReady, word, prefsManager.getSourceLang(), "dict_tts")) {
+            Toast.makeText(requireContext(), "Trình phát âm đang khởi tạo…", Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -358,12 +413,13 @@ public class DictionaryFragment extends Fragment {
             DictionaryItemSummary item = items.get(position);
             holder.tvWord.setText(item.getWord());
             holder.tvMeaning.setText(item.getMeaning());
-            holder.tvDeckName.setText("Bộ thẻ: " + item.getDeckName() + "  •  " + item.getCardCount() + " thẻ");
+            holder.tvDeckName.setText(item.getDeckName() + "  ·  " + item.getCardCount() + " thẻ Anki");
 
-            String statusLabel = item.isAllSuspended()
-                    ? "TẠM ẨN"
-                    : item.resolvePrimaryStatus().name();
-            holder.tvStatusBadge.setText(statusLabel);
+            SrsUiFormatter.bindStatusBadge(
+                    holder.tvStatusBadge,
+                    item.resolvePrimaryStatus(),
+                    item.isAllSuspended()
+            );
 
             StringBuilder meta = new StringBuilder();
             if (item.getPhonetic() != null && !item.getPhonetic().isEmpty()) {
@@ -371,7 +427,7 @@ public class DictionaryFragment extends Fragment {
             }
             if (item.getPartOfSpeech() != null && !item.getPartOfSpeech().isEmpty()) {
                 if (meta.length() > 0) {
-                    meta.append(" • ");
+                    meta.append("  ·  ");
                 }
                 meta.append(item.getPartOfSpeech());
             }
@@ -389,7 +445,7 @@ public class DictionaryFragment extends Fragment {
                 startActivity(detailIntent);
             });
             holder.itemView.setOnLongClickListener(v -> {
-                new AlertDialog.Builder(requireContext())
+                new MaterialAlertDialogBuilder(requireContext())
                         .setTitle("Xóa từ \"" + item.getWord() + "\"?")
                         .setMessage("Thao tác này sẽ xóa cả các thẻ học Anki gắn với từ này.")
                         .setPositiveButton(R.string.common_delete, (d, w) -> viewModel.deleteNote(item.getId()))

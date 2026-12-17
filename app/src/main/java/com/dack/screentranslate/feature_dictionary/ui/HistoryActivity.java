@@ -21,10 +21,12 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.dack.screentranslate.R;
+import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.data.local.entity.TranslationHistoryEntity;
 import com.dack.screentranslate.feature_dictionary.quicksave.QuickSaveWordDialogView;
 import com.dack.screentranslate.feature_dictionary.viewmodel.HistoryViewModel;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -47,14 +49,20 @@ public class HistoryActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.dict_activity_history);
 
-        DictionaryModule module = DictionaryModule.getInstance(this);
-        viewModel = new ViewModelProvider(this, module.getViewModelFactory())
-                .get(HistoryViewModel.class);
-
         tvEmpty = findViewById(R.id.tvHistoryEmpty);
         EditText etSearch = findViewById(R.id.etHistorySearch);
         CheckBox cbPinnedOnly = findViewById(R.id.cbHistoryPinnedOnly);
         RecyclerView rvHistory = findViewById(R.id.rvHistoryItems);
+
+        WindowInsetsHelper.setupActivityEdgeToEdge(
+                this,
+                findViewById(R.id.topBarHistory),
+                rvHistory
+        );
+
+        DictionaryModule module = DictionaryModule.getInstance(this);
+        viewModel = new ViewModelProvider(this, module.getViewModelFactory())
+                .get(HistoryViewModel.class);
 
         rvHistory.setLayoutManager(new LinearLayoutManager(this));
         adapter = new HistoryAdapter();
@@ -68,7 +76,6 @@ public class HistoryActivity extends AppCompatActivity {
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
-                // No-op
             }
 
             @Override
@@ -78,7 +85,6 @@ public class HistoryActivity extends AppCompatActivity {
 
             @Override
             public void afterTextChanged(Editable s) {
-                // No-op
             }
         });
 
@@ -90,12 +96,12 @@ public class HistoryActivity extends AppCompatActivity {
     }
 
     private void confirmClearHistory() {
-        new AlertDialog.Builder(this)
-                .setTitle("Xóa lịch sử dịch?")
-                .setMessage("Các mục đã ghim sẽ vẫn được giữ lại.")
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("Dọn lịch sử dịch?")
+                .setMessage("Các mục đã ghim sẽ được giữ lại an toàn.")
                 .setPositiveButton(R.string.common_delete, (d, w) -> {
                     viewModel.clearHistory(true);
-                    Toast.makeText(this, "Đã xóa lịch sử (giữ lại mục đã ghim).", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Đã dọn lịch sử (giữ lại mục đã ghim).", Toast.LENGTH_SHORT).show();
                 })
                 .setNegativeButton(R.string.common_cancel, null)
                 .show();
@@ -124,8 +130,8 @@ public class HistoryActivity extends AppCompatActivity {
         public void onBindViewHolder(@NonNull HistoryViewHolder holder, int position) {
             TranslationHistoryEntity entity = items.get(position);
             holder.tvLangPair.setText(entity.getSourceLang().toUpperCase(Locale.ROOT)
-                    + " → " + entity.getTargetLang().toUpperCase(Locale.ROOT)
-                    + (entity.isPinned() ? "  ★ ĐÃ GHIM" : ""));
+                    + " → " + entity.getTargetLang().toUpperCase(Locale.ROOT));
+            holder.tvPinnedBadge.setVisibility(entity.isPinned() ? View.VISIBLE : View.GONE);
             holder.tvTime.setText(timeFormat.format(new Date(entity.getCreatedAt())));
             holder.tvSource.setText(entity.getSourceText());
             holder.tvTranslated.setText(entity.getTranslatedText());
@@ -150,6 +156,7 @@ public class HistoryActivity extends AppCompatActivity {
 
     private static final class HistoryViewHolder extends RecyclerView.ViewHolder {
         final TextView tvLangPair;
+        final View tvPinnedBadge;
         final TextView tvTime;
         final TextView tvSource;
         final TextView tvTranslated;
@@ -160,6 +167,7 @@ public class HistoryActivity extends AppCompatActivity {
         HistoryViewHolder(@NonNull View itemView) {
             super(itemView);
             tvLangPair = itemView.findViewById(R.id.tvHistoryLangPair);
+            tvPinnedBadge = itemView.findViewById(R.id.tvHistoryPinnedBadge);
             tvTime = itemView.findViewById(R.id.tvHistoryTime);
             tvSource = itemView.findViewById(R.id.tvHistorySource);
             tvTranslated = itemView.findViewById(R.id.tvHistoryTranslated);

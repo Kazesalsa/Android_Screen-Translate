@@ -53,6 +53,12 @@ public class RegisterActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.auth_activity_register);
+        View body = findViewById(R.id.layoutRegisterBody);
+        com.dack.screentranslate.common.utils.WindowInsetsHelper.setupActivityEdgeToEdge(
+                this,
+                body,
+                body
+        );
 
         tilFullName = findViewById(R.id.tilRegisterFullName);
         tilEmail = findViewById(R.id.tilRegisterEmail);

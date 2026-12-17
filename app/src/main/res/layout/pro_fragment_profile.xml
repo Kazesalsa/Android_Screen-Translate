@@ -11,8 +11,9 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Clean White Top App Bar -->
+        <!-- Clean Unified Top App Bar -->
         <LinearLayout
+            android:id="@+id/topBarProfile"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/card_bg"
@@ -70,7 +71,7 @@
                             android:background="@drawable/pro_avatar_circle"
                             android:gravity="center"
                             android:text="K"
-                            android:textColor="@color/brand_primary"
+                            android:textColor="@color/brand_primary_dark"
                             android:textSize="17sp"
                             android:textStyle="bold" />
 
@@ -182,6 +183,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:text="@string/pro_upgrade_title"
+                        android:textStyle="bold"
                         app:cornerRadius="12dp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -212,6 +214,50 @@
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
+                    <!-- Live Light/Dark/System Theme Selector -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/profile_theme_label"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp" />
+
+                    <com.google.android.material.chip.ChipGroup
+                        android:id="@+id/chipGroupThemeMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipThemeSystem"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checkable="true"
+                            android:text="@string/profile_theme_system" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipThemeLight"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checkable="true"
+                            android:text="@string/profile_theme_light" />
+
+                        <com.google.android.material.chip.Chip
+                            android:id="@+id/chipThemeDark"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:checkable="true"
+                            android:text="@string/profile_theme_dark" />
+                    </com.google.android.material.chip.ChipGroup>
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="8dp"
+                        android:background="@color/divider_color" />
+
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/switchDailyReminder"
                         android:layout_width="match_parent"
@@ -232,6 +278,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="start|center_vertical"
+                        android:minHeight="48dp"
                         android:text="@string/profile_btn_history"
                         android:textColor="@color/text_primary"
                         app:icon="@drawable/ic_pro_history"
@@ -244,6 +291,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:gravity="start|center_vertical"
+                        android:minHeight="48dp"
                         android:text="@string/profile_btn_sync_cloud"
                         android:textColor="@color/text_primary"
                         app:icon="@drawable/ic_pro_sync"
@@ -263,6 +311,15 @@
                 android:visibility="gone"
                 app:cornerRadius="12dp"
                 app:strokeColor="@color/border_subtle" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:text="@string/profile_app_version"
+                android:textColor="@color/text_muted"
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 </ScrollView>

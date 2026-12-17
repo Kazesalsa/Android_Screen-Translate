@@ -12,22 +12,25 @@
         android:layout_height="wrap_content"
         android:orientation="vertical">
 
-        <!-- Clean White Top App Bar -->
+        <!-- Clean Unified Top App Bar -->
         <LinearLayout
+            android:id="@+id/topBarProUpgrade"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@color/card_bg"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="12dp">
+            android:paddingStart="8dp"
+            android:paddingEnd="14dp"
+            android:paddingVertical="10dp">
 
             <ImageButton
                 android:id="@+id/btnProBack"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/common_close"
+                android:padding="12dp"
                 android:src="@drawable/ic_pro_back"
                 app:tint="@color/text_primary" />
 
@@ -368,9 +371,11 @@
                             android:textStyle="bold" />
 
                         <FrameLayout
-                            android:layout_width="216dp"
-                            android:layout_height="216dp"
-                            android:layout_marginTop="12dp">
+                            android:layout_width="224dp"
+                            android:layout_height="224dp"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/pro_qr_frame_bg"
+                            android:padding="8dp">
 
                             <ImageView
                                 android:id="@+id/ivVietQr"

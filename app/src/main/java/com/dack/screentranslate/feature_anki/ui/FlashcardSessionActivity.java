@@ -1,6 +1,7 @@
 package com.dack.screentranslate.feature_anki.ui;
 
-import android.app.AlertDialog;
+import android.content.Intent;
+import android.database.Cursor;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.view.View;
@@ -14,6 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.dack.screentranslate.R;
+import com.dack.screentranslate.common.main.MainActivity;
 import com.dack.screentranslate.common.model.Card;
 import com.dack.screentranslate.common.model.Flag;
 import com.dack.screentranslate.common.model.Note;
@@ -23,6 +25,10 @@ import com.dack.screentranslate.common.model.enums.CardType;
 import com.dack.screentranslate.common.model.enums.Difficulty;
 import com.dack.screentranslate.common.utils.AppExecutors;
 import com.dack.screentranslate.common.utils.DataCallback;
+import com.dack.screentranslate.common.utils.PrefsManager;
+import com.dack.screentranslate.common.utils.SrsUiFormatter;
+import com.dack.screentranslate.common.utils.TtsLocaleHelper;
+import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_anki.AnkiBackendFacade;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.data.local.dao.AppDatabase;
@@ -30,23 +36,21 @@ import com.dack.screentranslate.feature_dictionary.data.local.entity.CardEntity;
 import com.dack.screentranslate.feature_dictionary.data.local.entity.NoteEntity;
 import com.dack.screentranslate.feature_dictionary.data.local.entity.SyncStatus;
 import com.dack.screentranslate.feature_dictionary.data.mapper.DictionaryEntityMapper;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.firebase.Timestamp;
-
-import android.database.Cursor;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
 
 /**
  * Màn hình phiên ôn tập Flashcard theo thuật toán SRS (TV4).
- * Hỗ trợ lật thẻ 2 mặt (FRONT_TO_BACK / BACK_TO_FRONT / LISTENING), phát âm TTS,
- * gắn cờ màu (Flag), tạm ẩn thẻ (Suspend) và 4 mức chấm độ khó (Quên / Khó / Tốt / Dễ).
+ * Hỗ trợ lật thẻ 2 mặt (Từ vựng → Nghĩa / Nghĩa → Nhớ từ / Nghe → Đoán từ), phát âm TTS đa ngôn ngữ,
+ * gắn cờ màu (Flag), tạm ẩn thẻ (Suspend), chế độ ôn lại toàn bộ bộ thẻ và 4 mức chấm độ khó.
  */
 public class FlashcardSessionActivity extends AppCompatActivity {
 
@@ -67,17 +71,22 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private TextView tvCardTypeBadge;
     private TextView tvCardFrontMain;
     private TextView tvCardFrontSub;
+    private View tvCardFlipHint;
     private View dividerCardAnswer;
     private View layoutCardBack;
     private TextView tvCardBackMeaning;
     private TextView tvCardBackExample;
     private TextView tvCardBackExampleMeaning;
     private View layoutSessionDone;
+    private TextView tvSessionDoneTitle;
+    private TextView tvSessionDoneDesc;
+    private Button btnPracticeAllAgain;
     private Button btnShowAnswer;
     private View layoutRatingButtons;
 
     private String deckId = "";
     private final Queue<Card> studyQueue = new ArrayDeque<>();
+    private final List<Card> allActiveDeckCards = new ArrayList<>();
     private final Map<String, Note> noteMap = new HashMap<>();
     private final List<Flag> userFlags = new ArrayList<>();
 
@@ -97,6 +106,11 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.anki_activity_flashcard);
+        WindowInsetsHelper.setupActivityEdgeToEdge(
+                this,
+                findViewById(R.id.topBarFlashcard),
+                findViewById(R.id.bottomBarFlashcard)
+        );
 
         deckId = getIntent().getStringExtra(EXTRA_DECK_ID);
         String deckName = getIntent().getStringExtra(EXTRA_DECK_NAME);
@@ -135,12 +149,16 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         tvCardTypeBadge = findViewById(R.id.tvCardTypeBadge);
         tvCardFrontMain = findViewById(R.id.tvCardFrontMain);
         tvCardFrontSub = findViewById(R.id.tvCardFrontSub);
+        tvCardFlipHint = findViewById(R.id.tvCardFlipHint);
         dividerCardAnswer = findViewById(R.id.dividerCardAnswer);
         layoutCardBack = findViewById(R.id.layoutCardBack);
         tvCardBackMeaning = findViewById(R.id.tvCardBackMeaning);
         tvCardBackExample = findViewById(R.id.tvCardBackExample);
         tvCardBackExampleMeaning = findViewById(R.id.tvCardBackExampleMeaning);
         layoutSessionDone = findViewById(R.id.layoutSessionDone);
+        tvSessionDoneTitle = findViewById(R.id.tvSessionDoneTitle);
+        tvSessionDoneDesc = findViewById(R.id.tvSessionDoneDesc);
+        btnPracticeAllAgain = findViewById(R.id.btnPracticeAllAgain);
         btnShowAnswer = findViewById(R.id.btnShowAnswer);
         layoutRatingButtons = findViewById(R.id.layoutRatingButtons);
     }
@@ -151,6 +169,30 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         findViewById(R.id.btnFlashcardSpeak).setOnClickListener(v -> speakCurrentWord());
         findViewById(R.id.btnFlashcardFlag).setOnClickListener(v -> showFlagPickerDialog());
         findViewById(R.id.btnFlashcardSuspend).setOnClickListener(v -> suspendCurrentCard());
+
+        btnPracticeAllAgain.setOnClickListener(v -> {
+            if (noteMap.isEmpty() || allActiveDeckCards.isEmpty()) {
+                Intent openDict = new Intent(this, MainActivity.class);
+                openDict.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                openDict.putExtra(MainActivity.EXTRA_OPEN_TAB_ID, R.id.nav_dictionary);
+                startActivity(openDict);
+                finish();
+                return;
+            }
+            studyQueue.clear();
+            for (Card c : allActiveDeckCards) {
+                if (c != null && !c.isSuspended()) {
+                    studyQueue.add(c);
+                }
+            }
+            if (studyQueue.isEmpty()) {
+                Toast.makeText(this, "Các thẻ trong bộ này đều đang tạm ẩn.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            totalInitialCards = studyQueue.size();
+            completedCount = 0;
+            showNextCard();
+        });
 
         View.OnClickListener revealListener = v -> revealAnswer();
         btnShowAnswer.setOnClickListener(revealListener);
@@ -170,8 +212,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
     private void initTts() {
         textToSpeech = new TextToSpeech(getApplicationContext(), status -> {
-            if (status == TextToSpeech.SUCCESS && textToSpeech != null) {
-                textToSpeech.setLanguage(Locale.US);
+            if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true;
             }
         });
@@ -186,7 +227,6 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         try {
             AnkiBackendFacade facade = AnkiBackendFacade.getInstance();
 
-            // Tải song song danh sách Flag của user để gắn cờ thẻ
             facade.getFlagsByUser(userId, new DataCallback<List<Flag>>() {
                 @Override
                 public void onSuccess(List<Flag> data) {
@@ -202,67 +242,20 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                 }
             });
 
-            // Bước 1: Tải Notes của bộ thẻ để hiển thị mặt trước / mặt sau
-            facade.getNotesByDeck(deckId, new DataCallback<List<Note>>() {
-                @Override
-                public void onSuccess(List<Note> notes) {
-                    if (notes == null || notes.isEmpty()) {
-                        // Nếu bộ thẻ chỉ mới lưu cục bộ trong Room -> fallback đọc từ Room
-                        loadSessionFromLocalRoom();
-                        return;
-                    }
-                    noteMap.clear();
-                    for (Note note : notes) {
-                        if (note.getId() != null) {
-                            noteMap.put(note.getId(), note);
-                        }
-                    }
-                    // Bước 2: Tải hàng đợi thẻ cần học hôm nay theo hạn mức ngày
-                    facade.getStudyQueue(
-                            deckId,
-                            User.DEFAULT_DAILY_NEW_LIMIT,
-                            User.DEFAULT_DAILY_REVIEW_LIMIT,
-                            new DataCallback<List<Card>>() {
-                                @Override
-                                public void onSuccess(List<Card> cards) {
-                                    if (isFinishing()) {
-                                        return;
-                                    }
-                                    progressLoading.setVisibility(View.GONE);
-                                    studyQueue.clear();
-                                    if (cards != null) {
-                                        studyQueue.addAll(cards);
-                                    }
-                                    totalInitialCards = studyQueue.size();
-                                    completedCount = 0;
-                                    showNextCard();
-                                }
-
-                                @Override
-                                public void onError(Exception e) {
-                                    loadSessionFromLocalRoom();
-                                }
-                            }
-                    );
-                }
-
-                @Override
-                public void onError(Exception e) {
-                    loadSessionFromLocalRoom();
-                }
-            });
+            // Ưu tiên đọc Room cục bộ trước (vì từ lưu từ dịch màn hình / từ điển luôn nằm trong Room tức thì)
+            loadSessionFromLocalRoom(facade);
         } catch (Exception e) {
-            loadSessionFromLocalRoom();
+            loadSessionFromLocalRoom(null);
         }
     }
 
     /**
-     * Đọc phiên học Flashcard SRS trực tiếp từ cơ sở dữ liệu Room cục bộ khi chạy Offline
-     * (hoặc khi chưa có file google-services.json / chưa đăng nhập Firebase).
+     * Đọc phiên học Flashcard SRS từ Room cục bộ trước; nếu bộ thẻ chỉ có trên Firestore thì tải từ Firestore.
      */
-    private void loadSessionFromLocalRoom() {
+    private void loadSessionFromLocalRoom(@Nullable AnkiBackendFacade remoteFallbackFacade) {
         AppExecutors.getInstance().diskIO().execute(() -> {
             Map<String, Note> localNotes = new HashMap<>();
+            List<Card> localActiveCards = new ArrayList<>();
             List<Card> dueQueue = new ArrayList<>();
             try {
                 AppDatabase db = AppDatabase.getInstance(getApplicationContext());
@@ -286,8 +279,13 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                         }
                     }
                     List<CardEntity> cardEntities = db.cardDao().getCardsByNoteIdsSync(noteIds);
+                    for (Card c : DictionaryEntityMapper.toCardModels(cardEntities)) {
+                        if (c != null && !c.isSuspended()) {
+                            localActiveCards.add(c);
+                        }
+                    }
                     dueQueue = buildLocalStudyQueue(
-                            DictionaryEntityMapper.toCardModels(cardEntities),
+                            localActiveCards,
                             User.DEFAULT_DAILY_NEW_LIMIT,
                             User.DEFAULT_DAILY_REVIEW_LIMIT
                     );
@@ -300,15 +298,88 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                 if (isFinishing()) {
                     return;
                 }
-                progressLoading.setVisibility(View.GONE);
-                noteMap.clear();
-                noteMap.putAll(localNotes);
-                studyQueue.clear();
-                studyQueue.addAll(resolvedQueue);
-                totalInitialCards = studyQueue.size();
-                completedCount = 0;
-                showNextCard();
+                if (!localNotes.isEmpty()) {
+                    progressLoading.setVisibility(View.GONE);
+                    noteMap.clear();
+                    noteMap.putAll(localNotes);
+                    allActiveDeckCards.clear();
+                    allActiveDeckCards.addAll(localActiveCards);
+                    studyQueue.clear();
+                    studyQueue.addAll(resolvedQueue);
+                    totalInitialCards = studyQueue.size();
+                    completedCount = 0;
+                    showNextCard();
+                } else if (remoteFallbackFacade != null) {
+                    loadSessionFromRemote(remoteFallbackFacade);
+                } else {
+                    progressLoading.setVisibility(View.GONE);
+                    noteMap.clear();
+                    allActiveDeckCards.clear();
+                    studyQueue.clear();
+                    totalInitialCards = 0;
+                    completedCount = 0;
+                    showSessionCompleted();
+                }
             });
+        });
+    }
+
+    private void loadSessionFromRemote(@NonNull AnkiBackendFacade facade) {
+        facade.getNotesByDeck(deckId, new DataCallback<List<Note>>() {
+            @Override
+            public void onSuccess(List<Note> notes) {
+                noteMap.clear();
+                if (notes != null) {
+                    for (Note note : notes) {
+                        if (note.getId() != null) {
+                            noteMap.put(note.getId(), note);
+                        }
+                    }
+                }
+                facade.getCardsByDeck(deckId, new DataCallback<List<Card>>() {
+                    @Override
+                    public void onSuccess(List<Card> cards) {
+                        if (isFinishing()) {
+                            return;
+                        }
+                        progressLoading.setVisibility(View.GONE);
+                        allActiveDeckCards.clear();
+                        if (cards != null) {
+                            for (Card c : cards) {
+                                if (c != null && !c.isSuspended()) {
+                                    allActiveDeckCards.add(c);
+                                }
+                            }
+                        }
+                        List<Card> due = buildLocalStudyQueue(
+                                allActiveDeckCards,
+                                User.DEFAULT_DAILY_NEW_LIMIT,
+                                User.DEFAULT_DAILY_REVIEW_LIMIT
+                        );
+                        studyQueue.clear();
+                        studyQueue.addAll(due);
+                        totalInitialCards = studyQueue.size();
+                        completedCount = 0;
+                        showNextCard();
+                    }
+
+                    @Override
+                    public void onError(Exception e) {
+                        if (!isFinishing()) {
+                            progressLoading.setVisibility(View.GONE);
+                            showSessionCompleted();
+                        }
+                    }
+                });
+            }
+
+            @Override
+            public void onError(Exception e) {
+                if (!isFinishing()) {
+                    progressLoading.setVisibility(View.GONE);
+                    showSessionCompleted();
+                }
+            }
         });
     }
 
@@ -396,6 +467,9 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         layoutSessionDone.setVisibility(View.GONE);
         layoutCardTools.setVisibility(View.VISIBLE);
         cardFlashcard.setVisibility(View.VISIBLE);
+        if (tvCardFlipHint != null) {
+            tvCardFlipHint.setVisibility(View.VISIBLE);
+        }
         dividerCardAnswer.setVisibility(View.GONE);
         layoutCardBack.setVisibility(View.GONE);
         btnShowAnswer.setVisibility(View.VISIBLE);
@@ -412,15 +486,17 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         String example = currentNote != null && currentNote.getExampleSentence() != null ? currentNote.getExampleSentence() : "";
         String exampleMeaning = currentNote != null && currentNote.getExampleMeaning() != null ? currentNote.getExampleMeaning() : "";
 
-        tvCardTypeBadge.setText(cardType.name() + "  •  " + currentCard.getStatusValue());
+        tvCardTypeBadge.setText(SrsUiFormatter.formatCardType(cardType)
+                + "  ·  "
+                + SrsUiFormatter.formatCardStatus(currentCard.getStatus(), currentCard.isSuspended()));
 
         if (cardType == CardType.BACK_TO_FRONT) {
             tvCardFrontMain.setText(meaning);
-            tvCardFrontSub.setText("Hãy nhớ lại từ tiếng nước ngoài tương ứng");
+            tvCardFrontSub.setText("Hãy nhớ lại từ ngoại ngữ tương ứng");
             tvCardBackMeaning.setText(word + (phonetic.isEmpty() ? "" : "\n" + phonetic));
         } else if (cardType == CardType.LISTENING) {
-            tvCardFrontMain.setText("🔊 Nghe và đoán từ");
-            tvCardFrontSub.setText("Chạm nút “Nghe phát âm” ở góc trên");
+            tvCardFrontMain.setText("Nghe và đoán từ");
+            tvCardFrontSub.setText("Chạm nút Phát âm ở góc trên để nghe lại");
             tvCardBackMeaning.setText(word + " — " + meaning);
             speakCurrentWord();
         } else {
@@ -428,7 +504,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
             StringBuilder sub = new StringBuilder(phonetic);
             if (!pos.isEmpty()) {
                 if (sub.length() > 0) {
-                    sub.append("  •  ");
+                    sub.append("  ·  ");
                 }
                 sub.append(pos);
             }
@@ -457,15 +533,18 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         }
         isAnswerRevealed = true;
         cardFlashcard.animate()
-                .scaleX(0.97f)
-                .scaleY(0.97f)
-                .setDuration(90L)
+                .scaleX(0.98f)
+                .scaleY(0.98f)
+                .setDuration(85L)
                 .withEndAction(() -> {
+                    if (tvCardFlipHint != null) {
+                        tvCardFlipHint.setVisibility(View.GONE);
+                    }
                     dividerCardAnswer.setVisibility(View.VISIBLE);
                     layoutCardBack.setVisibility(View.VISIBLE);
                     btnShowAnswer.setVisibility(View.GONE);
                     layoutRatingButtons.setVisibility(View.VISIBLE);
-                    cardFlashcard.animate().scaleX(1f).scaleY(1f).setDuration(120L).start();
+                    cardFlashcard.animate().scaleX(1f).scaleY(1f).setDuration(115L).start();
                 })
                 .start();
     }
@@ -491,7 +570,6 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                         }
                         setRatingButtonsEnabled(true);
                         if (difficulty == Difficulty.AGAIN) {
-                            // Nếu chọn Quên -> đẩy lại vào cuối hàng đợi để ôn lại trong phiên
                             studyQueue.offer(resolved);
                         } else {
                             completedCount++;
@@ -501,7 +579,6 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(Exception e) {
-                        // Vẫn lưu tiến độ SRS đã tính bởi SrsScheduler vào Room cục bộ khi chạy Offline
                         persistCardLocallyIfPresent(reviewedCard);
                         if (isFinishing()) {
                             return;
@@ -523,15 +600,27 @@ public class FlashcardSessionActivity extends AppCompatActivity {
             return;
         }
         List<String> labels = new ArrayList<>();
+        List<String> flagIds = new ArrayList<>();
         labels.add("Bỏ gắn cờ");
-        for (Flag flag : userFlags) {
-            labels.add(flag.getName() + " (" + flag.getColorCode() + ")");
+        flagIds.add(null);
+        if (!userFlags.isEmpty()) {
+            for (Flag flag : userFlags) {
+                labels.add(flag.getName());
+                flagIds.add(flag.getId());
+            }
+        } else {
+            labels.add("Từ quan trọng (Đỏ)");
+            flagIds.add("flag_red");
+            labels.add("Cần ôn kỹ (Cam)");
+            flagIds.add("flag_orange");
+            labels.add("Ngữ cảnh hay (Xanh)");
+            flagIds.add("flag_blue");
         }
 
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Chọn cờ đánh dấu cho thẻ")
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
-                    String flagId = (which == 0) ? null : userFlags.get(which - 1).getId();
+                    String flagId = flagIds.get(which);
                     final Card targetCard = currentCard;
                     AnkiBackendFacade.getInstance().assignFlagToCard(
                             targetCard.getId(),
@@ -542,7 +631,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                                     targetCard.setFlagId(flagId);
                                     persistCardLocallyIfPresent(targetCard);
                                     Toast.makeText(FlashcardSessionActivity.this,
-                                            "Đã cập nhật cờ cho thẻ!", Toast.LENGTH_SHORT).show();
+                                            "Đã cập nhật cờ cho thẻ.", Toast.LENGTH_SHORT).show();
                                 }
 
                                 @Override
@@ -550,7 +639,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                                     targetCard.setFlagId(flagId);
                                     persistCardLocallyIfPresent(targetCard);
                                     Toast.makeText(FlashcardSessionActivity.this,
-                                            "Đã cập nhật cờ cục bộ cho thẻ!", Toast.LENGTH_SHORT).show();
+                                            "Đã cập nhật cờ cho thẻ.", Toast.LENGTH_SHORT).show();
                                 }
                             }
                     );
@@ -572,7 +661,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                         targetCard.setSuspended(true);
                         persistCardLocallyIfPresent(targetCard);
                         Toast.makeText(FlashcardSessionActivity.this,
-                                "Đã tạm ẩn thẻ này khỏi hàng đợi ôn tập.", Toast.LENGTH_SHORT).show();
+                                "Đã tạm ẩn thẻ khỏi hàng đợi ôn tập.", Toast.LENGTH_SHORT).show();
                         completedCount++;
                         showNextCard();
                     }
@@ -582,7 +671,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                         targetCard.setSuspended(true);
                         persistCardLocallyIfPresent(targetCard);
                         Toast.makeText(FlashcardSessionActivity.this,
-                                "Đã tạm ẩn thẻ cục bộ khỏi hàng đợi ôn tập.", Toast.LENGTH_SHORT).show();
+                                "Đã tạm ẩn thẻ khỏi hàng đợi ôn tập.", Toast.LENGTH_SHORT).show();
                         completedCount++;
                         showNextCard();
                     }
@@ -597,6 +686,16 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         btnShowAnswer.setVisibility(View.GONE);
         layoutRatingButtons.setVisibility(View.GONE);
         layoutSessionDone.setVisibility(View.VISIBLE);
+
+        if (noteMap.isEmpty() || allActiveDeckCards.isEmpty()) {
+            tvSessionDoneTitle.setText(R.string.anki_deck_empty_title);
+            tvSessionDoneDesc.setText(R.string.anki_deck_empty_desc);
+            btnPracticeAllAgain.setText(R.string.anki_btn_open_dict);
+        } else {
+            tvSessionDoneTitle.setText(R.string.anki_session_done_title);
+            tvSessionDoneDesc.setText(R.string.anki_session_done_desc);
+            btnPracticeAllAgain.setText(R.string.anki_btn_practice_all);
+        }
     }
 
     private void updateProgressHeader() {
@@ -617,9 +716,8 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         if (currentNote == null || currentNote.getWord() == null || currentNote.getWord().trim().isEmpty()) {
             return;
         }
-        if (ttsReady && textToSpeech != null) {
-            textToSpeech.speak(currentNote.getWord(), TextToSpeech.QUEUE_FLUSH, null, "anki_tts");
-        } else {
+        String fallbackLang = PrefsManager.getInstance(this).getSourceLang();
+        if (!TtsLocaleHelper.speak(textToSpeech, ttsReady, currentNote.getWord(), fallbackLang, "anki_tts")) {
             Toast.makeText(this, "Trình phát âm TTS đang khởi tạo…", Toast.LENGTH_SHORT).show();
         }
     }

@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="overlay_bubble_desc">Nút nổi dịch màn hình</string>
-    <string name="overlay_action_full">Cả màn</string>
-    <string name="overlay_action_region">Chọn vùng</string>
-    <string name="overlay_action_subtitle_on">Phụ đề live</string>
+    <string name="overlay_action_full">Toàn màn hình</string>
+    <string name="overlay_action_region">Khoanh vùng</string>
+    <string name="overlay_action_subtitle_on">Phụ đề trực tiếp</string>
     <string name="overlay_action_subtitle_off">Tắt phụ đề</string>
-    <string name="overlay_action_auto_on">Tự động: TẮT</string>
-    <string name="overlay_action_auto_off">Tự động: BẬT</string>
-    <string name="overlay_action_clear">Ẩn dịch</string>
-    <string name="overlay_action_stop">Tắt</string>
+    <string name="overlay_action_auto_on">Tự động: Tắt</string>
+    <string name="overlay_action_auto_off">Tự động: Bật</string>
+    <string name="overlay_action_clear">Ẩn bản dịch</string>
+    <string name="overlay_action_stop">Đóng nút nổi</string>
     <string name="overlay_region_hint">Kéo tay khoanh vùng chữ cần dịch (chạm nhẹ để hủy)</string>
     <string name="overlay_subtitle_region_hint">Khoanh dải phụ đề video hoặc khung thoại game (chạm nhẹ để hủy)</string>
-    <string name="overlay_tap_to_save_hint">Chạm vào khối bản dịch để lưu từ mới • ✕ Ẩn</string>
+    <string name="overlay_tap_to_save_hint">Chạm khối bản dịch để lưu từ  ·  Chạm đây để ẩn</string>
 
     <!-- Live Pinned Subtitle & Transcript -->
     <string name="overlay_sub_dual_on">Song ngữ</string>

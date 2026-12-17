@@ -45,6 +45,12 @@ public class LoginActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.auth_activity_login);
+        View body = findViewById(R.id.layoutLoginBody);
+        com.dack.screentranslate.common.utils.WindowInsetsHelper.setupActivityEdgeToEdge(
+                this,
+                body,
+                body
+        );
 
         tilEmail = findViewById(R.id.tilLoginEmail);
         tilPassword = findViewById(R.id.tilLoginPassword);
@@ -101,21 +107,32 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void showForgotPasswordDialog() {
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(20f * density);
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(52, 24, 52, 8);
+        container.setPadding(padH, Math.round(12f * density), padH, Math.round(4f * density));
 
-        EditText etResetEmail = new EditText(this);
-        etResetEmail.setHint("Nhập email tài khoản của bạn");
+        TextInputLayout tilReset = new TextInputLayout(
+                this,
+                null,
+                com.google.android.material.R.attr.textInputOutlinedStyle
+        );
+        tilReset.setHint("Email tài khoản của bạn");
+        float radius = 12f * density;
+        tilReset.setBoxCornerRadii(radius, radius, radius, radius);
+        TextInputEditText etResetEmail = new TextInputEditText(tilReset.getContext());
+        etResetEmail.setSingleLine(true);
         etResetEmail.setText(getTextTrimmed(etEmail));
-        container.addView(etResetEmail);
+        tilReset.addView(etResetEmail);
+        container.addView(tilReset);
 
-        new AlertDialog.Builder(this)
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Khôi phục mật khẩu")
-                .setMessage("Firebase sẽ gửi liên kết đặt lại mật khẩu về hộp thư của bạn.")
+                .setMessage("Liên kết đặt lại mật khẩu sẽ được gửi về hộp thư của bạn.")
                 .setView(container)
                 .setPositiveButton("Gửi email", (d, w) -> {
-                    String resetEmail = etResetEmail.getText().toString().trim();
+                    String resetEmail = getTextTrimmed(etResetEmail);
                     if (resetEmail.isEmpty() || !Patterns.EMAIL_ADDRESS.matcher(resetEmail).matches()) {
                         Toast.makeText(this, "Vui lòng nhập email hợp lệ.", Toast.LENGTH_SHORT).show();
                         return;
