@@ -1,28 +1,30 @@
 package com.dack.screentranslate.feature_dictionary.quicksave;
 
-import android.app.AlertDialog;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.PixelFormat;
 import android.speech.tts.TextToSpeech;
+import android.util.DisplayMetrics;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.WindowManager;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.ProgressBar;
-import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AppCompatDelegate;
 
 import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.contract.VocabSaveContract;
 import com.dack.screentranslate.common.model.Deck;
+import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.domain.lookup.LookupResponse;
 import com.dack.screentranslate.feature_dictionary.domain.tokenizer.WordToken;
@@ -32,14 +34,17 @@ import com.google.android.material.chip.ChipGroup;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Popup tách từ, tra từ điển và lưu nhanh vào Từ điển cá nhân (TV3).
- * Hoạt động linh hoạt cả trên Overlay ({@link WindowManager}) khi đang chạy Service
- * lẫn dạng {@link AlertDialog} khi mở từ Lịch sử dịch hoặc Tab Từ điển.
+ * Hoạt động an toàn cả trên Overlay ({@link WindowManager} — dùng {@link ChipGroup} thay cho {@code Spinner}
+ * để tránh {@code WindowManager$BadTokenException}, hỗ trợ chạm ra ngoài &amp; phím Back để đóng)
+ * lẫn dạng hộp thoại Material 3 khi mở từ Lịch sử dịch hoặc Tab Từ điển.
  */
 public class QuickSaveWordDialogView extends FrameLayout {
+
+    private static final int MAX_TOKEN_CHIPS = 32;
+    private static final int OVERLAY_SCRIM_COLOR = 0x73020617;
 
     private final QuickSaveController controller;
     private final String contextSentence;
@@ -57,10 +62,12 @@ public class QuickSaveWordDialogView extends FrameLayout {
     private final TextView tvLookupMeaning;
     private final TextView tvLookupExample;
     private final TextView tvSaveStatus;
-    private final Spinner spinnerDeck;
+    private final ChipGroup chipGroupDecks;
     private final Button btnConfirmSave;
 
     private final List<Deck> availableDecks = new ArrayList<>();
+    @Nullable
+    private String selectedDeckId = null;
     @Nullable
     private LookupResponse currentLookup;
     @Nullable
@@ -68,6 +75,7 @@ public class QuickSaveWordDialogView extends FrameLayout {
     @Nullable
     private TextToSpeech textToSpeech;
     private boolean ttsReady = false;
+    private boolean dismissed = false;
 
     public QuickSaveWordDialogView(@NonNull Context context,
                                    @NonNull String contextSentence,
@@ -75,12 +83,13 @@ public class QuickSaveWordDialogView extends FrameLayout {
                                    @NonNull String targetLang,
                                    @Nullable Runnable onCloseAction) {
         super(wrapMaterialTheme(context));
-        this.controller = DictionaryModule.getInstance(context).getQuickSaveController();
+        this.controller = DictionaryModule.getInstance(context).createQuickSaveController();
         this.contextSentence = contextSentence.trim();
         this.sourceLang = sourceLang;
         this.targetLang = targetLang;
         this.onCloseAction = onCloseAction;
 
+        setClickable(true);
         LayoutInflater.from(getContext()).inflate(R.layout.dict_dialog_quick_save, this, true);
 
         tvContext = findViewById(R.id.tvQuickSaveContext);
@@ -92,7 +101,7 @@ public class QuickSaveWordDialogView extends FrameLayout {
         tvLookupMeaning = findViewById(R.id.tvQuickLookupMeaning);
         tvLookupExample = findViewById(R.id.tvQuickLookupExample);
         tvSaveStatus = findViewById(R.id.tvQuickSaveStatus);
-        spinnerDeck = findViewById(R.id.spinnerQuickSaveDeck);
+        chipGroupDecks = findViewById(R.id.chipGroupQuickSaveDecks);
         btnConfirmSave = findViewById(R.id.btnQuickSaveConfirm);
 
         tvContext.setText(this.contextSentence);
@@ -107,7 +116,8 @@ public class QuickSaveWordDialogView extends FrameLayout {
     }
 
     /**
-     * Hiển thị popup trực tiếp dưới dạng cửa sổ nổi ({@code TYPE_APPLICATION_OVERLAY}) từ Overlay Service.
+     * Hiển thị popup trực tiếp dưới dạng cửa sổ nổi ({@code TYPE_APPLICATION_OVERLAY}) từ Overlay Service,
+     * bọc trong lớp nền mờ toàn màn hình hỗ trợ chạm ra ngoài và bấm phím Back để đóng an toàn.
      */
     @NonNull
     public static QuickSaveWordDialogView showAsOverlay(@NonNull Context serviceContext,
@@ -116,13 +126,15 @@ public class QuickSaveWordDialogView extends FrameLayout {
                                                         @NonNull String targetLang,
                                                         @Nullable Runnable onDismissed) {
         WindowManager windowManager = (WindowManager) serviceContext.getSystemService(Context.WINDOW_SERVICE);
-        final QuickSaveWordDialogView[] holder = new QuickSaveWordDialogView[1];
+        final View[] overlayRootHolder = new View[1];
+        final QuickSaveWordDialogView[] dialogHolder = new QuickSaveWordDialogView[1];
 
         Runnable closeRunnable = () -> {
-            QuickSaveWordDialogView view = holder[0];
-            if (view != null && windowManager != null) {
+            View root = overlayRootHolder[0];
+            overlayRootHolder[0] = null;
+            if (root != null && windowManager != null) {
                 try {
-                    windowManager.removeView(view);
+                    windowManager.removeView(root);
                 } catch (IllegalArgumentException ignored) {
                     // View đã bị gỡ trước đó
                 }
@@ -134,21 +146,54 @@ public class QuickSaveWordDialogView extends FrameLayout {
 
         QuickSaveWordDialogView dialogView = new QuickSaveWordDialogView(
                 serviceContext, sentence, sourceLang, targetLang, closeRunnable);
-        holder[0] = dialogView;
+        dialogHolder[0] = dialogView;
+
+        FrameLayout scrimContainer = new FrameLayout(dialogView.getContext()) {
+            @Override
+            public boolean dispatchKeyEvent(KeyEvent event) {
+                if (event != null && event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
+                    if (event.getAction() == KeyEvent.ACTION_UP && dialogHolder[0] != null) {
+                        dialogHolder[0].dismiss();
+                    }
+                    return true;
+                }
+                return super.dispatchKeyEvent(event);
+            }
+        };
+        scrimContainer.setBackgroundColor(OVERLAY_SCRIM_COLOR);
+        scrimContainer.setClickable(true);
+        scrimContainer.setFocusable(true);
+        scrimContainer.setFocusableInTouchMode(true);
+        scrimContainer.setOnClickListener(v -> dialogView.dismiss());
+
+        DisplayMetrics dm = dialogView.getResources().getDisplayMetrics();
+        int maxCardWidth = Math.min(Math.round(dm.widthPixels * 0.92f), Math.round(420f * dm.density));
+        int marginV = Math.round(28f * dm.density);
+        FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
+                maxCardWidth,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+        );
+        cardLp.topMargin = marginV;
+        cardLp.bottomMargin = marginV;
+        scrimContainer.addView(dialogView, cardLp);
+        overlayRootHolder[0] = scrimContainer;
 
         if (windowManager != null) {
-            int screenWidth = serviceContext.getResources().getDisplayMetrics().widthPixels;
-            int width = (int) (screenWidth * 0.92f);
             WindowManager.LayoutParams params = new WindowManager.LayoutParams(
-                    width,
-                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_DIM_BEHIND,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                     PixelFormat.TRANSLUCENT
             );
             params.gravity = Gravity.CENTER;
-            params.dimAmount = 0.45f;
-            windowManager.addView(dialogView, params);
+            try {
+                windowManager.addView(scrimContainer, params);
+                scrimContainer.requestFocus();
+            } catch (RuntimeException ignored) {
+            }
         }
 
         return dialogView;
@@ -186,17 +231,30 @@ public class QuickSaveWordDialogView extends FrameLayout {
     }
 
     public void dismiss() {
+        if (dismissed) {
+            return;
+        }
+        dismissed = true;
         releaseResources();
         if (onCloseAction != null) {
             onCloseAction.run();
         }
     }
 
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        releaseResources();
+    }
+
     public void releaseResources() {
         controller.cancelPendingLookup();
         if (textToSpeech != null) {
-            textToSpeech.stop();
-            textToSpeech.shutdown();
+            try {
+                textToSpeech.stop();
+                textToSpeech.shutdown();
+            } catch (Exception ignored) {
+            }
             textToSpeech = null;
             ttsReady = false;
         }
@@ -204,6 +262,9 @@ public class QuickSaveWordDialogView extends FrameLayout {
 
     private void initTts(@NonNull Context appContext) {
         textToSpeech = new TextToSpeech(appContext, status -> {
+            if (dismissed || textToSpeech == null) {
+                return;
+            }
             if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true;
             }
@@ -224,22 +285,30 @@ public class QuickSaveWordDialogView extends FrameLayout {
         chipGroupTokens.removeAllViews();
         List<WordToken> tokens = controller.tokenize(contextSentence);
         if (tokens.isEmpty() && !contextSentence.isEmpty()) {
-            Chip fallbackChip = createTokenChip(contextSentence);
+            String snippet = contextSentence.length() > 64
+                    ? contextSentence.substring(0, 64).trim()
+                    : contextSentence;
+            Chip fallbackChip = createTokenChip(snippet);
             chipGroupTokens.addView(fallbackChip);
             fallbackChip.setChecked(true);
-            lookupWord(contextSentence);
+            lookupWord(snippet);
             return;
         }
 
         Chip firstChip = null;
         String firstWord = null;
+        int addedCount = 0;
         for (WordToken token : tokens) {
+            if (addedCount >= MAX_TOKEN_CHIPS) {
+                break;
+            }
             String display = token.getDisplayText();
             if (display.trim().isEmpty()) {
                 continue;
             }
             Chip chip = createTokenChip(display);
             chipGroupTokens.addView(chip);
+            addedCount++;
             if (firstChip == null) {
                 firstChip = chip;
                 firstWord = display;
@@ -262,6 +331,9 @@ public class QuickSaveWordDialogView extends FrameLayout {
     }
 
     private void lookupWord(@NonNull String word) {
+        if (dismissed) {
+            return;
+        }
         currentWord = word;
         currentLookup = null;
         btnConfirmSave.setEnabled(false);
@@ -272,6 +344,9 @@ public class QuickSaveWordDialogView extends FrameLayout {
         controller.lookup(word, contextSentence, sourceLang, targetLang, new ResultCallback<LookupResponse>() {
             @Override
             public void onSuccess(@Nullable LookupResponse data) {
+                if (dismissed) {
+                    return;
+                }
                 progressLookup.setVisibility(GONE);
                 if (data == null) {
                     showSaveStatus("Không tìm thấy nghĩa cho từ \"" + word + "\".", false);
@@ -283,6 +358,9 @@ public class QuickSaveWordDialogView extends FrameLayout {
 
             @Override
             public void onError(@NonNull Exception e) {
+                if (dismissed) {
+                    return;
+                }
                 progressLookup.setVisibility(GONE);
                 showSaveStatus("Lỗi tra từ: " + e.getMessage(), false);
             }
@@ -331,33 +409,55 @@ public class QuickSaveWordDialogView extends FrameLayout {
         controller.loadDecks(new ResultCallback<List<Deck>>() {
             @Override
             public void onSuccess(@Nullable List<Deck> data) {
+                if (dismissed) {
+                    return;
+                }
                 availableDecks.clear();
-                List<String> names = new ArrayList<>();
                 if (data != null && !data.isEmpty()) {
                     availableDecks.addAll(data);
-                    for (Deck deck : data) {
-                        names.add(deck.getName());
-                    }
-                } else {
-                    names.add("Từ vựng mặc định (Tự tạo)");
                 }
-                ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                        getContext(), android.R.layout.simple_spinner_dropdown_item, names);
-                spinnerDeck.setAdapter(adapter);
+                renderDeckChips();
             }
 
             @Override
             public void onError(@NonNull Exception e) {
-                List<String> fallback = new ArrayList<>();
-                fallback.add("Từ vựng mặc định (Tự tạo)");
-                spinnerDeck.setAdapter(new ArrayAdapter<>(
-                        getContext(), android.R.layout.simple_spinner_dropdown_item, fallback));
+                if (dismissed) {
+                    return;
+                }
+                availableDecks.clear();
+                renderDeckChips();
             }
         });
     }
 
+    private void renderDeckChips() {
+        chipGroupDecks.removeAllViews();
+        selectedDeckId = null;
+        if (availableDecks.isEmpty()) {
+            Chip defaultChip = new Chip(getContext());
+            defaultChip.setText("Từ vựng mặc định (Tự tạo)");
+            defaultChip.setCheckable(true);
+            defaultChip.setChecked(true);
+            chipGroupDecks.addView(defaultChip);
+            return;
+        }
+        for (int i = 0; i < availableDecks.size(); i++) {
+            Deck deck = availableDecks.get(i);
+            Chip chip = new Chip(getContext());
+            chip.setText(deck.getName());
+            chip.setCheckable(true);
+            final String deckId = deck.getId();
+            chip.setOnClickListener(v -> selectedDeckId = deckId);
+            chipGroupDecks.addView(chip);
+            if (i == 0) {
+                chip.setChecked(true);
+                selectedDeckId = deckId;
+            }
+        }
+    }
+
     private void saveSelectedWord() {
-        if (currentLookup == null || currentWord == null) {
+        if (dismissed || currentLookup == null || currentWord == null) {
             return;
         }
         btnConfirmSave.setEnabled(false);
@@ -368,12 +468,6 @@ public class QuickSaveWordDialogView extends FrameLayout {
         String meaning = currentLookup.getBestDisplayMeaning();
         if (meaning == null || meaning.trim().isEmpty()) {
             meaning = currentWord;
-        }
-
-        String selectedDeckId = null;
-        int pos = spinnerDeck.getSelectedItemPosition();
-        if (pos >= 0 && pos < availableDecks.size()) {
-            selectedDeckId = availableDecks.get(pos).getId();
         }
 
         String example = currentLookup.getExampleSentence();
@@ -394,18 +488,26 @@ public class QuickSaveWordDialogView extends FrameLayout {
         controller.save(request, new VocabSaveContract.SaveCallback() {
             @Override
             public void onSuccess(@NonNull VocabSaveContract.SaveResult result) {
+                if (dismissed) {
+                    return;
+                }
                 btnConfirmSave.setEnabled(true);
-                com.dack.screentranslate.feature_anki.garden.StudyGardenManager
-                        .getInstance(getContext()).recordVocabSaved();
-                if (result.getStatus() == VocabSaveContract.SaveResult.Status.UPDATED) {
-                    showSaveStatus("Đã cập nhật \"" + wordToSave + "\" (+5 giọt sương)!", true);
-                } else {
+                if (result.getStatus() == VocabSaveContract.SaveResult.Status.SAVED) {
+                    com.dack.screentranslate.feature_anki.garden.StudyGardenManager
+                            .getInstance(getContext()).recordVocabSaved();
                     showSaveStatus("Đã lưu \"" + wordToSave + "\" vào Anki (+5 giọt sương)!", true);
+                } else if (result.getStatus() == VocabSaveContract.SaveResult.Status.UPDATED) {
+                    showSaveStatus("Đã cập nhật \"" + wordToSave + "\" trong Anki!", true);
+                } else {
+                    showSaveStatus("Từ \"" + wordToSave + "\" đã có trong bộ thẻ.", true);
                 }
             }
 
             @Override
             public void onError(@NonNull Exception e) {
+                if (dismissed) {
+                    return;
+                }
                 btnConfirmSave.setEnabled(true);
                 showSaveStatus("Lưu thất bại: " + e.getMessage(), false);
             }
@@ -421,6 +523,20 @@ public class QuickSaveWordDialogView extends FrameLayout {
 
     @NonNull
     private static Context wrapMaterialTheme(@NonNull Context context) {
-        return new ContextThemeWrapper(context, R.style.Theme_ScreenTranslate);
+        Context configured = context;
+        try {
+            int themeMode = PrefsManager.getInstance(context).getThemeMode();
+            if (themeMode == AppCompatDelegate.MODE_NIGHT_YES
+                    || themeMode == AppCompatDelegate.MODE_NIGHT_NO) {
+                Configuration config = new Configuration(context.getResources().getConfiguration());
+                int nightFlag = themeMode == AppCompatDelegate.MODE_NIGHT_YES
+                        ? Configuration.UI_MODE_NIGHT_YES
+                        : Configuration.UI_MODE_NIGHT_NO;
+                config.uiMode = (config.uiMode & ~Configuration.UI_MODE_NIGHT_MASK) | nightFlag;
+                configured = context.createConfigurationContext(config);
+            }
+        } catch (Exception ignored) {
+        }
+        return new ContextThemeWrapper(configured, R.style.Theme_ScreenTranslate);
     }
 }

@@ -255,7 +255,7 @@ public class TreeArtworkView extends View {
         // Đảo đất và thảm cỏ nổi tự nhiên
         float islandW = size * 0.34f;
         ovalRect.set(cx - islandW, groundY - size * 0.02f, cx + islandW, groundY + size * 0.11f);
-        paint.setColor(lockedPreview ? 0xFF64748B : 0xFF78350F);
+        paint.setColor(lockedPreview ? 0xFF64748B : resolveTrunkOrEarthColor(0xFF78350F));
         canvas.drawOval(ovalRect, paint);
 
         ovalRect.set(cx - islandW * 1.04f, groundY - size * 0.055f, cx + islandW * 1.04f, groundY + size * 0.045f);
@@ -270,7 +270,7 @@ public class TreeArtworkView extends View {
     private void drawSeedStage(@NonNull Canvas canvas, float cx, float groundY, float size) {
         // Ụ đất ươm mầm + hạt giống phát sáng
         ovalRect.set(cx - size * 0.13f, groundY - size * 0.055f, cx + size * 0.13f, groundY + size * 0.015f);
-        paint.setColor(0xFF573326);
+        paint.setColor(resolveTrunkOrEarthColor(0xFF573326));
         canvas.drawOval(ovalRect, paint);
 
         canvas.save();
@@ -328,7 +328,7 @@ public class TreeArtworkView extends View {
 
     private void drawOakTree(@NonNull Canvas canvas, float cx, float groundY, float size, @NonNull GrowthStage st) {
         float scale = st == GrowthStage.SAPLING ? 0.72f : 1.0f;
-        int trunkCol = resolveColor(species.getTrunkColor());
+        int trunkCol = resolveTrunkOrEarthColor(species.getTrunkColor());
         int primaryCol = resolveColor(species.getCanopyPrimaryColor());
         int lightCol = resolveColor(species.getCanopyHighlightColor());
 
@@ -381,7 +381,7 @@ public class TreeArtworkView extends View {
 
     private void drawSakuraTree(@NonNull Canvas canvas, float cx, float groundY, float size, @NonNull GrowthStage st) {
         float scale = st == GrowthStage.SAPLING ? 0.74f : 1.0f;
-        int trunkCol = resolveColor(species.getTrunkColor());
+        int trunkCol = resolveTrunkOrEarthColor(species.getTrunkColor());
         int pinkPrimary = resolveColor(species.getCanopyPrimaryColor());
         int pinkSoft = resolveColor(species.getCanopyHighlightColor());
 
@@ -488,7 +488,7 @@ public class TreeArtworkView extends View {
 
     private void drawSunflowerTree(@NonNull Canvas canvas, float cx, float groundY, float size, @NonNull GrowthStage st) {
         float scale = st == GrowthStage.SAPLING ? 0.74f : 1.0f;
-        int stemCol = resolveColor(species.getTrunkColor());
+        int stemCol = resolveTrunkOrEarthColor(species.getTrunkColor());
         int leafCol = resolveColor(species.getCanopyHighlightColor());
 
         float stemH = size * 0.42f * scale;
@@ -536,7 +536,7 @@ public class TreeArtworkView extends View {
 
     private void drawNordicPineTree(@NonNull Canvas canvas, float cx, float groundY, float size, @NonNull GrowthStage st) {
         float scale = st == GrowthStage.SAPLING ? 0.74f : 1.0f;
-        int trunkCol = resolveColor(species.getTrunkColor());
+        int trunkCol = resolveTrunkOrEarthColor(species.getTrunkColor());
         int pineDark = resolveColor(species.getCanopyPrimaryColor());
         int pineBright = resolveColor(species.getCanopyHighlightColor());
 
@@ -576,7 +576,7 @@ public class TreeArtworkView extends View {
 
     private void drawGoldenBonsaiTree(@NonNull Canvas canvas, float cx, float groundY, float size, @NonNull GrowthStage st) {
         float scale = st == GrowthStage.SAPLING ? 0.76f : 1.0f;
-        int trunkCol = resolveColor(species.getTrunkColor());
+        int trunkCol = resolveTrunkOrEarthColor(species.getTrunkColor());
         int goldPrimary = resolveColor(species.getCanopyPrimaryColor());
         int goldHighlight = resolveColor(species.getCanopyHighlightColor());
 
@@ -647,6 +647,25 @@ public class TreeArtworkView extends View {
 
     private int resolveColor(int activeColor) {
         return lockedPreview ? 0xFF94A3B8 : activeColor;
+    }
+
+    private int resolveTrunkOrEarthColor(int activeColor) {
+        if (lockedPreview) {
+            return 0xFF64748B;
+        }
+        int nightMask = getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK;
+        if (nightMask != android.content.res.Configuration.UI_MODE_NIGHT_YES) {
+            return activeColor;
+        }
+        int a = (activeColor >>> 24) & 0xFF;
+        int r = (activeColor >>> 16) & 0xFF;
+        int g = (activeColor >>> 8) & 0xFF;
+        int b = activeColor & 0xFF;
+        r = Math.min(255, r + Math.round((235 - r) * 0.30f));
+        g = Math.min(255, g + Math.round((215 - g) * 0.28f));
+        b = Math.min(255, b + Math.round((195 - b) * 0.25f));
+        return (a << 24) | (r << 16) | (g << 8) | b;
     }
 
     private static int applyAlpha(int rgbColor, float alphaFraction) {

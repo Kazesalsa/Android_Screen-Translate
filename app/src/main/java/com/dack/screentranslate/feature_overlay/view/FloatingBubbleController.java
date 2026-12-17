@@ -135,12 +135,15 @@ public class FloatingBubbleController {
         attachDragHandler(bubbleMainView);
         applyOverlayActiveVisuals();
 
-        windowManager.addView(rootView, layoutParams);
-        isShowing = true;
+        try {
+            windowManager.addView(rootView, layoutParams);
+            isShowing = true;
+        } catch (RuntimeException ignored) {
+        }
     }
 
     /**
-     * Đảm bảo nút nổi luôn có Z-order cao hơn lớp bản dịch vừa gắn lên WindowManager.
+     * Đảm bảo nút nổi luôn có Z-order cao hơn lớp bản dịch vừa gắn mới lên WindowManager.
      */
     public void bringToFront() {
         if (!isShowing || rootView == null || layoutParams == null || windowManager == null) {
@@ -149,17 +152,43 @@ public class FloatingBubbleController {
         try {
             windowManager.removeView(rootView);
             windowManager.addView(rootView, layoutParams);
-        } catch (IllegalArgumentException ignored) {
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    /**
+     * Cập nhật lại tọa độ nút nổi nằm gọn trong màn hình sau khi xoay ngang/dọc.
+     */
+    public void clampToCurrentDisplay() {
+        if (!isShowing || rootView == null || layoutParams == null || windowManager == null) {
+            return;
+        }
+        int screenW = themedContext.getResources().getDisplayMetrics().widthPixels;
+        int screenH = themedContext.getResources().getDisplayMetrics().heightPixels;
+        int maxX = Math.max(0, screenW - Math.max(dpToPx(56), rootView.getWidth()));
+        int maxY = Math.max(dpToPx(24), screenH - dpToPx(88));
+        layoutParams.x = Math.max(0, Math.min(maxX, layoutParams.x));
+        layoutParams.y = Math.max(dpToPx(24), Math.min(maxY, layoutParams.y));
+        if (rootView.isAttachedToWindow()) {
+            try {
+                windowManager.updateViewLayout(rootView, layoutParams);
+            } catch (RuntimeException ignored) {
+            }
         }
     }
 
     /**
      * Đồng bộ trạng thái khi lớp bản dịch toàn màn hình / vùng đang hiển thị:
      * nút nổi biến thành nút ✕ đóng nhanh chỉ với 1 chạm.
+     * Chỉ gọi {@link #bringToFront()} khi cửa sổ bản dịch vừa được gắn mới để không hủy sự kiện chạm!
      */
     public void setTranslationOverlayActive(boolean active) {
+        setTranslationOverlayActive(active, false);
+    }
+
+    public void setTranslationOverlayActive(boolean active, boolean overlayJustAttached) {
         if (this.isTranslationOverlayActive == active) {
-            if (active) {
+            if (active && overlayJustAttached) {
                 bringToFront();
             }
             return;
@@ -169,7 +198,7 @@ public class FloatingBubbleController {
             collapseMenu();
         }
         applyOverlayActiveVisuals();
-        if (active) {
+        if (active && overlayJustAttached) {
             bringToFront();
         }
     }
@@ -296,7 +325,12 @@ public class FloatingBubbleController {
                 int maxAllowedX = Math.max(0, screenWidth - dpToPx(236));
                 if (layoutParams.x > maxAllowedX) {
                     layoutParams.x = maxAllowedX;
-                    windowManager.updateViewLayout(rootView, layoutParams);
+                    if (rootView.isAttachedToWindow()) {
+                        try {
+                            windowManager.updateViewLayout(rootView, layoutParams);
+                        } catch (RuntimeException ignored) {
+                        }
+                    }
                 }
             }
         }
@@ -345,7 +379,12 @@ public class FloatingBubbleController {
                         int maxY = Math.max(0, screenH - dpToPx(88));
                         layoutParams.x = Math.max(0, Math.min(maxX, initialX + dx));
                         layoutParams.y = Math.max(dpToPx(24), Math.min(maxY, initialY + dy));
-                        windowManager.updateViewLayout(rootView, layoutParams);
+                        if (rootView.isAttachedToWindow()) {
+                            try {
+                                windowManager.updateViewLayout(rootView, layoutParams);
+                            } catch (RuntimeException ignored) {
+                            }
+                        }
                         return true;
                     case MotionEvent.ACTION_UP:
                         activePointerId = MotionEvent.INVALID_POINTER_ID;

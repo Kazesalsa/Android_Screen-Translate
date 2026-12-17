@@ -49,12 +49,13 @@ public class StudyGardenManagerTest {
         assertTrue(r3.getNewlyUnlockedSpecies().contains(TreeSpecies.SAKURA_BLOSSOM));
         assertTrue(garden.isSpeciesUnlocked(TreeSpecies.SAKURA_BLOSSOM));
 
-        // Grow Oak to 50/50 (BLOOMING)
+        // Grow Oak past 50/50 (41 + 10 = 51 raw drops -> 50/50 BLOOMING + 1 overflow drop)
         garden.recordCardReview(Difficulty.MEDIUM, false); // 41/50 -> MATURE
         assertEquals(GrowthStage.MATURE, garden.getSpeciesStage(TreeSpecies.OAK_EMERALD));
 
-        garden.recordCardReview(Difficulty.MEDIUM, false); // 50/50 -> BLOOMING
+        garden.recordCardReview(Difficulty.MEDIUM, false); // 51 raw -> 50/50 BLOOMING (+1 carry-over)
         assertEquals(GrowthStage.BLOOMING, garden.getSpeciesStage(TreeSpecies.OAK_EMERALD));
+        assertEquals(1, garden.getSpeciesOverflowDrops(TreeSpecies.OAK_EMERALD));
         assertEquals(1, garden.getTotalBloomedTreesCount());
 
         // Switch to Sakura without losing Oak's blooming state
@@ -63,10 +64,10 @@ public class StudyGardenManagerTest {
         assertEquals(0, garden.getSpeciesDrops(TreeSpecies.SAKURA_BLOSSOM));
         assertEquals(50, garden.getSpeciesDrops(TreeSpecies.OAK_EMERALD));
 
-        // Harvest Oak and replant a new seed cycle
+        // Harvest Oak and replant a new seed cycle -> preserves the 1 overflow drop!
         assertTrue(garden.harvestAndReplant(TreeSpecies.OAK_EMERALD));
         assertEquals(1, garden.getHarvestedCount(TreeSpecies.OAK_EMERALD));
-        assertEquals(0, garden.getSpeciesDrops(TreeSpecies.OAK_EMERALD));
+        assertEquals(1, garden.getSpeciesDrops(TreeSpecies.OAK_EMERALD));
         assertEquals(GrowthStage.SEED, garden.getSpeciesStage(TreeSpecies.OAK_EMERALD));
         assertEquals(1, garden.getTotalBloomedTreesCount());
     }
@@ -101,5 +102,59 @@ public class StudyGardenManagerTest {
         assertEquals(0, garden.getStreakDays());
         garden.recordVocabSaved();
         assertEquals(1, garden.getStreakDays());
+    }
+
+    @Test
+    public void overflowDropsWhileBlooming_carryOverIntoNewSeedCycleAfterHarvest() {
+        AtomicLong day = new AtomicLong(20_200L);
+        StudyGardenManager garden = new StudyGardenManager(new StudyGardenManager.InMemoryStorage(), day::get);
+
+        // Accumulate 70 drops on Oak (50 to bloom + 20 overflow while user keeps studying)
+        for (int i = 0; i < 7; i++) {
+            garden.recordCardReview(Difficulty.MEDIUM, false);
+        }
+        assertEquals(GrowthStage.BLOOMING, garden.getSpeciesStage(TreeSpecies.OAK_EMERALD));
+        assertEquals(50, garden.getSpeciesDrops(TreeSpecies.OAK_EMERALD));
+        assertEquals(20, garden.getSpeciesOverflowDrops(TreeSpecies.OAK_EMERALD));
+
+        assertTrue(garden.harvestAndReplant(TreeSpecies.OAK_EMERALD));
+        assertEquals(1, garden.getHarvestedCount(TreeSpecies.OAK_EMERALD));
+        assertEquals(20, garden.getSpeciesDrops(TreeSpecies.OAK_EMERALD));
+        assertEquals(0, garden.getSpeciesOverflowDrops(TreeSpecies.OAK_EMERALD));
+        assertEquals(GrowthStage.SPROUT, garden.getSpeciesStage(TreeSpecies.OAK_EMERALD));
+    }
+
+    @Test
+    public void userScopedStorage_isolatesSignedInAccountsAndGuestMode() {
+        AtomicLong day = new AtomicLong(20_300L);
+        java.util.concurrent.atomic.AtomicReference<String> activeUser =
+                new java.util.concurrent.atomic.AtomicReference<>("local_user");
+        StudyGardenManager.InMemoryStorage sharedStorage = new StudyGardenManager.InMemoryStorage();
+        StudyGardenManager garden = new StudyGardenManager(sharedStorage, day::get, activeUser::get);
+
+        // Guest earns 10 drops
+        garden.recordCardReview(Difficulty.MEDIUM, false);
+        assertEquals(10, garden.getTotalWaterDrops());
+        assertEquals(1, garden.getStreakDays());
+
+        // Switch to signed-in user "uid_alice" -> starts fresh at 0 drops
+        activeUser.set("uid_alice");
+        assertEquals(0, garden.getTotalWaterDrops());
+        assertEquals(0, garden.getStreakDays());
+        garden.recordCardReview(Difficulty.EASY, true); // +16 drops
+        garden.recordCardReview(Difficulty.EASY, true); // +16 drops -> 32 total
+        assertEquals(32, garden.getTotalWaterDrops());
+        assertTrue(garden.isSpeciesUnlocked(TreeSpecies.SAKURA_BLOSSOM));
+        assertTrue(garden.selectActiveSpecies(TreeSpecies.SAKURA_BLOSSOM));
+
+        // Switch to signed-in user "uid_bob" -> completely isolated from Alice and Guest
+        activeUser.set("uid_bob");
+        assertEquals(0, garden.getTotalWaterDrops());
+        assertEquals(TreeSpecies.OAK_EMERALD, garden.getActiveSpecies());
+        assertFalse(garden.isSpeciesUnlocked(TreeSpecies.SAKURA_BLOSSOM));
+
+        // Return to Guest -> still has 10 drops
+        activeUser.set("local_user");
+        assertEquals(10, garden.getTotalWaterDrops());
     }
 }

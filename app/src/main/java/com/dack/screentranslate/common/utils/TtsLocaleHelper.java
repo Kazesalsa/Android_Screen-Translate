@@ -15,8 +15,14 @@ public final class TtsLocaleHelper {
 
     private static final Locale LOCALE_VIETNAMESE = Locale.forLanguageTag("vi-VN");
     private static final Locale LOCALE_SPANISH = Locale.forLanguageTag("es-ES");
-    private static final String VI_DIACRITICS =
-            "ăâđêôơưĂÂĐÊÔƠƯáàảãạấầẩẫậắằẳẵặéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ";
+
+    /** Bộ dấu chỉ xuất hiện riêng trong chữ Quốc ngữ Tiếng Việt (không trùng Pháp / Tây Ban Nha). */
+    private static final String VI_EXCLUSIVE_DIACRITICS =
+            "ăđơưĂĐƠƯảãạấầẩẫậắằẳẵặẻẽẹếềểễệỉĩịỏõọốồổỗộớờởỡợủũụứừửữựỳỷỹỵẢÃẠẤẦẨẪẬẮẰẲẴẶẺẼẸẾỀỂỄỆỈĨỊỎÕỌỐỒỔỖỘỚỜỞỠỢỦŨỤỨỪỬỮỰỲỶỸỴ";
+
+    /** Dấu thanh/mũ Latin dùng chung giữa Tiếng Việt và Pháp/Tây Ban Nha. */
+    private static final String SHARED_LATIN_ACCENTS =
+            "âêôÂÊÔáàéèíìóòúùýÁÀÉÈÍÌÓÒÚÙÝ";
 
     private TtsLocaleHelper() {
     }
@@ -39,7 +45,6 @@ public final class TtsLocaleHelper {
                 tts.setLanguage(Locale.US);
             }
         } catch (Exception ignored) {
-            // Giữ ngôn ngữ hiện có của engine nếu thiết bị thiếu gói giọng nói phụ
         }
         tts.speak(trimmed, TextToSpeech.QUEUE_FLUSH, null, utteranceId);
         return true;
@@ -51,7 +56,8 @@ public final class TtsLocaleHelper {
             boolean hasKana = false;
             boolean hasHangul = false;
             boolean hasHan = false;
-            boolean hasViDiacritic = false;
+            boolean hasViExclusive = false;
+            boolean hasSharedAccent = false;
 
             for (int i = 0; i < text.length(); i++) {
                 char c = text.charAt(i);
@@ -65,8 +71,10 @@ public final class TtsLocaleHelper {
                 }
                 if (c >= '\u4E00' && c <= '\u9FFF') {
                     hasHan = true;
-                } else if (VI_DIACRITICS.indexOf(c) >= 0) {
-                    hasViDiacritic = true;
+                } else if (VI_EXCLUSIVE_DIACRITICS.indexOf(c) >= 0) {
+                    hasViExclusive = true;
+                } else if (SHARED_LATIN_ACCENTS.indexOf(c) >= 0) {
+                    hasSharedAccent = true;
                 }
             }
 
@@ -82,11 +90,26 @@ public final class TtsLocaleHelper {
                 }
                 return Locale.CHINESE;
             }
-            if (hasViDiacritic) {
+            if (hasViExclusive) {
+                return LOCALE_VIETNAMESE;
+            }
+            if (hasSharedAccent) {
+                // Nếu ngữ cảnh đã chỉ định rõ tiếng Pháp / Tây Ban Nha / Đức thì giữ đúng ngôn ngữ đó
+                if (isEuropeanAccentedLang(fallbackLangCode)) {
+                    return localeFromCode(fallbackLangCode);
+                }
                 return LOCALE_VIETNAMESE;
             }
         }
         return localeFromCode(fallbackLangCode);
+    }
+
+    private static boolean isEuropeanAccentedLang(@Nullable String langCode) {
+        if (langCode == null) {
+            return false;
+        }
+        String code = langCode.trim().toLowerCase(Locale.ROOT);
+        return code.startsWith("fr") || code.startsWith("es") || code.startsWith("de");
     }
 
     @NonNull

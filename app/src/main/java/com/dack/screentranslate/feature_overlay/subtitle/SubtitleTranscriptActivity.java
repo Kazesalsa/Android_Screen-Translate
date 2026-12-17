@@ -75,7 +75,7 @@ public class SubtitleTranscriptActivity extends AppCompatActivity {
         com.dack.screentranslate.common.utils.WindowInsetsHelper.setupActivityEdgeToEdge(
                 this,
                 findViewById(R.id.topBarTranscript),
-                rvItems
+                findViewById(R.id.layoutTranscriptBody)
         );
 
         rvItems.setLayoutManager(new LinearLayoutManager(this));

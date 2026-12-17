@@ -43,7 +43,7 @@ public class PayOsPaymentService {
     private static final int MAX_DESCRIPTION_LENGTH = 25;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService executor = Executors.newFixedThreadPool(3);
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     public interface PaymentCallback {

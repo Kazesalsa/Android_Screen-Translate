@@ -143,7 +143,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_gravity="top|start"
-                            android:background="@color/card_bg"
+                            android:background="@drawable/bg_garden_pill"
                             android:paddingHorizontal="11dp"
                             android:paddingVertical="4dp"
                             android:textColor="@color/garden_ink_primary"
@@ -238,7 +238,8 @@
                         app:cornerRadius="12dp"
                         app:icon="@drawable/ic_sparkle_star"
                         app:iconGravity="textStart"
-                        app:iconSize="17dp" />
+                        app:iconSize="17dp"
+                        app:iconTint="@null" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 

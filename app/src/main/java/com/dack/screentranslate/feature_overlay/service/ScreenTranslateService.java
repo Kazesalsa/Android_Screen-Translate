@@ -49,6 +49,8 @@ import com.dack.screentranslate.feature_overlay.view.TranslationOverlayView;
 import com.dack.screentranslate.feature_pro_ml.ml.MlKitOcrManager;
 import com.dack.screentranslate.feature_pro_ml.ml.MlKitTranslateManager;
 
+import android.content.res.Configuration;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -57,6 +59,8 @@ import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * {@link Service} chạy nền ({@code foregroundServiceType="mediaProjection"}) điều phối trọn vẹn
@@ -265,8 +269,10 @@ public class ScreenTranslateService extends Service {
     @Nullable
     private TranslationResult lastTranslationResult;
 
-    private String currentSourceLang = DEFAULT_SOURCE_LANG;
-    private String currentTargetLang = DEFAULT_TARGET_LANG;
+    private volatile String currentSourceLang = DEFAULT_SOURCE_LANG;
+    private volatile String currentTargetLang = DEFAULT_TARGET_LANG;
+    private final AtomicInteger languageEpoch = new AtomicInteger(0);
+    private final AtomicReference<Bitmap> inFlightBitmapRef = new AtomicReference<>();
     private long autoIntervalMs = DEFAULT_AUTO_INTERVAL_MS;
 
     @Nullable
@@ -289,8 +295,8 @@ public class ScreenTranslateService extends Service {
             }
             String act = intent.getAction();
             if (Intent.ACTION_SCREEN_OFF.equals(act) || Intent.ACTION_CLOSE_SYSTEM_DIALOGS.equals(act)) {
-                // Người dùng khóa máy hoặc bấm Home / Đa nhiệm để thoát trang -> tự gỡ lớp bản dịch cũ
-                clearTranslationOverlayOnly();
+                // Người dùng khóa máy hoặc bấm Home / Đa nhiệm để thoát trang -> tự gỡ lớp phủ tạm thời
+                dismissTransientOverlaysOnLeaveScreen();
             }
         }
     };
@@ -301,8 +307,11 @@ public class ScreenTranslateService extends Service {
             if (!isAutoTranslating || isDestroyed || !isProjectionActive()) {
                 return;
             }
-            // Không tự quét khi người dùng đang ở bên trong chính ứng dụng Screen Translate
-            if (!ownAppInForeground) {
+            // Không tự quét khi đang ở trong chính app hoặc đang mở khung chọn vùng / popup lưu từ
+            if (!ownAppInForeground
+                    && activeRegionOverlay == null
+                    && activeQuickSaveDialog == null
+                    && !pausedForQuickSave) {
                 captureAndTranslateInternal(autoCropRect, true);
             }
             mainHandler.postDelayed(this, autoIntervalMs);
@@ -486,13 +495,7 @@ public class ScreenTranslateService extends Service {
         translateManager = new MlKitTranslateManager();
 
         screenCaptureManager = new ScreenCaptureManager(this);
-        screenCaptureManager.setProjectionStateListener(() -> {
-            stopAutoTranslate();
-            stopSubtitleMode();
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
-            notifyStateChanged();
-            stopSelf();
-        });
+        screenCaptureManager.setProjectionStateListener(this::stopServiceGracefully);
     }
 
     private void registerSystemNavigationReceiver() {
@@ -545,7 +548,7 @@ public class ScreenTranslateService extends Service {
                 boolean inFg = intent.getBooleanExtra(EXTRA_APP_IN_FOREGROUND, false);
                 ownAppInForeground = inFg;
                 if (inFg) {
-                    clearTranslationOverlayOnly();
+                    dismissTransientOverlaysOnLeaveScreen();
                 } else if (frameDiffDetector != null) {
                     frameDiffDetector.reset();
                 }
@@ -705,6 +708,7 @@ public class ScreenTranslateService extends Service {
             }
         }
         if (changed) {
+            languageEpoch.incrementAndGet();
             // Reset khung hình tham chiếu để Auto-Translate / Phụ đề trực tiếp dịch lại ngay với ngôn ngữ mới
             if (frameDiffDetector != null) {
                 frameDiffDetector.reset();
@@ -715,7 +719,7 @@ public class ScreenTranslateService extends Service {
             if (subtitleSessionManager != null) {
                 subtitleSessionManager.resetCurrentLiveLine();
             }
-            mainHandler.post(() -> {
+            runOnMainThreadNowOrPost(() -> {
                 if (subtitleBarOverlayView != null) {
                     subtitleBarOverlayView.updateLanguagePair(currentSourceLang, currentTargetLang);
                 }
@@ -794,6 +798,7 @@ public class ScreenTranslateService extends Service {
         }
         if (isAutoTranslating) {
             stopAutoTranslate();
+            PrefsManager.getInstance(this).setAutoTranslateEnabled(false);
         }
 
         this.pinnedSubtitleRect = new Rect(pinnedRect);
@@ -805,13 +810,11 @@ public class ScreenTranslateService extends Service {
         subtitleFrameDiffDetector.reset();
         subtitleSessionManager.beginOrResumeLiveSession(System.currentTimeMillis());
 
-        mainHandler.post(() -> {
+        runOnMainThreadNowOrPost(() -> {
             if (isDestroyed) {
                 return;
             }
-            if (translationOverlayView != null) {
-                translationOverlayView.dismiss();
-            }
+            dismissTranslationOverlayAndSyncBubble();
             ensureSubtitleOverlaysAttached(new Rect(pinnedRect));
         });
 
@@ -834,7 +837,7 @@ public class ScreenTranslateService extends Service {
             subtitleFrameDiffDetector.reset();
             subtitleSessionManager.resetCurrentLiveLine();
         }
-        mainHandler.post(() -> {
+        runOnMainThreadNowOrPost(() -> {
             if (subtitleBarOverlayView != null) {
                 subtitleBarOverlayView.updatePausedState(isSubtitlePaused);
             }
@@ -860,7 +863,7 @@ public class ScreenTranslateService extends Service {
         if (subtitleFrameDiffDetector != null) {
             subtitleFrameDiffDetector.reset();
         }
-        mainHandler.post(this::dismissSubtitleOverlays);
+        runOnMainThreadNowOrPost(this::dismissSubtitleOverlays);
         if (wasActive) {
             if (isProjectionActive()) {
                 updateForegroundNotification(buildStatusText());
@@ -903,6 +906,7 @@ public class ScreenTranslateService extends Service {
         final long startElapsedMs = SystemClock.elapsedRealtime();
         final String sourceLangSnapshot = currentSourceLang;
         final String targetLangSnapshot = currentTargetLang;
+        final int epochSnapshot = languageEpoch.get();
 
         // Tạm ẩn nút nổi & hộp dịch cũ ~80ms để ảnh chụp màn hình sạch, không bị OCR đọc nhầm chữ đã dịch
         setOverlaysTemporarilyHidden(true);
@@ -915,13 +919,15 @@ public class ScreenTranslateService extends Service {
             screenCaptureManager.captureRegion(cropRect, new ScreenCaptureManager.CaptureCallback() {
                 @Override
                 public void onCaptured(@NonNull Bitmap bitmap, @NonNull Rect appliedRect) {
+                    inFlightBitmapRef.set(bitmap);
                     restoreBubbleVisibility();
                     if (!isAutoMode) {
                         setBubbleProcessingState(true);
                     }
-                    if (isDestroyed) {
+                    if (isDestroyed || epochSnapshot != languageEpoch.get()) {
                         setBubbleProcessingState(false);
-                        recycleSafely(bitmap);
+                        setOverlaysTemporarilyHidden(false);
+                        releaseInFlightBitmap(bitmap);
                         isProcessing.set(false);
                         return;
                     }
@@ -932,6 +938,7 @@ public class ScreenTranslateService extends Service {
                                 appliedRect,
                                 sourceLangSnapshot,
                                 targetLangSnapshot,
+                                epochSnapshot,
                                 startElapsedMs
                         );
                     } else {
@@ -940,6 +947,7 @@ public class ScreenTranslateService extends Service {
                                 appliedRect,
                                 sourceLangSnapshot,
                                 targetLangSnapshot,
+                                epochSnapshot,
                                 false,
                                 startElapsedMs
                         );
@@ -962,16 +970,19 @@ public class ScreenTranslateService extends Service {
                                      @NonNull Rect appliedRect,
                                      @NonNull String sourceLang,
                                      @NonNull String targetLang,
+                                     int epochSnapshot,
                                      long startElapsedMs) {
         if (diffExecutor == null || diffExecutor.isShutdown()) {
-            recycleSafely(bitmap);
+            releaseInFlightBitmap(bitmap);
+            setOverlaysTemporarilyHidden(false);
             isProcessing.set(false);
             return;
         }
 
         diffExecutor.execute(() -> {
-            if (isDestroyed) {
-                recycleSafely(bitmap);
+            if (isDestroyed || epochSnapshot != languageEpoch.get()) {
+                releaseInFlightBitmap(bitmap);
+                setOverlaysTemporarilyHidden(false);
                 isProcessing.set(false);
                 return;
             }
@@ -981,15 +992,16 @@ public class ScreenTranslateService extends Service {
 
             if (!changed) {
                 // Màn hình không đổi -> bỏ qua OCR + dịch để tiết kiệm pin
-                recycleSafely(bitmap);
+                releaseInFlightBitmap(bitmap);
                 isProcessing.set(false);
                 notifyFrameSkipped(diffRatio);
                 return;
             }
 
             mainHandler.post(() -> {
-                if (isDestroyed) {
-                    recycleSafely(bitmap);
+                if (isDestroyed || epochSnapshot != languageEpoch.get()) {
+                    releaseInFlightBitmap(bitmap);
+                    setOverlaysTemporarilyHidden(false);
                     isProcessing.set(false);
                     return;
                 }
@@ -998,6 +1010,7 @@ public class ScreenTranslateService extends Service {
                         appliedRect,
                         sourceLang,
                         targetLang,
+                        epochSnapshot,
                         true,
                         startElapsedMs
                 );
@@ -1009,6 +1022,7 @@ public class ScreenTranslateService extends Service {
                                     @NonNull Rect appliedRect,
                                     @NonNull String sourceLang,
                                     @NonNull String targetLang,
+                                    int epochSnapshot,
                                     boolean fromAutoMode,
                                     long startElapsedMs) {
         // Bước 1: Gọi MlKitOcrManager của TV2 để tách các khối văn bản + boundingBox
@@ -1017,10 +1031,11 @@ public class ScreenTranslateService extends Service {
             public void onSuccess(@NonNull List<MlKitOcrManager.OcrBlock> ocrBlocks,
                                   @NonNull String fullText) {
                 // Giải phóng Bitmap ngay sau khi ML Kit OCR xử lý xong
-                recycleSafely(bitmap);
+                releaseInFlightBitmap(bitmap);
 
-                if (isDestroyed) {
+                if (isDestroyed || epochSnapshot != languageEpoch.get()) {
                     setBubbleProcessingState(false);
+                    setOverlaysTemporarilyHidden(false);
                     isProcessing.set(false);
                     return;
                 }
@@ -1055,7 +1070,8 @@ public class ScreenTranslateService extends Service {
                             @Override
                             public void onSuccess(@NonNull List<String> translatedTexts) {
                                 setBubbleProcessingState(false);
-                                if (isDestroyed) {
+                                if (isDestroyed || epochSnapshot != languageEpoch.get()) {
+                                    setOverlaysTemporarilyHidden(false);
                                     isProcessing.set(false);
                                     return;
                                 }
@@ -1091,7 +1107,7 @@ public class ScreenTranslateService extends Service {
             @Override
             public void onError(@NonNull Exception e) {
                 setBubbleProcessingState(false);
-                recycleSafely(bitmap);
+                releaseInFlightBitmap(bitmap);
                 isProcessing.set(false);
                 notifyError(e);
             }
@@ -1224,6 +1240,7 @@ public class ScreenTranslateService extends Service {
 
         final String srcLang = currentSourceLang;
         final String tgtLang = currentTargetLang;
+        final int epochSnapshot = languageEpoch.get();
 
         boolean hideBubble = floatingBubbleController != null
                 && floatingBubbleController.intersectsRegion(rectSnapshot);
@@ -1232,7 +1249,7 @@ public class ScreenTranslateService extends Service {
 
         if (!hideBubble && !hideSubBar) {
             // Nhánh 0 nhấp nháy: cả nút nổi lẫn thanh phụ đề đều nằm ngoài vùng ghim -> chụp tức thì 0ms!
-            executeSubtitleCapture(rectSnapshot, srcLang, tgtLang, false, false);
+            executeSubtitleCapture(rectSnapshot, srcLang, tgtLang, epochSnapshot, false, false);
         } else {
             if (hideBubble && floatingBubbleController != null) {
                 floatingBubbleController.setTemporarilyHidden(true);
@@ -1246,7 +1263,7 @@ public class ScreenTranslateService extends Service {
                     isProcessing.set(false);
                     return;
                 }
-                executeSubtitleCapture(rectSnapshot, srcLang, tgtLang, hideBubble, hideSubBar);
+                executeSubtitleCapture(rectSnapshot, srcLang, tgtLang, epochSnapshot, hideBubble, hideSubBar);
             }, 60L);
         }
     }
@@ -1254,40 +1271,42 @@ public class ScreenTranslateService extends Service {
     private void executeSubtitleCapture(@NonNull Rect rectSnapshot,
                                         @NonNull String srcLang,
                                         @NonNull String tgtLang,
+                                        int epochSnapshot,
                                         boolean hiddenBubble,
                                         boolean hiddenSubBar) {
         screenCaptureManager.captureRegion(rectSnapshot, new ScreenCaptureManager.CaptureCallback() {
             @Override
             public void onCaptured(@NonNull Bitmap bitmap, @NonNull Rect appliedRect) {
+                inFlightBitmapRef.set(bitmap);
                 restoreOverlappingSubtitleViews(hiddenBubble, hiddenSubBar);
-                if (isDestroyed || !isSubtitleModeActive) {
-                    recycleSafely(bitmap);
+                if (isDestroyed || !isSubtitleModeActive || epochSnapshot != languageEpoch.get()) {
+                    releaseInFlightBitmap(bitmap);
                     isProcessing.set(false);
                     return;
                 }
                 if (diffExecutor == null || diffExecutor.isShutdown()) {
-                    recycleSafely(bitmap);
+                    releaseInFlightBitmap(bitmap);
                     isProcessing.set(false);
                     return;
                 }
                 diffExecutor.execute(() -> {
-                    if (isDestroyed || !isSubtitleModeActive) {
-                        recycleSafely(bitmap);
+                    if (isDestroyed || !isSubtitleModeActive || epochSnapshot != languageEpoch.get()) {
+                        releaseInFlightBitmap(bitmap);
                         isProcessing.set(false);
                         return;
                     }
                     if (!subtitleFrameDiffDetector.hasFrameChanged(bitmap)) {
-                        recycleSafely(bitmap);
+                        releaseInFlightBitmap(bitmap);
                         isProcessing.set(false);
                         return;
                     }
                     mainHandler.post(() -> {
-                        if (isDestroyed || !isSubtitleModeActive) {
-                            recycleSafely(bitmap);
+                        if (isDestroyed || !isSubtitleModeActive || epochSnapshot != languageEpoch.get()) {
+                            releaseInFlightBitmap(bitmap);
                             isProcessing.set(false);
                             return;
                         }
-                        processSubtitleBitmapWithOcr(bitmap, srcLang, tgtLang);
+                        processSubtitleBitmapWithOcr(bitmap, srcLang, tgtLang, epochSnapshot);
                     });
                 });
             }
@@ -1304,7 +1323,7 @@ public class ScreenTranslateService extends Service {
         if (!hiddenBubble && !hiddenSubBar) {
             return;
         }
-        mainHandler.post(() -> {
+        runOnMainThreadNowOrPost(() -> {
             if (hiddenBubble && floatingBubbleController != null) {
                 floatingBubbleController.setTemporarilyHidden(false);
             }
@@ -1316,13 +1335,14 @@ public class ScreenTranslateService extends Service {
 
     private void processSubtitleBitmapWithOcr(@NonNull Bitmap bitmap,
                                               @NonNull String srcLang,
-                                              @NonNull String tgtLang) {
+                                              @NonNull String tgtLang,
+                                              int epochSnapshot) {
         ocrManager.recognizeText(bitmap, srcLang, new MlKitOcrManager.OcrCallback() {
             @Override
             public void onSuccess(@NonNull List<MlKitOcrManager.OcrBlock> blocks,
                                   @NonNull String fullText) {
-                recycleSafely(bitmap);
-                if (isDestroyed || !isSubtitleModeActive) {
+                releaseInFlightBitmap(bitmap);
+                if (isDestroyed || !isSubtitleModeActive || epochSnapshot != languageEpoch.get()) {
                     isProcessing.set(false);
                     return;
                 }
@@ -1362,7 +1382,7 @@ public class ScreenTranslateService extends Service {
                             @Override
                             public void onSuccess(@NonNull String translatedText) {
                                 isProcessing.set(false);
-                                if (isDestroyed || !isSubtitleModeActive) {
+                                if (isDestroyed || !isSubtitleModeActive || epochSnapshot != languageEpoch.get()) {
                                     return;
                                 }
                                 subtitleSessionManager.putCachedTranslation(
@@ -1381,7 +1401,7 @@ public class ScreenTranslateService extends Service {
 
             @Override
             public void onError(@NonNull Exception e) {
-                recycleSafely(bitmap);
+                releaseInFlightBitmap(bitmap);
                 isProcessing.set(false);
             }
         });
@@ -1417,11 +1437,19 @@ public class ScreenTranslateService extends Service {
 
     // --- Điều phối giao diện Overlay (FloatingBubble, RegionSelect, TranslationOverlay, SubtitleBar, QuickSave) ---
 
+    private void runOnMainThreadNowOrPost(@NonNull Runnable action) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run();
+        } else {
+            mainHandler.post(action);
+        }
+    }
+
     private void ensureOverlayViewsVisible() {
         if (!PermissionHelper.hasOverlayPermission(this)) {
             return;
         }
-        mainHandler.post(() -> {
+        runOnMainThreadNowOrPost(() -> {
             if (isDestroyed) {
                 return;
             }
@@ -1501,17 +1529,40 @@ public class ScreenTranslateService extends Service {
         });
     }
 
+    private void dismissTranslationOverlayAndSyncBubble() {
+        if (translationOverlayView != null) {
+            translationOverlayView.dismiss();
+        }
+        if (floatingBubbleController != null) {
+            floatingBubbleController.setTranslationOverlayActive(false);
+        }
+    }
+
     /**
-     * Chỉ gỡ lớp hộp bản dịch trên màn hình (dùng khi quay lại app chính hoặc khóa màn hình / về Home).
+     * Chỉ gỡ lớp hộp bản dịch trên màn hình (dùng khi người dùng chủ động xóa bản dịch).
      */
     private void clearTranslationOverlayOnly() {
-        mainHandler.post(() -> {
-            if (translationOverlayView != null) {
-                translationOverlayView.dismiss();
+        runOnMainThreadNowOrPost(this::dismissTranslationOverlayAndSyncBubble);
+    }
+
+    /**
+     * Gỡ toàn bộ lớp phủ tạm thời (khung khoanh vùng, popup lưu từ, hộp dịch màn hình)
+     * khi người dùng khóa máy, bấm Home/Đa nhiệm hoặc quay lại ứng dụng chính.
+     */
+    private void dismissTransientOverlaysOnLeaveScreen() {
+        runOnMainThreadNowOrPost(() -> {
+            if (activeRegionOverlay != null) {
+                RegionSelectOverlayView region = activeRegionOverlay;
+                activeRegionOverlay = null;
+                region.cancel();
             }
-            if (floatingBubbleController != null) {
-                floatingBubbleController.setTranslationOverlayActive(false);
+            if (activeQuickSaveDialog != null) {
+                QuickSaveWordDialogView dialog = activeQuickSaveDialog;
+                activeQuickSaveDialog = null;
+                pausedForQuickSave = false;
+                dialog.dismiss();
             }
+            dismissTranslationOverlayAndSyncBubble();
         });
     }
 
@@ -1528,7 +1579,7 @@ public class ScreenTranslateService extends Service {
     }
 
     private void setBubbleProcessingState(boolean processing) {
-        mainHandler.post(() -> {
+        runOnMainThreadNowOrPost(() -> {
             if (floatingBubbleController != null) {
                 floatingBubbleController.setProcessing(processing);
             }
@@ -1539,7 +1590,7 @@ public class ScreenTranslateService extends Service {
         if (!PermissionHelper.hasOverlayPermission(this) || !isProjectionActive()) {
             return;
         }
-        mainHandler.post(() -> {
+        runOnMainThreadNowOrPost(() -> {
             if (isDestroyed || activeRegionOverlay != null) {
                 return;
             }
@@ -1548,9 +1599,7 @@ public class ScreenTranslateService extends Service {
             if (wasSubtitleRunning) {
                 pausedForQuickSave = true;
             }
-            if (translationOverlayView != null) {
-                translationOverlayView.dismiss();
-            }
+            dismissTranslationOverlayAndSyncBubble();
             if (floatingBubbleController != null) {
                 floatingBubbleController.setTemporarilyHidden(true);
             }
@@ -1689,9 +1738,7 @@ public class ScreenTranslateService extends Service {
         if (!PermissionHelper.hasOverlayPermission(this) || activeRegionOverlay != null) {
             return;
         }
-        if (translationOverlayView != null) {
-            translationOverlayView.dismiss();
-        }
+        dismissTranslationOverlayAndSyncBubble();
         if (floatingBubbleController != null) {
             floatingBubbleController.setTemporarilyHidden(true);
         }
@@ -1734,7 +1781,7 @@ public class ScreenTranslateService extends Service {
     }
 
     private void setOverlaysTemporarilyHidden(boolean hidden) {
-        mainHandler.post(() -> {
+        runOnMainThreadNowOrPost(() -> {
             if (floatingBubbleController != null) {
                 floatingBubbleController.setTemporarilyHidden(hidden);
             }
@@ -1745,7 +1792,7 @@ public class ScreenTranslateService extends Service {
     }
 
     private void restoreBubbleVisibility() {
-        mainHandler.post(() -> {
+        runOnMainThreadNowOrPost(() -> {
             if (floatingBubbleController != null) {
                 floatingBubbleController.setTemporarilyHidden(false);
             }
@@ -1753,15 +1800,17 @@ public class ScreenTranslateService extends Service {
     }
 
     private void dismissAllOverlayViews() {
-        mainHandler.post(() -> {
+        runOnMainThreadNowOrPost(() -> {
             if (activeQuickSaveDialog != null) {
-                activeQuickSaveDialog.dismiss();
+                QuickSaveWordDialogView dialog = activeQuickSaveDialog;
                 activeQuickSaveDialog = null;
+                dialog.dismiss();
             }
             if (activeRegionOverlay != null) {
-                WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
-                RegionSelectOverlayView.detachSafely(wm, activeRegionOverlay);
+                RegionSelectOverlayView region = activeRegionOverlay;
                 activeRegionOverlay = null;
+                WindowManager wm = (WindowManager) getSystemService(Context.WINDOW_SERVICE);
+                RegionSelectOverlayView.detachSafely(wm, region);
             }
             dismissSubtitleOverlays();
             if (translationOverlayView != null) {
@@ -1820,7 +1869,7 @@ public class ScreenTranslateService extends Service {
         boolean autoActive = isAutoTranslating;
         boolean subActive = isSubtitleModeActive;
         boolean subPaused = isSubtitlePaused;
-        mainHandler.post(() -> {
+        runOnMainThreadNowOrPost(() -> {
             if (floatingBubbleController != null) {
                 floatingBubbleController.updateAutoState(autoActive);
                 floatingBubbleController.updateSubtitleState(subActive);
@@ -1837,18 +1886,20 @@ public class ScreenTranslateService extends Service {
         logTranslationToHistory(result);
         mainHandler.post(() -> {
             boolean hasBlocks = !result.getBlocks().isEmpty();
+            boolean newlyAttached = false;
             if (!isDestroyed && translationOverlayView != null && PermissionHelper.hasOverlayPermission(this)) {
                 if (result.isFromAutoTranslate() && ownAppInForeground) {
                     translationOverlayView.dismiss();
                     hasBlocks = false;
                 } else {
-                    translationOverlayView.renderBlocks(result.getBlocks(), result.isFromAutoTranslate());
+                    newlyAttached = translationOverlayView.renderBlocks(
+                            result.getBlocks(), result.isFromAutoTranslate());
                 }
             } else {
                 hasBlocks = false;
             }
             if (!isDestroyed && floatingBubbleController != null) {
-                floatingBubbleController.setTranslationOverlayActive(hasBlocks);
+                floatingBubbleController.setTranslationOverlayActive(hasBlocks, newlyAttached);
             }
             for (ServiceListener listener : listeners) {
                 listener.onTranslationResult(result);
@@ -1878,10 +1929,70 @@ public class ScreenTranslateService extends Service {
         });
     }
 
+    private void releaseInFlightBitmap(@Nullable Bitmap bitmap) {
+        if (bitmap != null) {
+            inFlightBitmapRef.compareAndSet(bitmap, null);
+            recycleSafely(bitmap);
+        }
+    }
+
     private static void recycleSafely(@Nullable Bitmap bitmap) {
         if (bitmap != null && !bitmap.isRecycled()) {
             bitmap.recycle();
         }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        if (isDestroyed) {
+            return;
+        }
+        if (screenCaptureManager != null && screenCaptureManager.isRunning()) {
+            screenCaptureManager.onDisplayChanged();
+        }
+        if (frameDiffDetector != null) {
+            frameDiffDetector.reset();
+        }
+        if (subtitleFrameDiffDetector != null) {
+            subtitleFrameDiffDetector.reset();
+        }
+        runOnMainThreadNowOrPost(() -> {
+            if (isDestroyed) {
+                return;
+            }
+            if (activeRegionOverlay != null) {
+                RegionSelectOverlayView region = activeRegionOverlay;
+                activeRegionOverlay = null;
+                region.cancel();
+            }
+            // Hộp dịch của hướng màn hình cũ không còn khớp tọa độ -> dọn ngay
+            dismissTranslationOverlayAndSyncBubble();
+
+            if (floatingBubbleController != null) {
+                floatingBubbleController.clampToCurrentDisplay();
+            }
+            if (subtitleBarOverlayView != null) {
+                subtitleBarOverlayView.clampToCurrentDisplay();
+            }
+            if (isSubtitleModeActive && pinnedSubtitleRect != null && screenCaptureManager != null) {
+                int capW = screenCaptureManager.getCaptureWidth();
+                int capH = screenCaptureManager.getCaptureHeight();
+                Rect clamped = ScreenCaptureManager.clampCropRect(pinnedSubtitleRect, capW, capH);
+                int origArea = Math.max(1, pinnedSubtitleRect.width() * pinnedSubtitleRect.height());
+                int clampedArea = clamped != null ? clamped.width() * clamped.height() : 0;
+                if (clamped == null || clampedArea < origArea / 3) {
+                    if (!isSubtitlePaused) {
+                        toggleSubtitlePauseResume();
+                    }
+                } else if (!clamped.equals(pinnedSubtitleRect)) {
+                    pinnedSubtitleRect = clamped;
+                    if (pinnedRegionFrameView != null) {
+                        pinnedRegionFrameView.showOrUpdate(clamped, isSubtitlePaused);
+                    }
+                }
+            }
+        });
     }
 
     @Override
@@ -1897,8 +2008,15 @@ public class ScreenTranslateService extends Service {
             }
             systemReceiverRegistered = false;
         }
-        dismissAllOverlayViews();
+
+        // Hủy các Runnable đang chờ TRƯỚC, sau đó mới gỡ đồng bộ toàn bộ View trên WindowManager!
         mainHandler.removeCallbacksAndMessages(null);
+        dismissAllOverlayViews();
+
+        if (diffExecutor != null) {
+            diffExecutor.shutdownNow();
+        }
+        recycleSafely(inFlightBitmapRef.getAndSet(null));
 
         if (screenCaptureManager != null) {
             screenCaptureManager.release();
@@ -1914,9 +2032,6 @@ public class ScreenTranslateService extends Service {
         }
         if (translateManager != null) {
             translateManager.close();
-        }
-        if (diffExecutor != null) {
-            diffExecutor.shutdownNow();
         }
 
         listeners.clear();

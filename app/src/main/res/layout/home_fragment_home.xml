@@ -1,138 +1,139 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/surface_bg"
-    android:clipToPadding="false"
-    android:fillViewport="true"
-    android:keyboardNavigationCluster="false">
+    android:orientation="vertical">
 
-    <LinearLayout
+    <!-- Top App Bar pinned above ScrollView so scrolling never bleeds under Status Bar -->
+    <FrameLayout
+        android:id="@+id/topBarHome"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:background="@color/card_bg">
 
-        <!-- Top App Bar with Mascot, Live Garden/Streak Pill, History & Tier Badge -->
-        <FrameLayout
-            android:id="@+id/topBarHome"
+        <ImageView
+            android:layout_width="136dp"
+            android:layout_height="52dp"
+            android:layout_gravity="top|end"
+            android:importantForAccessibility="no"
+            android:scaleType="fitEnd"
+            android:src="@drawable/bg_botanical_header_vine" />
+
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@color/card_bg">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:paddingVertical="10dp">
 
             <ImageView
-                android:layout_width="136dp"
-                android:layout_height="52dp"
-                android:layout_gravity="top|end"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
                 android:importantForAccessibility="no"
-                android:scaleType="fitEnd"
-                android:src="@drawable/bg_botanical_header_vine" />
+                android:src="@drawable/ic_mascot_sprout" />
 
-            <LinearLayout
-                android:layout_width="match_parent"
+            <TextView
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/home_title"
+                android:textColor="@color/text_primary"
+                android:textSize="19sp"
+                android:textStyle="bold" />
+
+            <!-- Tappable Streak & Garden Mini-Pill -->
+            <LinearLayout
+                android:id="@+id/layoutHomeGardenPill"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:layout_marginEnd="3dp"
+                android:background="@drawable/bg_garden_pill"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:paddingVertical="10dp">
+                android:paddingHorizontal="8dp">
 
                 <ImageView
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
                     android:importantForAccessibility="no"
-                    android:src="@drawable/ic_mascot_sprout" />
+                    android:src="@drawable/ic_streak_flame" />
 
                 <TextView
-                    android:layout_width="0dp"
+                    android:id="@+id/tvHomeStreakCount"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="9dp"
-                    android:layout_weight="1"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:text="@string/home_title"
-                    android:textColor="@color/text_primary"
-                    android:textSize="20sp"
+                    android:layout_marginStart="3dp"
+                    android:text="0"
+                    android:textColor="@color/streak_ink"
+                    android:textSize="11.5sp"
                     android:textStyle="bold" />
 
-                <!-- Tappable Streak & Garden Mini-Pill -->
-                <LinearLayout
-                    android:id="@+id/layoutHomeGardenPill"
-                    android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:layout_marginEnd="4dp"
-                    android:background="@drawable/bg_garden_pill"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="10dp">
-
-                    <ImageView
-                        android:layout_width="14dp"
-                        android:layout_height="14dp"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/ic_streak_flame" />
-
-                    <TextView
-                        android:id="@+id/tvHomeStreakCount"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="3dp"
-                        android:text="0"
-                        android:textColor="@color/streak_ink"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                    <ImageView
-                        android:layout_width="15dp"
-                        android:layout_height="15dp"
-                        android:layout_marginStart="7dp"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/ic_garden_tree" />
-
-                    <TextView
-                        android:id="@+id/tvHomeGardenPercent"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="3dp"
-                        android:text="0%"
-                        android:textColor="@color/garden_ink_primary"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <ImageButton
-                    android:id="@+id/btnHomeHistory"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:layout_marginEnd="4dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/dict_history_title"
-                    android:padding="10dp"
-                    android:src="@drawable/ic_pro_history"
-                    app:tint="@color/text_secondary" />
+                <ImageView
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginStart="6dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_garden_tree" />
 
                 <TextView
-                    android:id="@+id/tvHomeTierBadge"
+                    android:id="@+id/tvHomeGardenPercent"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/pro_badge_pill_free"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:paddingHorizontal="11dp"
-                    android:paddingVertical="5dp"
-                    android:text="FREE"
-                    android:textColor="@color/brand_primary_dark"
+                    android:layout_marginStart="3dp"
+                    android:text="0%"
+                    android:textColor="@color/garden_ink_primary"
                     android:textSize="11.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
-        </FrameLayout>
 
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="@color/border_subtle" />
+            <ImageButton
+                android:id="@+id/btnHomeHistory"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginEnd="3dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/dict_history_title"
+                android:padding="9dp"
+                android:src="@drawable/ic_pro_history"
+                app:tint="@color/text_secondary" />
+
+            <TextView
+                android:id="@+id/tvHomeTierBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/pro_badge_pill_free"
+                android:clickable="true"
+                android:focusable="true"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="4dp"
+                android:text="FREE"
+                android:textColor="@color/brand_primary_dark"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/border_subtle" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:keyboardNavigationCluster="false">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -850,5 +851,5 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
-    </LinearLayout>
-</ScrollView>
+    </ScrollView>
+</LinearLayout>

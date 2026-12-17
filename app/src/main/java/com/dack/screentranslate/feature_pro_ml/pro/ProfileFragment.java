@@ -206,11 +206,23 @@ public class ProfileFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        refreshProfileAndSubscription();
+    }
+
+    @Override
+    public void onHiddenChanged(boolean hidden) {
+        super.onHiddenChanged(hidden);
+        if (!hidden && isAdded() && getView() != null) {
+            refreshProfileAndSubscription();
+        }
+    }
+
+    private void refreshProfileAndSubscription() {
         refreshProfileUi();
         subscriptionManager.refreshStatus(new SubscriptionContract.StatusCallback() {
             @Override
             public void onResult(boolean isPro) {
-                if (isAdded()) {
+                if (isAdded() && getView() != null) {
                     updatePlanUi();
                 }
             }
@@ -412,11 +424,23 @@ public class ProfileFragment extends Fragment {
         } catch (Exception ignored) {
         }
         subscriptionManager.clearLocalCache();
+        if (prefsManager.isDailyReminderEnabled()) {
+            String fallbackUserId = DictionaryModule.getInstance(requireContext())
+                    .getUserSessionProvider()
+                    .getCurrentUserId();
+            AnkiBackendFacade.getInstance().schedulePeriodicReminder(requireContext(), fallbackUserId);
+        }
         Toast.makeText(requireContext(), "Đã đăng xuất.", Toast.LENGTH_SHORT).show();
         refreshProfileUi();
     }
 
     private void syncCloudNow() {
+        if (!FirebaseConfig.isAvailable(requireContext())) {
+            Toast.makeText(requireContext(),
+                    "Chế độ cục bộ: chưa cấu hình đồng bộ đám mây (Firebase).",
+                    Toast.LENGTH_SHORT).show();
+            return;
+        }
         if (getCurrentFirebaseUserSafely() == null) {
             startActivity(new Intent(requireContext(), LoginActivity.class));
             return;

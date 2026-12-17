@@ -148,34 +148,49 @@ public class StudyGardenActivity extends AppCompatActivity {
     }
 
     /**
-     * Tìm bộ thẻ có thẻ cần ôn (hoặc bộ thẻ đầu tiên có từ) để nhảy thẳng vào phiên học tưới cây.
+     * Tìm bộ thẻ của tài khoản hiện tại có thẻ cần ôn (hoặc bộ thẻ có ít nhất 1 thẻ hoạt động)
+     * để nhảy thẳng vào phiên học tưới cây; nếu chưa có từ nào thì mở tab Từ điển để thêm từ.
      */
     private void launchBestStudyDeckOrDictionary() {
+        final String userId = com.dack.screentranslate.feature_dictionary.DictionaryModule
+                .getInstance(getApplicationContext())
+                .getUserSessionProvider()
+                .getCurrentUserId();
         AppExecutors.getInstance().diskIO().execute(() -> {
             String bestDeckId = null;
             String bestDeckName = null;
             long now = System.currentTimeMillis();
             try {
                 AppDatabase db = AppDatabase.getInstance(getApplicationContext());
-                // Ưu tiên bộ thẻ có thẻ đến hạn hoặc thẻ mới
+                // Ưu tiên bộ thẻ có nhiều thẻ đến hạn hoặc thẻ mới nhất của đúng user hiện tại
                 try (Cursor c = db.query(
                         "SELECT d.id, d.name, COUNT(c.id) AS due_cnt "
-                                + "FROM decks d JOIN cards c ON c.deck_id = d.id "
-                                + "WHERE d.sync_status != 2 AND c.sync_status != 2 AND c.is_suspended = 0 "
-                                + "AND (c.status = 'NEW' OR c.due_date <= ?) "
-                                + "GROUP BY d.id ORDER BY due_cnt DESC LIMIT 1",
-                        new Object[]{now}
+                                + "FROM decks d "
+                                + "INNER JOIN notes n ON n.deck_id = d.id "
+                                + "INNER JOIN cards c ON c.note_id = n.id "
+                                + "WHERE d.user_id = ? AND d.sync_status != 2 "
+                                + "AND n.sync_status != 2 AND c.sync_status != 2 AND c.is_suspended = 0 "
+                                + "AND (c.status = 'NEW' OR c.due_date IS NULL OR c.due_date <= ?) "
+                                + "GROUP BY d.id HAVING due_cnt > 0 ORDER BY due_cnt DESC LIMIT 1",
+                        new Object[]{userId, now}
                 )) {
                     if (c.moveToFirst()) {
                         bestDeckId = c.getString(0);
                         bestDeckName = c.getString(1);
                     }
                 }
-                // Nếu đã ôn hết thẻ đến hạn, mở bộ thẻ đầu tiên có từ để luyện thêm
+                // Nếu đã ôn hết thẻ đến hạn, mở bộ thẻ đầu tiên có ít nhất 1 thẻ hoạt động (không mở bộ rỗng 0 thẻ)
                 if (bestDeckId == null) {
                     try (Cursor c = db.query(
-                            "SELECT d.id, d.name FROM decks d WHERE d.sync_status != 2 ORDER BY d.created_at ASC LIMIT 1",
-                            null
+                            "SELECT d.id, d.name, COUNT(c.id) AS active_cnt "
+                                    + "FROM decks d "
+                                    + "INNER JOIN notes n ON n.deck_id = d.id "
+                                    + "INNER JOIN cards c ON c.note_id = n.id "
+                                    + "WHERE d.user_id = ? AND d.sync_status != 2 "
+                                    + "AND n.sync_status != 2 AND c.sync_status != 2 AND c.is_suspended = 0 "
+                                    + "GROUP BY d.id HAVING active_cnt > 0 "
+                                    + "ORDER BY d.created_at ASC LIMIT 1",
+                            new Object[]{userId}
                     )) {
                         if (c.moveToFirst()) {
                             bestDeckId = c.getString(0);
@@ -189,7 +204,7 @@ public class StudyGardenActivity extends AppCompatActivity {
             final String targetId = bestDeckId;
             final String targetName = bestDeckName;
             AppExecutors.getInstance().mainThread().execute(() -> {
-                if (isFinishing()) {
+                if (isFinishing() || isDestroyed()) {
                     return;
                 }
                 if (targetId != null && !targetId.isEmpty()) {

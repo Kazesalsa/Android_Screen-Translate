@@ -177,6 +177,16 @@ public class StudyFragment extends Fragment {
         loadDecksAndStats();
     }
 
+    @Override
+    public void onHiddenChanged(boolean hidden) {
+        super.onHiddenChanged(hidden);
+        if (!hidden && isAdded() && getView() != null) {
+            refreshGardenHeroUi();
+            refreshDailyLimitPill();
+            loadDecksAndStats();
+        }
+    }
+
     private void refreshGardenHeroUi() {
         StudyGardenManager garden = StudyGardenManager.getInstance(requireContext());
         TreeSpecies active = garden.getActiveSpecies();
@@ -208,21 +218,36 @@ public class StudyFragment extends Fragment {
             }
             return;
         }
-        Deck bestDeck = currentOrderedDecks.get(0);
-        int bestDue = -1;
+        Deck bestDueDeck = null;
+        int bestDue = 0;
+        Deck firstNonEmptyDeck = null;
         for (Deck d : currentOrderedDecks) {
             DeckStudyStats stats = d.getId() != null ? deckStatsMap.get(d.getId()) : null;
             int due = stats != null
                     ? (stats.getNewCount() + stats.getRelearningDueCount() + stats.getReviewDueCount())
                     : 0;
+            int activeTotal = stats != null
+                    ? Math.max(0, stats.getTotalCount() - stats.getSuspendedCount())
+                    : 0;
             if (due > bestDue) {
                 bestDue = due;
-                bestDeck = d;
+                bestDueDeck = d;
+            }
+            if (firstNonEmptyDeck == null && activeTotal > 0) {
+                firstNonEmptyDeck = d;
             }
         }
+        Deck targetDeck = bestDueDeck != null ? bestDueDeck : firstNonEmptyDeck;
+        if (targetDeck == null) {
+            Toast.makeText(requireContext(), "Thêm từ vựng vào bộ thẻ trước khi ôn tập.", Toast.LENGTH_SHORT).show();
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).navigateToTab(R.id.nav_dictionary);
+            }
+            return;
+        }
         Intent intent = new Intent(requireContext(), FlashcardSessionActivity.class);
-        intent.putExtra(FlashcardSessionActivity.EXTRA_DECK_ID, bestDeck.getId());
-        intent.putExtra(FlashcardSessionActivity.EXTRA_DECK_NAME, bestDeck.getName());
+        intent.putExtra(FlashcardSessionActivity.EXTRA_DECK_ID, targetDeck.getId());
+        intent.putExtra(FlashcardSessionActivity.EXTRA_DECK_NAME, targetDeck.getName());
         startActivity(intent);
     }
 
@@ -307,6 +332,9 @@ public class StudyFragment extends Fragment {
             facade.getFlagsByUser(userId, new DataCallback<List<Flag>>() {
                 @Override
                 public void onSuccess(List<Flag> flags) {
+                    if (!isAdded()) {
+                        return;
+                    }
                     cachedFlags.clear();
                     if (flags != null) {
                         cachedFlags.addAll(flags);
@@ -322,23 +350,23 @@ public class StudyFragment extends Fragment {
                 @Override
                 public void onSuccess(List<Deck> remoteDecks) {
                     if (isAdded()) {
-                        mergeWithLocalAndRender(remoteDecks);
+                        mergeWithLocalAndRender(userId, remoteDecks);
                     }
                 }
 
                 @Override
                 public void onError(Exception e) {
                     if (isAdded()) {
-                        mergeWithLocalAndRender(null);
+                        mergeWithLocalAndRender(userId, null);
                     }
                 }
             });
         } catch (Exception e) {
-            mergeWithLocalAndRender(null);
+            mergeWithLocalAndRender(userId, null);
         }
     }
 
-    private void mergeWithLocalAndRender(@Nullable List<Deck> remoteDecks) {
+    private void mergeWithLocalAndRender(@NonNull String userId, @Nullable List<Deck> remoteDecks) {
         if (!isAdded()) {
             return;
         }
@@ -362,18 +390,19 @@ public class StudyFragment extends Fragment {
                                 }
                             }
                         }
-                        computeDeckTreeStatsAndRender(appContext, new ArrayList<>(merged.values()));
+                        computeDeckTreeStatsAndRender(appContext, userId, new ArrayList<>(merged.values()));
                     }
 
                     @Override
                     public void onError(@NonNull Exception e) {
                         List<Deck> fallback = remoteDecks != null ? remoteDecks : new ArrayList<>();
-                        computeDeckTreeStatsAndRender(appContext, fallback);
+                        computeDeckTreeStatsAndRender(appContext, userId, fallback);
                     }
                 });
     }
 
     private void computeDeckTreeStatsAndRender(@NonNull Context appContext,
+                                               @NonNull String userId,
                                                @NonNull List<Deck> allDecks) {
         AppExecutors.getInstance().diskIO().execute(() -> {
             Map<String, int[]> directCounts = new HashMap<>(); // [new, relearnDue, reviewDue, suspended, total]
@@ -381,8 +410,13 @@ public class StudyFragment extends Fragment {
             try {
                 AppDatabase db = AppDatabase.getInstance(appContext);
                 try (Cursor c = db.query(
-                        "SELECT deck_id, status, is_suspended, due_date FROM cards WHERE sync_status != 2",
-                        null
+                        "SELECT c.deck_id, c.status, c.is_suspended, c.due_date "
+                                + "FROM cards c "
+                                + "INNER JOIN notes n ON n.id = c.note_id "
+                                + "INNER JOIN decks d ON d.id = c.deck_id "
+                                + "WHERE d.user_id = ? AND d.sync_status != 2 "
+                                + "AND n.sync_status != 2 AND c.sync_status != 2",
+                        new Object[]{userId}
                 )) {
                     while (c.moveToNext()) {
                         String deckId = c.getString(0);
@@ -405,8 +439,10 @@ public class StudyFragment extends Fragment {
                             if (dueDate <= nowMillis) {
                                 arr[1]++;
                             }
-                        } else if (dueDate <= nowMillis) {
-                            arr[2]++;
+                        } else if ("REVIEW".equalsIgnoreCase(status)) {
+                            if (dueDate <= nowMillis) {
+                                arr[2]++;
+                            }
                         }
                     }
                 }
@@ -560,7 +596,9 @@ public class StudyFragment extends Fragment {
 
                     @Override
                     public void onError(@NonNull Exception e) {
-                        createDeckRemoteFallback(name, parentDeckId, desc);
+                        if (isAdded()) {
+                            createDeckRemoteFallback(name, parentDeckId, desc);
+                        }
                     }
                 });
     }
@@ -568,6 +606,9 @@ public class StudyFragment extends Fragment {
     private void createDeckRemoteFallback(@NonNull String name,
                                           @Nullable String parentDeckId,
                                           @NonNull String desc) {
+        if (!isAdded()) {
+            return;
+        }
         String userId = resolveCurrentUserId();
         Deck deck = new Deck(null, userId, parentDeckId, name, desc, Timestamp.now());
         try {
@@ -617,6 +658,8 @@ public class StudyFragment extends Fragment {
         if (deck.getId() == null) {
             return;
         }
+        final Context appContext = requireContext().getApplicationContext();
+        final String userId = resolveCurrentUserId();
         new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Xóa \"" + deck.getName() + "\"?")
                 .setMessage("Toàn bộ từ và thẻ con trong bộ này sẽ bị xóa.")
@@ -625,31 +668,64 @@ public class StudyFragment extends Fragment {
                         AnkiBackendFacade.getInstance().deleteDeck(deck.getId(), new DataCallback<Void>() {
                             @Override
                             public void onSuccess(Void data) {
-                                deleteDeckLocalFallback(deck.getId());
+                                deleteDeckSubtreeLocally(appContext, userId, deck.getId(), true);
                             }
 
                             @Override
                             public void onError(Exception e) {
-                                deleteDeckLocalFallback(deck.getId());
+                                deleteDeckSubtreeLocally(appContext, userId, deck.getId(), false);
                             }
                         });
                     } catch (Exception e) {
-                        deleteDeckLocalFallback(deck.getId());
+                        deleteDeckSubtreeLocally(appContext, userId, deck.getId(), false);
                     }
                 })
                 .setNegativeButton(R.string.common_cancel, null)
                 .show();
     }
 
-    private void deleteDeckLocalFallback(@NonNull String deckId) {
-        if (!isAdded()) {
-            return;
-        }
-        Context appContext = requireContext().getApplicationContext();
+    private void deleteDeckSubtreeLocally(@NonNull Context appContext,
+                                          @NonNull String userId,
+                                          @NonNull String rootDeckId,
+                                          boolean hardDeleteSynced) {
         AppExecutors.getInstance().diskIO().execute(() -> {
             try {
-                AppDatabase.getInstance(appContext).deckDao()
-                        .markPendingDelete(deckId, System.currentTimeMillis());
+                AppDatabase db = AppDatabase.getInstance(appContext);
+                List<String> subtreeIds = new ArrayList<>();
+                java.util.Queue<String> queue = new java.util.ArrayDeque<>();
+                subtreeIds.add(rootDeckId);
+                queue.add(rootDeckId);
+                while (!queue.isEmpty()) {
+                    String current = queue.poll();
+                    try (Cursor c = db.query(
+                            "SELECT id FROM decks WHERE parent_deck_id = ? AND user_id = ?",
+                            new Object[]{current, userId}
+                    )) {
+                        while (c.moveToNext()) {
+                            String child = c.getString(0);
+                            if (child != null && !child.isEmpty() && !subtreeIds.contains(child)) {
+                                subtreeIds.add(child);
+                                queue.add(child);
+                            }
+                        }
+                    }
+                }
+                long now = System.currentTimeMillis();
+                for (String id : subtreeIds) {
+                    if (hardDeleteSynced) {
+                        db.deckDao().deleteHardById(id);
+                    } else {
+                        db.deckDao().markPendingDelete(id, now);
+                        db.getOpenHelper().getWritableDatabase().execSQL(
+                                "UPDATE cards SET sync_status = 2 WHERE deck_id = ?",
+                                new Object[]{id}
+                        );
+                        db.getOpenHelper().getWritableDatabase().execSQL(
+                                "UPDATE notes SET sync_status = 2, updated_at = ? WHERE deck_id = ?",
+                                new Object[]{now, id}
+                        );
+                    }
+                }
             } catch (Exception ignored) {
             }
             AppExecutors.getInstance().mainThread().execute(() -> {
@@ -855,12 +931,14 @@ public class StudyFragment extends Fragment {
 
         @Override
         public void onBindViewHolder(@NonNull DeckViewHolder holder, int position) {
+            Context itemCtx = holder.itemView.getContext();
             Deck deck = items.get(position);
             int depth = deck.getId() != null && deckDepthMap.containsKey(deck.getId())
                     ? deckDepthMap.get(deck.getId()) : 0;
+            int clampedDepth = Math.min(Math.max(0, depth), 2);
 
-            float density = holder.itemView.getResources().getDisplayMetrics().density;
-            int startPad = Math.round((14f + depth * 18f) * density);
+            float density = itemCtx.getResources().getDisplayMetrics().density;
+            int startPad = Math.round((14f + clampedDepth * 16f) * density);
             int endPad = Math.round(14f * density);
             int vertPad = Math.round(12f * density);
             holder.layoutInner.setPadding(startPad, vertPad, endPad, vertPad);
@@ -879,10 +957,10 @@ public class StudyFragment extends Fragment {
 
             if (activeTotal > 0 && dueSum == 0) {
                 holder.viewIconBadge.setBackgroundResource(R.drawable.bg_icon_badge_emerald);
-                holder.ivDeckIcon.setColorFilter(requireContext().getColor(R.color.garden_accent));
+                holder.ivDeckIcon.setColorFilter(itemCtx.getColor(R.color.garden_accent));
             } else {
                 holder.viewIconBadge.setBackgroundResource(R.drawable.bg_icon_badge_indigo);
-                holder.ivDeckIcon.setColorFilter(requireContext().getColor(R.color.brand_primary));
+                holder.ivDeckIcon.setColorFilter(itemCtx.getColor(R.color.brand_primary));
             }
 
             String desc = deck.getDescription();
@@ -895,12 +973,15 @@ public class StudyFragment extends Fragment {
             }
             holder.progressMastery.setProgress(masteryPct);
 
-            bindCountPill(holder.tvNew, newCount, R.drawable.pro_badge_pill_free, R.color.brand_primary_dark);
-            bindCountPill(holder.tvRelearn, relearnCount, R.drawable.bg_status_pill_warning, R.color.status_warning);
-            bindCountPill(holder.tvReview, reviewCount, R.drawable.bg_status_pill_success, R.color.status_success);
+            bindCountPill(itemCtx, holder.tvNew, newCount, R.drawable.pro_badge_pill_free, R.color.brand_primary_dark);
+            bindCountPill(itemCtx, holder.tvRelearn, relearnCount, R.drawable.bg_status_pill_warning, R.color.status_warning);
+            bindCountPill(itemCtx, holder.tvReview, reviewCount, R.drawable.bg_status_pill_success, R.color.status_success);
 
             View.OnClickListener openSession = v -> {
-                Intent intent = new Intent(requireContext(), FlashcardSessionActivity.class);
+                if (!isAdded()) {
+                    return;
+                }
+                Intent intent = new Intent(itemCtx, FlashcardSessionActivity.class);
                 intent.putExtra(FlashcardSessionActivity.EXTRA_DECK_ID, deck.getId());
                 intent.putExtra(FlashcardSessionActivity.EXTRA_DECK_NAME, deck.getName());
                 startActivity(intent);
@@ -909,21 +990,27 @@ public class StudyFragment extends Fragment {
             holder.itemView.setOnClickListener(openSession);
 
             View.OnLongClickListener contextListener = v -> {
-                showDeckContextActions(deck);
+                if (isAdded()) {
+                    showDeckContextActions(deck);
+                }
                 return true;
             };
             holder.layoutInner.setOnLongClickListener(contextListener);
             holder.itemView.setOnLongClickListener(contextListener);
         }
 
-        private void bindCountPill(@NonNull TextView tv, int count, int activeBgRes, int activeColorRes) {
+        private void bindCountPill(@NonNull Context ctx,
+                                   @NonNull TextView tv,
+                                   int count,
+                                   int activeBgRes,
+                                   int activeColorRes) {
             tv.setText(String.valueOf(count));
             if (count > 0) {
                 tv.setBackgroundResource(activeBgRes);
-                tv.setTextColor(requireContext().getColor(activeColorRes));
+                tv.setTextColor(ctx.getColor(activeColorRes));
             } else {
                 tv.setBackgroundResource(R.drawable.bg_status_pill_neutral);
-                tv.setTextColor(requireContext().getColor(R.color.text_muted));
+                tv.setTextColor(ctx.getColor(R.color.text_muted));
             }
         }
 

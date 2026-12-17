@@ -33,18 +33,21 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
                 android:text="@string/dict_title"
                 android:textColor="@color/text_primary"
-                android:textSize="20sp"
+                android:textSize="19.5sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvDictCountBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="6dp"
                 android:background="@drawable/pro_badge_pill_free"
-                android:paddingHorizontal="9dp"
+                android:maxLines="1"
+                android:paddingHorizontal="8dp"
                 android:paddingVertical="2.5dp"
                 android:text="0"
                 android:textColor="@color/brand_primary_dark"
@@ -71,7 +74,7 @@
                 android:id="@+id/btnDictSync"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:layout_marginEnd="4dp"
+                android:layout_marginEnd="2dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/dict_btn_sync"
                 android:padding="10dp"
@@ -82,15 +85,19 @@
                 android:id="@+id/btnDictAddVocab"
                 style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
-                android:layout_height="38dp"
+                android:layout_height="36dp"
+                android:ellipsize="end"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minWidth="0dp"
+                android:paddingHorizontal="11dp"
                 android:text="@string/dict_btn_add_vocab"
-                android:textSize="13sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold"
                 app:cornerRadius="10dp"
                 app:icon="@drawable/ic_add"
-                app:iconSize="15dp" />
+                app:iconSize="14dp" />
         </LinearLayout>
     </FrameLayout>
 
@@ -461,118 +468,124 @@
             android:id="@+id/cardDictInlineAdd"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="6dp"
             android:visibility="gone"
             app:cardBackgroundColor="@color/card_bg"
             app:cardCornerRadius="15dp"
             app:cardElevation="3dp"
             app:strokeWidth="0dp">
 
-            <LinearLayout
+            <ScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="14dp">
+                android:scrollbars="none">
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal">
+                    android:orientation="vertical"
+                    android:padding="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal">
+
+                        <EditText
+                            android:id="@+id/etInlineAddWord"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_search_box"
+                            android:hint="Từ vựng *"
+                            android:importantForAutofill="no"
+                            android:inputType="text"
+                            android:maxLines="1"
+                            android:paddingHorizontal="12dp"
+                            android:textColor="@color/text_primary"
+                            android:textColorHint="@color/text_muted"
+                            android:textSize="13.5sp" />
+
+                        <EditText
+                            android:id="@+id/etInlineAddPhonetic"
+                            android:layout_width="110dp"
+                            android:layout_height="38dp"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/bg_search_box"
+                            android:hint="Phiên âm"
+                            android:importantForAutofill="no"
+                            android:inputType="text"
+                            android:maxLines="1"
+                            android:paddingHorizontal="10dp"
+                            android:textColor="@color/text_primary"
+                            android:textColorHint="@color/text_muted"
+                            android:textSize="13sp" />
+                    </LinearLayout>
 
                     <EditText
-                        android:id="@+id/etInlineAddWord"
-                        android:layout_width="0dp"
-                        android:layout_height="42dp"
-                        android:layout_weight="1"
+                        android:id="@+id/etInlineAddMeaning"
+                        android:layout_width="match_parent"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="6dp"
                         android:background="@drawable/bg_search_box"
-                        android:hint="Từ vựng *"
+                        android:hint="Nghĩa *"
                         android:importantForAutofill="no"
-                        android:inputType="text"
+                        android:inputType="textCapSentences"
                         android:maxLines="1"
                         android:paddingHorizontal="12dp"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_muted"
-                        android:textSize="14sp" />
+                        android:textSize="13.5sp" />
 
                     <EditText
-                        android:id="@+id/etInlineAddPhonetic"
-                        android:layout_width="115dp"
-                        android:layout_height="42dp"
-                        android:layout_marginStart="8dp"
+                        android:id="@+id/etInlineAddExample"
+                        android:layout_width="match_parent"
+                        android:layout_height="38dp"
+                        android:layout_marginTop="6dp"
                         android:background="@drawable/bg_search_box"
-                        android:hint="Phiên âm"
+                        android:hint="Câu ví dụ (tùy chọn)"
                         android:importantForAutofill="no"
-                        android:inputType="text"
+                        android:inputType="textCapSentences"
                         android:maxLines="1"
-                        android:paddingHorizontal="10dp"
+                        android:paddingHorizontal="12dp"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_muted"
-                        android:textSize="13.5sp" />
-                </LinearLayout>
-
-                <EditText
-                    android:id="@+id/etInlineAddMeaning"
-                    android:layout_width="match_parent"
-                    android:layout_height="42dp"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_search_box"
-                    android:hint="Nghĩa *"
-                    android:importantForAutofill="no"
-                    android:inputType="textCapSentences"
-                    android:maxLines="1"
-                    android:paddingHorizontal="12dp"
-                    android:textColor="@color/text_primary"
-                    android:textColorHint="@color/text_muted"
-                    android:textSize="14sp" />
-
-                <EditText
-                    android:id="@+id/etInlineAddExample"
-                    android:layout_width="match_parent"
-                    android:layout_height="42dp"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_search_box"
-                    android:hint="Câu ví dụ (tùy chọn)"
-                    android:importantForAutofill="no"
-                    android:inputType="textCapSentences"
-                    android:maxLines="1"
-                    android:paddingHorizontal="12dp"
-                    android:textColor="@color/text_primary"
-                    android:textColorHint="@color/text_muted"
-                    android:textSize="13.5sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="end|center_vertical"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnCancelInlineAdd"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minWidth="0dp"
-                        android:text="@string/common_cancel"
                         android:textSize="13sp" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnConfirmInlineAdd"
-                        android:layout_width="wrap_content"
-                        android:layout_height="36dp"
-                        android:layout_marginStart="6dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="16dp"
-                        android:text="@string/common_save"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="10dp" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="end|center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnCancelInlineAdd"
+                            style="@style/Widget.Material3.Button.TextButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:text="@string/common_cancel"
+                            android:textSize="13sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnConfirmInlineAdd"
+                            android:layout_width="wrap_content"
+                            android:layout_height="34dp"
+                            android:layout_marginStart="6dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="16dp"
+                            android:text="@string/common_save"
+                            android:textSize="13sp"
+                            android:textStyle="bold"
+                            app:cornerRadius="10dp" />
+                    </LinearLayout>
                 </LinearLayout>
-            </LinearLayout>
+            </ScrollView>
         </com.google.android.material.card.MaterialCardView>
 
         <FrameLayout

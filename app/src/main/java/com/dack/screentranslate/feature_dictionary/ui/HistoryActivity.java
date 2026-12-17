@@ -57,7 +57,7 @@ public class HistoryActivity extends AppCompatActivity {
         WindowInsetsHelper.setupActivityEdgeToEdge(
                 this,
                 findViewById(R.id.topBarHistory),
-                rvHistory
+                findViewById(R.id.layoutHistoryBody)
         );
 
         DictionaryModule module = DictionaryModule.getInstance(this);

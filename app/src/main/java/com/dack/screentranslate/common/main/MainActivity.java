@@ -1,12 +1,17 @@
 package com.dack.screentranslate.common.main;
 
+import android.content.Intent;
 import android.os.Bundle;
+import android.view.View;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentTransaction;
 
@@ -14,11 +19,8 @@ import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_anki.ui.StudyFragment;
-import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.ui.DictionaryFragment;
-import com.dack.screentranslate.feature_overlay.service.ScreenTranslateService;
 import com.dack.screentranslate.feature_pro_ml.home.HomeFragment;
-import com.dack.screentranslate.feature_pro_ml.ml.MlKitTranslateManager;
 import com.dack.screentranslate.feature_pro_ml.pro.ProfileFragment;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
@@ -35,8 +37,9 @@ public class MainActivity extends AppCompatActivity {
     private static final String TAG_STUDY = "tab_study";
     private static final String TAG_PROFILE = "tab_profile";
 
+    private View rootMainContainer;
+    private View dividerBottomNav;
     private BottomNavigationView bottomNavigationView;
-    private MlKitTranslateManager sharedTranslator;
 
     @IdRes
     private int currentTabId = R.id.nav_home;
@@ -47,10 +50,8 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.common_activity_main);
 
-        // Nối bộ dịch ML Kit (TV2) vào DictionaryModule (TV3) để tra từ có dịch fallback offline
-        sharedTranslator = new MlKitTranslateManager();
-        DictionaryModule.getInstance(this).registerWordTranslator(sharedTranslator);
-
+        rootMainContainer = findViewById(R.id.rootMainContainer);
+        dividerBottomNav = findViewById(R.id.dividerBottomNav);
         bottomNavigationView = findViewById(R.id.bottomNavigationView);
         setupEdgeToEdge();
 
@@ -69,20 +70,42 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
-    protected void onResume() {
-        super.onResume();
-        ScreenTranslateService.notifyAppVisibility(this, true);
-    }
-
-    @Override
-    protected void onPause() {
-        super.onPause();
-        ScreenTranslateService.notifyAppVisibility(this, false);
+    protected void onNewIntent(@NonNull Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent.hasExtra(EXTRA_OPEN_TAB_ID)) {
+            int targetTab = intent.getIntExtra(EXTRA_OPEN_TAB_ID, R.id.nav_home);
+            navigateToTab(targetTab);
+        }
     }
 
     private void setupEdgeToEdge() {
         EdgeToEdge.enable(this);
         WindowInsetsHelper.applyBottomInset(bottomNavigationView, false);
+        if (rootMainContainer != null) {
+            ViewCompat.setOnApplyWindowInsetsListener(rootMainContainer, (v, windowInsets) -> {
+                boolean imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime());
+                Insets imeInsets = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+                if (imeVisible && imeInsets.bottom > 0) {
+                    if (bottomNavigationView != null) {
+                        bottomNavigationView.setVisibility(View.GONE);
+                    }
+                    if (dividerBottomNav != null) {
+                        dividerBottomNav.setVisibility(View.GONE);
+                    }
+                    v.setPadding(0, 0, 0, imeInsets.bottom);
+                } else {
+                    if (bottomNavigationView != null) {
+                        bottomNavigationView.setVisibility(View.VISIBLE);
+                    }
+                    if (dividerBottomNav != null) {
+                        dividerBottomNav.setVisibility(View.VISIBLE);
+                    }
+                    v.setPadding(0, 0, 0, 0);
+                }
+                return windowInsets;
+            });
+        }
     }
 
     public void navigateToTab(@IdRes int tabId) {
@@ -97,16 +120,6 @@ public class MainActivity extends AppCompatActivity {
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putInt(KEY_SELECTED_TAB, currentTabId);
-    }
-
-    @Override
-    protected void onDestroy() {
-        super.onDestroy();
-        if (sharedTranslator != null) {
-            DictionaryModule.getInstance(this).registerWordTranslator(null);
-            sharedTranslator.close();
-            sharedTranslator = null;
-        }
     }
 
     private void switchTab(@IdRes int tabId) {

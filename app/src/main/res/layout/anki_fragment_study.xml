@@ -85,28 +85,11 @@
                 android:id="@+id/btnAnkiRefresh"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
-                android:layout_marginEnd="2dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/anki_btn_refresh"
                 android:padding="10dp"
                 android:src="@drawable/ic_pro_sync"
                 app:tint="@color/text_secondary" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnAnkiNewDeck"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:paddingHorizontal="11dp"
-                android:text="@string/anki_btn_new_deck"
-                android:textSize="12.5sp"
-                android:textStyle="bold"
-                app:cornerRadius="10dp"
-                app:icon="@drawable/ic_add"
-                app:iconSize="14dp" />
         </LinearLayout>
     </FrameLayout>
 
@@ -187,8 +170,8 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="6dp"
-                                    android:background="@color/card_bg"
-                                    android:paddingHorizontal="8dp"
+                                    android:background="@drawable/bg_garden_pill"
+                                    android:paddingHorizontal="9dp"
                                     android:paddingVertical="3dp"
                                     android:text="Hạt giống"
                                     android:textColor="@color/garden_ink_primary"
@@ -270,7 +253,9 @@
                             app:icon="@drawable/ic_garden_tree"
                             app:iconGravity="textStart"
                             app:iconSize="16dp"
-                            app:iconTint="@color/garden_accent" />
+                            app:iconTint="@null"
+                            app:strokeColor="@color/garden_progress_track"
+                            app:strokeWidth="1dp" />
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -392,6 +377,42 @@
                         android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>
+            </LinearLayout>
+
+            <!-- Section Header Row with Inline "+ Bộ thẻ" Button -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="Bộ thẻ của bạn"
+                    android:textColor="@color/text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAnkiNewDeck"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:paddingHorizontal="12dp"
+                    android:text="@string/anki_btn_new_deck"
+                    android:textSize="12.5sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="10dp"
+                    app:icon="@drawable/ic_add"
+                    app:iconSize="14dp" />
             </LinearLayout>
 
             <!-- Inline Collapsible Create-Deck Form (Zero Modal Pop-up) -->

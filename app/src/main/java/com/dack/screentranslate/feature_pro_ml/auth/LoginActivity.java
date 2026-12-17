@@ -46,10 +46,11 @@ public class LoginActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.auth_activity_login);
         View body = findViewById(R.id.layoutLoginBody);
+        View scroll = findViewById(R.id.scrollLogin);
         com.dack.screentranslate.common.utils.WindowInsetsHelper.setupActivityEdgeToEdge(
                 this,
                 body,
-                body
+                scroll != null ? scroll : body
         );
 
         tilEmail = findViewById(R.id.tilLoginEmail);
@@ -95,10 +96,16 @@ public class LoginActivity extends AppCompatActivity {
         try {
             FirebaseAuth auth = FirebaseConfig.getInstance().getAuth();
             auth.signInWithEmailAndPassword(email, password)
-                    .addOnSuccessListener(result -> onLoginSuccess())
+                    .addOnSuccessListener(result -> {
+                        if (!isFinishing() && !isDestroyed()) {
+                            onLoginSuccess();
+                        }
+                    })
                     .addOnFailureListener(e -> {
-                        setLoading(false);
-                        showBannerError(formatAuthError(e));
+                        if (!isFinishing() && !isDestroyed()) {
+                            setLoading(false);
+                            showBannerError(formatAuthError(e));
+                        }
                     });
         } catch (Exception e) {
             setLoading(false);
@@ -140,14 +147,22 @@ public class LoginActivity extends AppCompatActivity {
                     try {
                         FirebaseConfig.getInstance().getAuth()
                                 .sendPasswordResetEmail(resetEmail)
-                                .addOnSuccessListener(u -> Toast.makeText(
-                                        this,
-                                        "Đã gửi email khôi phục mật khẩu tới " + resetEmail,
-                                        Toast.LENGTH_LONG).show())
-                                .addOnFailureListener(e -> Toast.makeText(
-                                        this,
-                                        "Không gửi được email: " + e.getMessage(),
-                                        Toast.LENGTH_LONG).show());
+                                .addOnSuccessListener(u -> {
+                                    if (!isFinishing() && !isDestroyed()) {
+                                        Toast.makeText(
+                                                this,
+                                                "Đã gửi email khôi phục mật khẩu tới " + resetEmail,
+                                                Toast.LENGTH_LONG).show();
+                                    }
+                                })
+                                .addOnFailureListener(e -> {
+                                    if (!isFinishing() && !isDestroyed()) {
+                                        Toast.makeText(
+                                                this,
+                                                "Không gửi được email: " + e.getMessage(),
+                                                Toast.LENGTH_LONG).show();
+                                    }
+                                });
                     } catch (Exception e) {
                         Toast.makeText(this, "Chưa cấu hình Firebase.", Toast.LENGTH_SHORT).show();
                     }
@@ -171,6 +186,9 @@ public class LoginActivity extends AppCompatActivity {
     }
 
     private void finishLoginFlow() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
         DictionaryModule.getInstance(this).getVocabRepository().syncNow(null);
         setLoading(false);
         Toast.makeText(this, "Đăng nhập thành công!", Toast.LENGTH_SHORT).show();

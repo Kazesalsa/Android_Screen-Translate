@@ -136,7 +136,7 @@ public class DictionaryFragment extends Fragment {
 
         prefsManager = PrefsManager.getInstance(requireContext());
         DictionaryModule module = DictionaryModule.getInstance(requireContext());
-        quickSaveController = module.getQuickSaveController();
+        quickSaveController = module.createQuickSaveController();
         viewModel = new ViewModelProvider(this, module.getViewModelFactory())
                 .get(DictionaryViewModel.class);
 
@@ -427,10 +427,16 @@ public class DictionaryFragment extends Fragment {
                 btnInlineLookupSave.setEnabled(true);
                 cardInlineLookup.setVisibility(View.GONE);
                 etSearch.setText("");
-                StudyGardenManager.getInstance(requireContext()).recordVocabSaved();
-                Toast.makeText(requireContext(),
-                        "Đã lưu \"" + wordToSave + "\" (+5 giọt sương).",
-                        Toast.LENGTH_SHORT).show();
+                if (result.getStatus() == VocabSaveContract.SaveResult.Status.SAVED) {
+                    StudyGardenManager.getInstance(requireContext()).recordVocabSaved();
+                    Toast.makeText(requireContext(),
+                            "Đã lưu \"" + wordToSave + "\" (+5 giọt sương).",
+                            Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(requireContext(),
+                            "Đã cập nhật \"" + wordToSave + "\" trong từ điển.",
+                            Toast.LENGTH_SHORT).show();
+                }
             }
 
             @Override
@@ -451,22 +457,44 @@ public class DictionaryFragment extends Fragment {
             Toast.makeText(requireContext(), "Nhập từ vựng và nghĩa.", Toast.LENGTH_SHORT).show();
             return;
         }
-        VocabRepository.NoteCreateInput input = new VocabRepository.NoteCreateInput.Builder(word, meaning)
+        VocabSaveContract.QuickSaveRequest request = new VocabSaveContract.QuickSaveRequest.Builder(word, meaning)
                 .deckId(selectedDeckId)
                 .phonetic(textOf(etInlineAddPhonetic))
                 .exampleSentence(textOf(etInlineAddExample))
+                .duplicatePolicy(VocabSaveContract.DuplicatePolicy.UPDATE_EXISTING)
                 .build();
-        viewModel.addNote(input);
-        StudyGardenManager.getInstance(requireContext()).recordVocabSaved();
 
         etInlineAddWord.setText("");
         etInlineAddPhonetic.setText("");
         etInlineAddMeaning.setText("");
         etInlineAddExample.setText("");
         cardInlineAdd.setVisibility(View.GONE);
-        Toast.makeText(requireContext(),
-                "Đã thêm \"" + word + "\" (+5 giọt sương).",
-                Toast.LENGTH_SHORT).show();
+
+        quickSaveController.save(request, new VocabSaveContract.SaveCallback() {
+            @Override
+            public void onSuccess(@NonNull VocabSaveContract.SaveResult result) {
+                if (!isAdded()) {
+                    return;
+                }
+                if (result.getStatus() == VocabSaveContract.SaveResult.Status.SAVED) {
+                    StudyGardenManager.getInstance(requireContext()).recordVocabSaved();
+                    Toast.makeText(requireContext(),
+                            "Đã thêm \"" + word + "\" (+5 giọt sương).",
+                            Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(requireContext(),
+                            "Đã cập nhật \"" + word + "\" trong từ điển.",
+                            Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onError(@NonNull Exception e) {
+                if (isAdded()) {
+                    Toast.makeText(requireContext(), "Lỗi thêm từ: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
     }
 
     private void observeViewModel() {
@@ -641,6 +669,7 @@ public class DictionaryFragment extends Fragment {
 
         @Override
         public void onBindViewHolder(@NonNull VocabViewHolder holder, int position) {
+            android.content.Context itemCtx = holder.itemView.getContext();
             DictionaryItemSummary item = items.get(position);
             String rawWord = item.getWord() != null ? item.getWord().trim() : "";
             holder.tvWord.setText(rawWord);
@@ -654,13 +683,13 @@ public class DictionaryFragment extends Fragment {
             CardStatus primaryStatus = item.resolvePrimaryStatus();
             if (primaryStatus == CardStatus.REVIEW) {
                 holder.tvInitialBadge.setBackgroundResource(R.drawable.bg_icon_badge_emerald);
-                holder.tvInitialBadge.setTextColor(requireContext().getColor(R.color.garden_ink_primary));
+                holder.tvInitialBadge.setTextColor(itemCtx.getColor(R.color.garden_ink_primary));
             } else if (primaryStatus == CardStatus.RELEARNING) {
                 holder.tvInitialBadge.setBackgroundResource(R.drawable.bg_icon_badge_amber);
-                holder.tvInitialBadge.setTextColor(requireContext().getColor(R.color.streak_ink));
+                holder.tvInitialBadge.setTextColor(itemCtx.getColor(R.color.streak_ink));
             } else {
                 holder.tvInitialBadge.setBackgroundResource(R.drawable.bg_icon_badge_indigo);
-                holder.tvInitialBadge.setTextColor(requireContext().getColor(R.color.brand_primary));
+                holder.tvInitialBadge.setTextColor(itemCtx.getColor(R.color.brand_primary));
             }
 
             // Chỉ hiện nhãn tên Bộ thẻ khi đang xem chế độ "Tất cả" để tránh lặp lại tên bộ thẻ ở mọi dòng
@@ -696,16 +725,18 @@ public class DictionaryFragment extends Fragment {
 
             holder.btnSpeak.setOnClickListener(v -> speakWord(item.getWord()));
             holder.itemView.setOnClickListener(v -> {
-                Intent detailIntent = new Intent(requireContext(), VocabDetailActivity.class);
+                Intent detailIntent = new Intent(itemCtx, VocabDetailActivity.class);
                 detailIntent.putExtra(VocabDetailActivity.EXTRA_NOTE_ID, item.getId());
                 startActivity(detailIntent);
             });
             holder.itemView.setOnLongClickListener(v -> {
-                new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("Xóa \"" + item.getWord() + "\"?")
-                        .setPositiveButton(R.string.common_delete, (d, w) -> viewModel.deleteNote(item.getId()))
-                        .setNegativeButton(R.string.common_cancel, null)
-                        .show();
+                if (isAdded()) {
+                    new MaterialAlertDialogBuilder(itemCtx)
+                            .setTitle("Xóa \"" + item.getWord() + "\"?")
+                            .setPositiveButton(R.string.common_delete, (d, w) -> viewModel.deleteNote(item.getId()))
+                            .setNegativeButton(R.string.common_cancel, null)
+                            .show();
+                }
                 return true;
             });
         }

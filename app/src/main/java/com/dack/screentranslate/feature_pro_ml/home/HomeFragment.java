@@ -143,6 +143,7 @@ public class HomeFragment extends Fragment {
     private boolean suppressSpinnerEvents = false;
     private boolean suppressSwitchEvents = false;
     private int inlineTranslationSeq = 0;
+    private int modelCheckSeq = 0;
 
     private String lastSourceText = "";
     private String lastTranslatedText = "";
@@ -158,11 +159,12 @@ public class HomeFragment extends Fragment {
 
     @Nullable
     private ScreenTranslateService boundService;
-    private boolean isBound = false;
+    private boolean isServiceBoundRegistered = false;
     private boolean isProjectionActive = false;
     private boolean isAutoTranslating = false;
     private boolean isSubtitleModeActive = false;
     private boolean pendingOpenSubtitleOnStart = false;
+    private boolean pendingStartOverlayAfterNotif = false;
 
     private final SubtitleSessionManager.SessionListener subtitleSessionListener = entries -> {
         if (isAdded() && getActivity() != null) {
@@ -212,19 +214,19 @@ public class HomeFragment extends Fragment {
         public void onServiceConnected(ComponentName name, IBinder service) {
             if (service instanceof ScreenTranslateService.LocalBinder) {
                 boundService = ((ScreenTranslateService.LocalBinder) service).getService();
-                isBound = true;
                 boundService.addListener(serviceListener);
                 isProjectionActive = boundService.isProjectionActive();
                 isAutoTranslating = boundService.isAutoTranslating();
                 isSubtitleModeActive = boundService.isSubtitleModeActive();
-                updateOverlayStatusUi();
+                if (isAdded()) {
+                    updateOverlayStatusUi();
+                }
             }
         }
 
         @Override
         public void onServiceDisconnected(ComponentName name) {
             boundService = null;
-            isBound = false;
             isProjectionActive = false;
             isAutoTranslating = false;
             isSubtitleModeActive = false;
@@ -244,8 +246,14 @@ public class HomeFragment extends Fragment {
 
     private final ActivityResultLauncher<String> notificationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
-                if (isAdded()) {
-                    refreshPermissionsChecklist();
+                boolean resumeOverlayStart = pendingStartOverlayAfterNotif;
+                pendingStartOverlayAfterNotif = false;
+                if (!isAdded()) {
+                    return;
+                }
+                refreshPermissionsChecklist();
+                if (resumeOverlayStart) {
+                    launchMediaProjectionPicker();
                 }
             });
 
@@ -270,7 +278,7 @@ public class HomeFragment extends Fragment {
                     if (!openSubNow && prefsManager.isAutoTranslateEnabled()) {
                         Intent autoIntent = ScreenTranslateService.createStartAutoTranslateIntent(
                                 requireContext(), null, prefsManager.getAutoIntervalMs());
-                        requireContext().startService(autoIntent);
+                        safeStartService(requireContext(), autoIntent);
                     }
                     bindOverlayService();
                     if (openSubNow) {
@@ -294,7 +302,7 @@ public class HomeFragment extends Fragment {
         prefsManager = PrefsManager.getInstance(requireContext());
         subscriptionManager = SubscriptionManager.getInstance(requireContext());
         translateManager = new MlKitTranslateManager();
-        quickSaveController = DictionaryModule.getInstance(requireContext()).getQuickSaveController();
+        quickSaveController = DictionaryModule.getInstance(requireContext()).createQuickSaveController();
 
         initTts();
         bindViews(view);
@@ -316,6 +324,18 @@ public class HomeFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        refreshAllHomeState();
+    }
+
+    @Override
+    public void onHiddenChanged(boolean hidden) {
+        super.onHiddenChanged(hidden);
+        if (!hidden && isAdded() && getView() != null) {
+            refreshAllHomeState();
+        }
+    }
+
+    private void refreshAllHomeState() {
         refreshGardenPill();
         refreshTierAndSelections();
         refreshPermissionsChecklist();
@@ -555,7 +575,7 @@ public class HomeFragment extends Fragment {
             if (isProjectionActive && isAdded()) {
                 final Context appCtx = requireContext().getApplicationContext();
                 requireActivity().moveTaskToBack(true);
-                mainHandler.postDelayed(() -> appCtx.startService(
+                mainHandler.postDelayed(() -> safeStartService(appCtx,
                         ScreenTranslateService.createCaptureOnceIntent(appCtx, null)), 360L);
             }
         });
@@ -799,11 +819,17 @@ public class HomeFragment extends Fragment {
                     return;
                 }
                 btnInlineSaveWord.setText(R.string.home_btn_saved_anki);
-                StudyGardenManager.getInstance(requireContext()).recordVocabSaved();
-                refreshGardenPill();
-                Toast.makeText(requireContext(),
-                        "Đã lưu \"" + wordToSave + "\" vào Anki (+5 giọt sương).",
-                        Toast.LENGTH_SHORT).show();
+                if (result.getStatus() == VocabSaveContract.SaveResult.Status.SAVED) {
+                    StudyGardenManager.getInstance(requireContext()).recordVocabSaved();
+                    refreshGardenPill();
+                    Toast.makeText(requireContext(),
+                            "Đã lưu \"" + wordToSave + "\" vào Anki (+5 giọt sương).",
+                            Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(requireContext(),
+                            "Đã cập nhật \"" + wordToSave + "\" trong Anki.",
+                            Toast.LENGTH_SHORT).show();
+                }
             }
 
             @Override
@@ -829,10 +855,10 @@ public class HomeFragment extends Fragment {
             return;
         }
         if (enabled) {
-            requireContext().startService(ScreenTranslateService.createStartAutoTranslateIntent(
+            safeStartService(requireContext(), ScreenTranslateService.createStartAutoTranslateIntent(
                     requireContext(), null, prefsManager.getAutoIntervalMs()));
         } else {
-            requireContext().startService(
+            safeStartService(requireContext(),
                     ScreenTranslateService.createStopAutoTranslateIntent(requireContext()));
         }
     }
@@ -851,10 +877,31 @@ public class HomeFragment extends Fragment {
                     return;
                 }
 
+                String prevSource = prefsManager.getSourceLang();
+                String prevTarget = prefsManager.getTargetLang();
+
                 if (parent == spinnerSourceLang) {
                     prefsManager.setSourceLang(chosenCode);
+                    if (chosenCode.equalsIgnoreCase(prevTarget)) {
+                        String swappedTarget = !prevSource.equalsIgnoreCase(chosenCode)
+                                ? prevSource
+                                : ("en".equalsIgnoreCase(chosenCode) ? "vi" : "en");
+                        prefsManager.setTargetLang(swappedTarget);
+                        suppressSpinnerEvents = true;
+                        spinnerTargetLang.setSelection(indexOfLang(swappedTarget), false);
+                        suppressSpinnerEvents = false;
+                    }
                 } else {
                     prefsManager.setTargetLang(chosenCode);
+                    if (chosenCode.equalsIgnoreCase(prevSource)) {
+                        String swappedSource = !prevTarget.equalsIgnoreCase(chosenCode)
+                                ? prevTarget
+                                : ("en".equalsIgnoreCase(chosenCode) ? "vi" : "en");
+                        prefsManager.setSourceLang(swappedSource);
+                        suppressSpinnerEvents = true;
+                        spinnerSourceLang.setSelection(indexOfLang(swappedSource), false);
+                        suppressSpinnerEvents = false;
+                    }
                 }
                 onLanguagePairUpdated();
             }
@@ -936,6 +983,10 @@ public class HomeFragment extends Fragment {
             target = PrefsManager.DEFAULT_TARGET_LANG;
             prefsManager.setTargetLang(target);
         }
+        if (source.equalsIgnoreCase(target)) {
+            target = "en".equalsIgnoreCase(source) ? "vi" : "en";
+            prefsManager.setTargetLang(target);
+        }
 
         suppressSpinnerEvents = true;
         spinnerSourceLang.setSelection(indexOfLang(source), false);
@@ -948,10 +999,11 @@ public class HomeFragment extends Fragment {
         if (translateManager == null || !isAdded()) {
             return;
         }
-        String source = prefsManager.getSourceLang();
-        String target = prefsManager.getTargetLang();
+        final int seq = ++modelCheckSeq;
+        final String source = prefsManager.getSourceLang();
+        final String target = prefsManager.getTargetLang();
         translateManager.areModelsDownloaded(source, target, downloaded -> {
-            if (!isAdded() || layoutOfflineModelBanner == null) {
+            if (!isAdded() || seq != modelCheckSeq || layoutOfflineModelBanner == null) {
                 return;
             }
             if (progressModelDownload.getVisibility() == View.VISIBLE) {
@@ -990,7 +1042,7 @@ public class HomeFragment extends Fragment {
         if (isProjectionActive && isAdded()) {
             Intent updateIntent = ScreenTranslateService.createUpdateLanguagesIntent(
                     requireContext(), prefsManager.getSourceLang(), prefsManager.getTargetLang());
-            requireContext().startService(updateIntent);
+            safeStartService(requireContext(), updateIntent);
         }
     }
 
@@ -1063,9 +1115,19 @@ public class HomeFragment extends Fragment {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                 && !PermissionHelper.hasNotificationPermission(context)) {
+            pendingStartOverlayAfterNotif = true;
             notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            return;
         }
 
+        launchMediaProjectionPicker();
+    }
+
+    private void launchMediaProjectionPicker() {
+        if (!isAdded()) {
+            return;
+        }
+        Context context = requireContext();
         Intent projectionIntent = PermissionHelper.createMediaProjectionIntent(context);
         if (projectionIntent == null) {
             Toast.makeText(context,
@@ -1078,14 +1140,14 @@ public class HomeFragment extends Fragment {
 
     private void handleSubtitleButtonClick() {
         if (isProjectionActive && isSubtitleModeActive) {
-            requireContext().startService(
+            safeStartService(requireContext(),
                     ScreenTranslateService.createStopSubtitleModeIntent(requireContext()));
             isSubtitleModeActive = false;
             updateOverlayStatusUi();
             return;
         }
         if (isProjectionActive) {
-            requireContext().startService(
+            safeStartService(requireContext(),
                     ScreenTranslateService.createOpenSubtitleSelectorIntent(requireContext()));
             requireActivity().moveTaskToBack(true);
             return;
@@ -1107,7 +1169,7 @@ public class HomeFragment extends Fragment {
     }
 
     private void stopOverlayService() {
-        requireContext().startService(ScreenTranslateService.createStopIntent(requireContext()));
+        safeStartService(requireContext(), ScreenTranslateService.createStopIntent(requireContext()));
         isProjectionActive = false;
         isAutoTranslating = false;
         isSubtitleModeActive = false;
@@ -1147,15 +1209,19 @@ public class HomeFragment extends Fragment {
     }
 
     private void bindOverlayService() {
-        if (isBound || !isAdded()) {
+        if (isServiceBoundRegistered || !isAdded()) {
             return;
         }
         Intent intent = new Intent(requireContext(), ScreenTranslateService.class);
-        requireContext().bindService(intent, serviceConnection, 0);
+        try {
+            isServiceBoundRegistered = requireContext().bindService(intent, serviceConnection, 0);
+        } catch (RuntimeException ignored) {
+            isServiceBoundRegistered = false;
+        }
     }
 
     private void unbindOverlayService() {
-        if (!isBound) {
+        if (!isServiceBoundRegistered) {
             return;
         }
         if (boundService != null) {
@@ -1166,7 +1232,14 @@ public class HomeFragment extends Fragment {
         } catch (IllegalArgumentException ignored) {
         }
         boundService = null;
-        isBound = false;
+        isServiceBoundRegistered = false;
+    }
+
+    private static void safeStartService(@NonNull Context context, @NonNull Intent intent) {
+        try {
+            context.startService(intent);
+        } catch (IllegalStateException ignored) {
+        }
     }
 
     @Nullable

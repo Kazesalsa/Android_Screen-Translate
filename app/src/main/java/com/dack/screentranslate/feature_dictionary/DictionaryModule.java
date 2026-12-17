@@ -180,6 +180,20 @@ public final class DictionaryModule {
         return quickSaveController;
     }
 
+    /**
+     * Tạo instance {@link QuickSaveController} có bộ đếm {@code lookupSequence} độc lập cho từng cửa sổ UI
+     * (tránh việc hủy Fragment làm ngắt lượt tra từ đang chạy trên popup Overlay và ngược lại).
+     */
+    @NonNull
+    public QuickSaveController createQuickSaveController() {
+        return new QuickSaveController(
+                this.dictionaryLookupRepository,
+                this.vocabRepository,
+                this.vocabSaveContract,
+                this.appExecutors
+        );
+    }
+
     @NonNull
     public UserSessionProvider getUserSessionProvider() {
         return userSessionProvider;

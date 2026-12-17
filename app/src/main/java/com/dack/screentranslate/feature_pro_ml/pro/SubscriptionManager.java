@@ -39,6 +39,8 @@ public class SubscriptionManager implements SubscriptionContract {
     private static final String KEY_PLAN_CODE = "pro_plan";
     private static final String KEY_EXPIRES_AT = "pro_expires_at";
     private static final String KEY_LAST_ORDER_CODE = "last_order_code";
+    private static final String KEY_PENDING_SYNC = "pro_pending_sync";
+    private static final String KEY_PENDING_SYNC_AMOUNT = "pro_pending_sync_amount";
 
     public static final String COLLECTION_PAYMENTS = "payments";
     public static final String FIELD_IS_PRO = "is_pro";
@@ -83,6 +85,27 @@ public class SubscriptionManager implements SubscriptionContract {
             return false;
         }
         return expiresAtMillis <= 0L || expiresAtMillis > nowMillis;
+    }
+
+    /**
+     * Tính thời điểm hết hạn mới khi kích hoạt hoặc gia hạn gói Pro.
+     * Nếu người dùng đang sở hữu gói vĩnh viễn ({@code currentlyActivePro && currentExpiresAtMillis <= 0}),
+     * luôn giữ nguyên trạng thái vĩnh viễn ({@code 0L}) thay vì hạ xuống gói có thời hạn.
+     */
+    public static long computeNextExpiresAtMillis(boolean currentlyActivePro,
+                                                  long currentExpiresAtMillis,
+                                                  long nowMillis,
+                                                  int durationDays) {
+        if (durationDays <= 0) {
+            return 0L;
+        }
+        if (currentlyActivePro && currentExpiresAtMillis <= 0L) {
+            return 0L;
+        }
+        long baseTime = currentlyActivePro
+                ? Math.max(nowMillis, currentExpiresAtMillis)
+                : nowMillis;
+        return baseTime + TimeUnit.DAYS.toMillis(durationDays);
     }
 
     /**
@@ -136,13 +159,14 @@ public class SubscriptionManager implements SubscriptionContract {
                             int durationDays,
                             @Nullable StatusCallback callback) {
         long now = System.currentTimeMillis();
-        // Nếu người dùng đang còn hạn Pro thì cộng dồn thêm ngày mới
-        long baseTime = Math.max(now, getExpiresAtMillis());
-        long newExpiresAt = durationDays > 0
-                ? baseTime + TimeUnit.DAYS.toMillis(durationDays)
-                : 0L;
+        long newExpiresAt = computeNextExpiresAtMillis(
+                isPro(),
+                getExpiresAtMillis(),
+                now,
+                durationDays
+        );
 
-        saveLocal(true, planCode, newExpiresAt, orderCode);
+        saveLocalWithPendingSync(true, planCode, newExpiresAt, orderCode, true, amountVnd);
         syncUpgradeToFirestore(planCode, orderCode, amountVnd, newExpiresAt, callback);
     }
 
@@ -155,6 +179,19 @@ public class SubscriptionManager implements SubscriptionContract {
                 if (callback != null) {
                     callback.onResult(isPro());
                 }
+                return;
+            }
+
+            // Nếu có đơn thanh toán Pro cục bộ chưa kịp đẩy lên Firestore (ví dụ mua khi chưa đăng nhập
+            // hoặc khi rớt mạng Firestore), ưu tiên đồng bộ ngược lên tài khoản thay vì bị ghi đè về FREE.
+            if (prefs.getBoolean(KEY_PENDING_SYNC, false) && isPro()) {
+                syncUpgradeToFirestore(
+                        getPlanCode(),
+                        getLastOrderCode(),
+                        prefs.getInt(KEY_PENDING_SYNC_AMOUNT, 0),
+                        getExpiresAtMillis(),
+                        callback
+                );
                 return;
             }
 
@@ -173,7 +210,7 @@ public class SubscriptionManager implements SubscriptionContract {
                             long lastOrder = orderRemote != null ? orderRemote : 0L;
                             String plan = planRemote != null ? planRemote : (flag ? "PRO" : "FREE");
 
-                            saveLocal(flag, plan, expiresAt, lastOrder);
+                            saveLocalWithPendingSync(flag, plan, expiresAt, lastOrder, false, 0);
                         }
                         if (callback != null) {
                             callback.onResult(isPro());
@@ -200,12 +237,19 @@ public class SubscriptionManager implements SubscriptionContract {
         prefs.edit().clear().apply();
     }
 
-    private void saveLocal(boolean isPro, @NonNull String planCode, long expiresAtMillis, long orderCode) {
+    private void saveLocalWithPendingSync(boolean isPro,
+                                          @NonNull String planCode,
+                                          long expiresAtMillis,
+                                          long orderCode,
+                                          boolean pendingSync,
+                                          int pendingAmountVnd) {
         prefs.edit()
                 .putBoolean(KEY_IS_PRO, isPro)
                 .putString(KEY_PLAN_CODE, planCode)
                 .putLong(KEY_EXPIRES_AT, expiresAtMillis)
                 .putLong(KEY_LAST_ORDER_CODE, orderCode)
+                .putBoolean(KEY_PENDING_SYNC, pendingSync)
+                .putInt(KEY_PENDING_SYNC_AMOUNT, pendingAmountVnd)
                 .apply();
     }
 
@@ -218,7 +262,7 @@ public class SubscriptionManager implements SubscriptionContract {
             FirebaseConfig config = FirebaseConfig.getInstance();
             FirebaseUser currentUser = config.getAuth().getCurrentUser();
             if (currentUser == null) {
-                // Chưa đăng nhập Firebase Auth -> vẫn giữ Pro cục bộ để test/demo mượt
+                // Chưa đăng nhập Firebase Auth -> giữ cờ KEY_PENDING_SYNC = true để đẩy lên khi đăng nhập
                 if (callback != null) {
                     callback.onResult(true);
                 }
@@ -230,18 +274,20 @@ public class SubscriptionManager implements SubscriptionContract {
             Timestamp now = Timestamp.now();
 
             // 1. Lưu lịch sử giao dịch vào collection "payments"
-            Map<String, Object> paymentDoc = new HashMap<>();
-            paymentDoc.put("order_code", orderCode);
-            paymentDoc.put("user_id", uid);
-            paymentDoc.put("plan_code", planCode);
-            paymentDoc.put("amount", amountVnd);
-            paymentDoc.put("provider", "PAYOS");
-            paymentDoc.put("status", "PAID");
-            paymentDoc.put("paid_at", now);
+            if (orderCode > 0L) {
+                Map<String, Object> paymentDoc = new HashMap<>();
+                paymentDoc.put("order_code", orderCode);
+                paymentDoc.put("user_id", uid);
+                paymentDoc.put("plan_code", planCode);
+                paymentDoc.put("amount", amountVnd);
+                paymentDoc.put("provider", "PAYOS");
+                paymentDoc.put("status", "PAID");
+                paymentDoc.put("paid_at", now);
 
-            db.collection(COLLECTION_PAYMENTS)
-                    .document(String.valueOf(orderCode))
-                    .set(paymentDoc, SetOptions.merge());
+                db.collection(COLLECTION_PAYMENTS)
+                        .document(String.valueOf(orderCode))
+                        .set(paymentDoc, SetOptions.merge());
+            }
 
             // 2. Cập nhật trường Pro trên document người dùng (merge để không ghi đè dữ liệu khác)
             Map<String, Object> userUpdate = new HashMap<>();
@@ -255,12 +301,16 @@ public class SubscriptionManager implements SubscriptionContract {
                     .document(uid)
                     .set(userUpdate, SetOptions.merge())
                     .addOnSuccessListener(unused -> {
+                        prefs.edit()
+                                .putBoolean(KEY_PENDING_SYNC, false)
+                                .putInt(KEY_PENDING_SYNC_AMOUNT, 0)
+                                .apply();
                         if (callback != null) {
                             callback.onResult(true);
                         }
                     })
                     .addOnFailureListener(e -> {
-                        Log.w(TAG, "Lưu Pro lên Firestore thất bại (đã lưu cục bộ).", e);
+                        Log.w(TAG, "Lưu Pro lên Firestore thất bại (giữ cờ pending sync cục bộ).", e);
                         if (callback != null) {
                             callback.onResult(true);
                         }

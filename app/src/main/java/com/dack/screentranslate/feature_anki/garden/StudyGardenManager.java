@@ -143,10 +143,19 @@ public final class StudyGardenManager {
     private final Storage storage;
     @NonNull
     private final LongSupplier epochDaySupplier;
+    @NonNull
+    private final java.util.function.Supplier<String> userIdSupplier;
 
     public StudyGardenManager(@NonNull Storage storage, @NonNull LongSupplier epochDaySupplier) {
+        this(storage, epochDaySupplier, () -> "local_user");
+    }
+
+    public StudyGardenManager(@NonNull Storage storage,
+                              @NonNull LongSupplier epochDaySupplier,
+                              @NonNull java.util.function.Supplier<String> userIdSupplier) {
         this.storage = storage;
         this.epochDaySupplier = epochDaySupplier;
+        this.userIdSupplier = userIdSupplier;
     }
 
     @NonNull
@@ -154,16 +163,39 @@ public final class StudyGardenManager {
         if (instance == null) {
             synchronized (StudyGardenManager.class) {
                 if (instance == null) {
-                    SharedPreferences prefs = context.getApplicationContext()
-                            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                    final Context appCtx = context.getApplicationContext();
+                    SharedPreferences prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
                     instance = new StudyGardenManager(
                             new SharedPrefsStorage(prefs),
-                            StudyGardenManager::currentLocalEpochDay
+                            StudyGardenManager::currentLocalEpochDay,
+                            () -> {
+                                try {
+                                    return com.dack.screentranslate.feature_dictionary.DictionaryModule
+                                            .getInstance(appCtx)
+                                            .getUserSessionProvider()
+                                            .getCurrentUserId();
+                                } catch (Exception e) {
+                                    return "local_user";
+                                }
+                            }
                     );
                 }
             }
         }
         return instance;
+    }
+
+    @NonNull
+    private String scopedKey(@NonNull String baseKey) {
+        String uid = userIdSupplier.get();
+        if (uid == null) {
+            return baseKey;
+        }
+        String trimmed = uid.trim();
+        if (trimmed.isEmpty() || "local_user".equals(trimmed)) {
+            return baseKey;
+        }
+        return "u_" + trimmed + "_" + baseKey;
     }
 
     private static long currentLocalEpochDay() {
@@ -173,38 +205,39 @@ public final class StudyGardenManager {
     }
 
     public synchronized int getTotalWaterDrops() {
-        return Math.max(0, storage.getInt(KEY_TOTAL_DROPS, 0));
+        return Math.max(0, storage.getInt(scopedKey(KEY_TOTAL_DROPS), 0));
     }
 
     public synchronized int getStreakDays() {
         long today = epochDaySupplier.getAsLong();
-        long lastDay = storage.getLong(KEY_LAST_STUDY_DAY, -1L);
+        long lastDay = storage.getLong(scopedKey(KEY_LAST_STUDY_DAY), -1L);
         if (lastDay < 0L || today - lastDay > 1L) {
             return 0;
         }
-        return Math.max(0, storage.getInt(KEY_STREAK_DAYS, 0));
+        return Math.max(0, storage.getInt(scopedKey(KEY_STREAK_DAYS), 0));
     }
 
     public synchronized int getTodayReviewedCards() {
         long today = epochDaySupplier.getAsLong();
-        long recordedDay = storage.getLong(KEY_TODAY_CARDS_DAY, -1L);
+        long recordedDay = storage.getLong(scopedKey(KEY_TODAY_CARDS_DAY), -1L);
         if (recordedDay != today) {
             return 0;
         }
-        return Math.max(0, storage.getInt(KEY_TODAY_CARDS_COUNT, 0));
+        return Math.max(0, storage.getInt(scopedKey(KEY_TODAY_CARDS_COUNT), 0));
     }
 
     public synchronized int getDailyGoalCards() {
-        return Math.max(5, storage.getInt(KEY_DAILY_GOAL_CARDS, DEFAULT_DAILY_GOAL_CARDS));
+        return Math.max(5, storage.getInt(scopedKey(KEY_DAILY_GOAL_CARDS), DEFAULT_DAILY_GOAL_CARDS));
     }
 
     public synchronized void setDailyGoalCards(int goalCards) {
-        storage.putInt(KEY_DAILY_GOAL_CARDS, Math.max(5, Math.min(200, goalCards)));
+        storage.putInt(scopedKey(KEY_DAILY_GOAL_CARDS), Math.max(5, Math.min(200, goalCards)));
     }
 
     @NonNull
     public synchronized TreeSpecies getActiveSpecies() {
-        TreeSpecies saved = TreeSpecies.fromId(storage.getString(KEY_ACTIVE_SPECIES, TreeSpecies.OAK_EMERALD.getId()));
+        TreeSpecies saved = TreeSpecies.fromId(
+                storage.getString(scopedKey(KEY_ACTIVE_SPECIES), TreeSpecies.OAK_EMERALD.getId()));
         if (!isSpeciesUnlocked(saved)) {
             return TreeSpecies.OAK_EMERALD;
         }
@@ -215,7 +248,7 @@ public final class StudyGardenManager {
         if (!isSpeciesUnlocked(species)) {
             return false;
         }
-        storage.putString(KEY_ACTIVE_SPECIES, species.getId());
+        storage.putString(scopedKey(KEY_ACTIVE_SPECIES), species.getId());
         return true;
     }
 
@@ -234,9 +267,16 @@ public final class StudyGardenManager {
         return count;
     }
 
+    private int getRawSpeciesDrops(@NonNull TreeSpecies species) {
+        return Math.max(0, storage.getInt(scopedKey(KEY_PREFIX_SPECIES_DROPS + species.getId()), 0));
+    }
+
     public synchronized int getSpeciesDrops(@NonNull TreeSpecies species) {
-        int raw = Math.max(0, storage.getInt(KEY_PREFIX_SPECIES_DROPS + species.getId(), 0));
-        return Math.min(raw, species.getDropsToBloom());
+        return Math.min(getRawSpeciesDrops(species), species.getDropsToBloom());
+    }
+
+    public synchronized int getSpeciesOverflowDrops(@NonNull TreeSpecies species) {
+        return Math.max(0, getRawSpeciesDrops(species) - species.getDropsToBloom());
     }
 
     @NonNull
@@ -250,7 +290,7 @@ public final class StudyGardenManager {
     }
 
     public synchronized int getHarvestedCount(@NonNull TreeSpecies species) {
-        return Math.max(0, storage.getInt(KEY_PREFIX_HARVESTED + species.getId(), 0));
+        return Math.max(0, storage.getInt(scopedKey(KEY_PREFIX_HARVESTED + species.getId()), 0));
     }
 
     /**
@@ -268,15 +308,17 @@ public final class StudyGardenManager {
     }
 
     /**
-     * Khi cây hiện tại đã đạt cấp {@link GrowthStage#BLOOMING}, lưu cây vào rừng sưu tập và gieo hạt mới cùng loài.
+     * Khi cây hiện tại đã đạt cấp {@link GrowthStage#BLOOMING}, lưu cây vào rừng sưu tập và gieo hạt mới cùng loài,
+     * đồng thời bảo toàn lượng giọt sương dư ra trong phiên học cho hạt giống mới!
      */
     public synchronized boolean harvestAndReplant(@NonNull TreeSpecies species) {
         if (getSpeciesStage(species) != GrowthStage.BLOOMING) {
             return false;
         }
         int harvested = getHarvestedCount(species) + 1;
-        storage.putInt(KEY_PREFIX_HARVESTED + species.getId(), harvested);
-        storage.putInt(KEY_PREFIX_SPECIES_DROPS + species.getId(), 0);
+        int carryOverDrops = Math.max(0, getRawSpeciesDrops(species) - species.getDropsToBloom());
+        storage.putInt(scopedKey(KEY_PREFIX_HARVESTED + species.getId()), harvested);
+        storage.putInt(scopedKey(KEY_PREFIX_SPECIES_DROPS + species.getId()), carryOverDrops);
         return true;
     }
 
@@ -308,8 +350,8 @@ public final class StudyGardenManager {
         long today = epochDaySupplier.getAsLong();
         int prevTodayCount = getTodayReviewedCards();
         int newTodayCount = prevTodayCount + 1;
-        storage.putLong(KEY_TODAY_CARDS_DAY, today);
-        storage.putInt(KEY_TODAY_CARDS_COUNT, newTodayCount);
+        storage.putLong(scopedKey(KEY_TODAY_CARDS_DAY), today);
+        storage.putInt(scopedKey(KEY_TODAY_CARDS_COUNT), newTodayCount);
 
         int goal = getDailyGoalCards();
         boolean goalJustCompleted = prevTodayCount < goal && newTodayCount >= goal;
@@ -333,16 +375,17 @@ public final class StudyGardenManager {
         int safeAdd = Math.max(1, dropsToAdd);
         int oldTotal = getTotalWaterDrops();
         int newTotal = oldTotal + safeAdd;
-        storage.putInt(KEY_TOTAL_DROPS, newTotal);
+        storage.putInt(scopedKey(KEY_TOTAL_DROPS), newTotal);
 
         int updatedStreak = touchStudyStreak();
 
         TreeSpecies active = getActiveSpecies();
         GrowthStage prevStage = getSpeciesStage(active);
-        int oldSpeciesDrops = getSpeciesDrops(active);
-        int newSpeciesDrops = Math.min(active.getDropsToBloom(), oldSpeciesDrops + safeAdd);
-        storage.putInt(KEY_PREFIX_SPECIES_DROPS + active.getId(), newSpeciesDrops);
-        GrowthStage nextStage = GrowthStage.fromProgress(newSpeciesDrops, active.getDropsToBloom());
+        int oldRawDrops = getRawSpeciesDrops(active);
+        int newRawDrops = oldRawDrops + safeAdd;
+        storage.putInt(scopedKey(KEY_PREFIX_SPECIES_DROPS + active.getId()), newRawDrops);
+        int clampedDrops = Math.min(active.getDropsToBloom(), newRawDrops);
+        GrowthStage nextStage = GrowthStage.fromProgress(clampedDrops, active.getDropsToBloom());
 
         List<TreeSpecies> unlockedNow = new ArrayList<>();
         for (TreeSpecies candidate : TreeSpecies.values()) {
@@ -366,8 +409,8 @@ public final class StudyGardenManager {
 
     private int touchStudyStreak() {
         long today = epochDaySupplier.getAsLong();
-        long lastDay = storage.getLong(KEY_LAST_STUDY_DAY, -1L);
-        int currentStreak = Math.max(0, storage.getInt(KEY_STREAK_DAYS, 0));
+        long lastDay = storage.getLong(scopedKey(KEY_LAST_STUDY_DAY), -1L);
+        int currentStreak = Math.max(0, storage.getInt(scopedKey(KEY_STREAK_DAYS), 0));
 
         int nextStreak;
         if (lastDay == today) {
@@ -377,8 +420,8 @@ public final class StudyGardenManager {
         } else {
             nextStreak = 1;
         }
-        storage.putLong(KEY_LAST_STUDY_DAY, today);
-        storage.putInt(KEY_STREAK_DAYS, nextStreak);
+        storage.putLong(scopedKey(KEY_LAST_STUDY_DAY), today);
+        storage.putInt(scopedKey(KEY_STREAK_DAYS), nextStreak);
         return nextStreak;
     }
 

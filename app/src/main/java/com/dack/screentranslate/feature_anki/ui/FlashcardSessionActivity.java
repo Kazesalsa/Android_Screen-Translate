@@ -92,6 +92,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private ProgressBar progressSession;
     private ProgressBar progressLoading;
     private View layoutCardTools;
+    private View btnFlashcardSuspend;
 
     private MaterialCardView cardFlashcard;
     private View layoutCardFlipSurface;
@@ -104,6 +105,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private View btnFrontListeningSpeak;
     private TextView tvCardFrontMain;
     private TextView tvCardFrontSub;
+    private TextView tvCardFlipHint;
 
     // Back face views
     private View viewCardFlagDotBack;
@@ -141,11 +143,14 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private String deckId = "";
     @Nullable
     private String filterFlagId;
+    @NonNull
+    private String currentUserId = "local_user";
 
     private final Queue<Card> studyQueue = new ArrayDeque<>();
     private final List<Card> allActiveDeckCards = new ArrayList<>();
     private final Map<String, Note> noteMap = new HashMap<>();
     private final List<Flag> userFlags = new ArrayList<>();
+    private final Set<String> rewardedCardIds = new java.util.HashSet<>();
     private final SrsScheduler localScheduler = new SrsScheduler();
 
     private int totalInitialCards = 0;
@@ -161,6 +166,9 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private boolean hasRevealedOnce = false;
     private boolean isShowingBackFace = false;
     private boolean isFlipping = false;
+    private boolean isCramPracticeMode = false;
+    private boolean isSuspendingCard = false;
+    private boolean hasMilestoneText = false;
 
     @Nullable
     private AnkiTtsManager ttsManager;
@@ -215,6 +223,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         progressSession = findViewById(R.id.progressFlashcardSession);
         progressLoading = findViewById(R.id.progressFlashcardLoading);
         layoutCardTools = findViewById(R.id.layoutCardTools);
+        btnFlashcardSuspend = findViewById(R.id.btnFlashcardSuspend);
 
         cardFlashcard = findViewById(R.id.cardFlashcard);
         layoutCardFlipSurface = findViewById(R.id.layoutCardFlipSurface);
@@ -227,6 +236,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         btnFrontListeningSpeak = findViewById(R.id.btnFrontListeningSpeak);
         tvCardFrontMain = findViewById(R.id.tvCardFrontMain);
         tvCardFrontSub = findViewById(R.id.tvCardFrontSub);
+        tvCardFlipHint = findViewById(R.id.tvCardFlipHint);
 
         viewCardFlagDotBack = findViewById(R.id.viewCardFlagDotBack);
         layoutTypedEvalBox = findViewById(R.id.layoutTypedEvalBox);
@@ -266,7 +276,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         btnCardCornerSpeak.setOnClickListener(v -> speakCurrentWord());
         btnFrontListeningSpeak.setOnClickListener(v -> speakCurrentWord());
         findViewById(R.id.btnFlashcardFlag).setOnClickListener(v -> showFlagPickerDialog());
-        findViewById(R.id.btnFlashcardSuspend).setOnClickListener(v -> suspendCurrentCard());
+        btnFlashcardSuspend.setOnClickListener(v -> suspendCurrentCard());
         layoutDewPill.setOnClickListener(v ->
                 startActivity(new Intent(this, StudyGardenActivity.class)));
         btnSessionOpenGarden.setOnClickListener(v ->
@@ -291,6 +301,8 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                 Toast.makeText(this, "Các thẻ trong bộ này đang tạm ẩn.", Toast.LENGTH_SHORT).show();
                 return;
             }
+            // Chế độ Luyện tự do (Cram Mode): không làm sai lệch lịch SRS SM-2 và không farm giọt sương
+            isCramPracticeMode = true;
             totalInitialCards = studyQueue.size();
             completedCount = 0;
             showNextCard();
@@ -303,6 +315,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
         btnShowAnswer.setOnClickListener(v -> revealBackWithTypedOrSkipped(false));
         btnCheckTypedAnswer.setOnClickListener(v -> revealBackWithTypedOrSkipped(true));
+        etTypedAnswer.setOnFocusChangeListener((v, hasFocus) -> updateCompactTypingState(hasFocus));
         etTypedAnswer.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 revealBackWithTypedOrSkipped(true);
@@ -315,6 +328,15 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         btnRateHard.setOnClickListener(v -> submitRating(Difficulty.HARD));
         btnRateMedium.setOnClickListener(v -> submitRating(Difficulty.MEDIUM));
         btnRateEasy.setOnClickListener(v -> submitRating(Difficulty.EASY));
+    }
+
+    private void updateCompactTypingState(boolean typingActive) {
+        if (tvCardFlipHint != null) {
+            tvCardFlipHint.setVisibility(typingActive ? View.GONE : View.VISIBLE);
+        }
+        if (layoutGardenMilestoneBanner != null && hasMilestoneText) {
+            layoutGardenMilestoneBanner.setVisibility(typingActive ? View.GONE : View.VISIBLE);
+        }
     }
 
     private void handleCardTap() {
@@ -450,7 +472,14 @@ public class FlashcardSessionActivity extends AppCompatActivity {
             }
         }
 
-        // Hiển thị số ngày ôn tiếp theo động theo SrsScheduler / AnkiBackendFacade
+        // Hiển thị số ngày ôn tiếp theo động theo SrsScheduler / AnkiBackendFacade (hoặc nhãn Luyện tự do ở Cram Mode)
+        if (isCramPracticeMode) {
+            btnRateAgain.setText("Quên\nLặp lại");
+            btnRateHard.setText("Khó\nQua thẻ");
+            btnRateMedium.setText("Tốt\nQua thẻ");
+            btnRateEasy.setText("Dễ\nQua thẻ");
+            return;
+        }
         AnkiBackendFacade facade = AnkiBackendFacade.getInstance();
         int daysHard = facade.previewNextIntervalDays(card, eval, Difficulty.HARD);
         int daysMedium = facade.previewNextIntervalDays(card, eval, Difficulty.MEDIUM);
@@ -471,20 +500,26 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     }
 
     private void loadSessionData() {
+        isCramPracticeMode = false;
+        isSuspendingCard = false;
+        rewardedCardIds.clear();
         progressLoading.setVisibility(View.VISIBLE);
         PrefsManager prefs = PrefsManager.getInstance(this);
         int newLimit = prefs.getDailyNewLimit();
         int reviewLimit = prefs.getDailyReviewLimit();
 
-        String userId = DictionaryModule.getInstance(this)
+        currentUserId = DictionaryModule.getInstance(this)
                 .getUserSessionProvider()
                 .getCurrentUserId();
 
         try {
             AnkiBackendFacade facade = AnkiBackendFacade.getInstance();
-            facade.getFlagsByUser(userId, new DataCallback<List<Flag>>() {
+            facade.getFlagsByUser(currentUserId, new DataCallback<List<Flag>>() {
                 @Override
                 public void onSuccess(List<Flag> data) {
+                    if (isFinishing() || isDestroyed()) {
+                        return;
+                    }
                     userFlags.clear();
                     if (data != null) {
                         userFlags.addAll(data);
@@ -497,15 +532,19 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                 }
             });
 
-            loadSessionFromLocalRoom(facade, newLimit, reviewLimit);
+            loadSessionFromLocalRoom(facade, currentUserId, newLimit, reviewLimit);
         } catch (Exception e) {
-            loadSessionFromLocalRoom(null, newLimit, reviewLimit);
+            loadSessionFromLocalRoom(null, currentUserId, newLimit, reviewLimit);
         }
     }
 
     private void loadSessionFromLocalRoom(@Nullable AnkiBackendFacade remoteFallbackFacade,
+                                          @NonNull String userId,
                                           int dailyNewLimit,
                                           int dailyReviewLimit) {
+        final int remainingNewLimit = Math.max(0, dailyNewLimit - getDailyQuotaUsedToday(userId, true));
+        final int remainingReviewLimit = Math.max(0, dailyReviewLimit - getDailyQuotaUsedToday(userId, false));
+
         AppExecutors.getInstance().diskIO().execute(() -> {
             Map<String, Note> localNotes = new HashMap<>();
             List<Card> localActiveCards = new ArrayList<>();
@@ -516,8 +555,13 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
                 if (filterFlagId != null && !filterFlagId.trim().isEmpty()) {
                     try (Cursor cursor = db.query(
-                            "SELECT DISTINCT note_id FROM cards WHERE flag_id = ? AND sync_status != 2",
-                            new Object[]{filterFlagId.trim()}
+                            "SELECT DISTINCT c.note_id "
+                                    + "FROM cards c "
+                                    + "INNER JOIN notes n ON n.id = c.note_id "
+                                    + "INNER JOIN decks d ON d.id = c.deck_id "
+                                    + "WHERE d.user_id = ? AND d.sync_status != 2 "
+                                    + "AND n.sync_status != 2 AND c.flag_id = ? AND c.sync_status != 2",
+                            new Object[]{userId, filterFlagId.trim()}
                     )) {
                         while (cursor.moveToNext()) {
                             String id = cursor.getString(0);
@@ -527,7 +571,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                         }
                     }
                 } else if (deckId != null && !deckId.trim().isEmpty()) {
-                    List<String> targetDeckIds = collectLocalDeckTreeIds(db, deckId.trim());
+                    List<String> targetDeckIds = collectLocalDeckTreeIds(db, deckId.trim(), userId);
                     for (String dId : targetDeckIds) {
                         try (Cursor cursor = db.query(
                                 "SELECT id FROM notes WHERE deck_id = ? AND sync_status != 2 ORDER BY created_at ASC",
@@ -561,14 +605,14 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                         }
                         localActiveCards.add(c);
                     }
-                    dueQueue = buildLocalStudyQueue(localActiveCards, dailyNewLimit, dailyReviewLimit);
+                    dueQueue = buildLocalStudyQueue(localActiveCards, remainingNewLimit, remainingReviewLimit);
                 }
             } catch (Exception ignored) {
             }
 
             final List<Card> resolvedQueue = dueQueue;
             AppExecutors.getInstance().mainThread().execute(() -> {
-                if (isFinishing()) {
+                if (isFinishing() || isDestroyed()) {
                     return;
                 }
                 if (!localNotes.isEmpty()) {
@@ -583,7 +627,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                     completedCount = 0;
                     showNextCard();
                 } else if (remoteFallbackFacade != null && deckId != null && !deckId.trim().isEmpty()) {
-                    loadSessionFromRemote(remoteFallbackFacade, dailyNewLimit, dailyReviewLimit);
+                    loadSessionFromRemote(remoteFallbackFacade, remainingNewLimit, remainingReviewLimit);
                 } else {
                     progressLoading.setVisibility(View.GONE);
                     noteMap.clear();
@@ -598,17 +642,27 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     }
 
     @NonNull
-    private static List<String> collectLocalDeckTreeIds(@NonNull AppDatabase db, @NonNull String rootDeckId) {
+    private static List<String> collectLocalDeckTreeIds(@NonNull AppDatabase db,
+                                                        @NonNull String rootDeckId,
+                                                        @NonNull String userId) {
         Set<String> visited = new LinkedHashSet<>();
         Queue<String> frontier = new ArrayDeque<>();
-        visited.add(rootDeckId);
-        frontier.add(rootDeckId);
+        try (Cursor rootCursor = db.query(
+                "SELECT id FROM decks WHERE id = ? AND user_id = ? AND sync_status != 2",
+                new Object[]{rootDeckId, userId}
+        )) {
+            if (rootCursor.moveToFirst()) {
+                visited.add(rootDeckId);
+                frontier.add(rootDeckId);
+            }
+        } catch (Exception ignored) {
+        }
 
         while (!frontier.isEmpty()) {
             String current = frontier.poll();
             try (Cursor cursor = db.query(
-                    "SELECT id FROM decks WHERE parent_deck_id = ? AND sync_status != 2",
-                    new Object[]{current}
+                    "SELECT id FROM decks WHERE parent_deck_id = ? AND user_id = ? AND sync_status != 2",
+                    new Object[]{current, userId}
             )) {
                 while (cursor.moveToNext()) {
                     String childId = cursor.getString(0);
@@ -628,7 +682,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         facade.getStudyQueue(deckId, dailyNewLimit, dailyReviewLimit, true, new DataCallback<List<Card>>() {
             @Override
             public void onSuccess(List<Card> queueCards) {
-                if (isFinishing()) {
+                if (isFinishing() || isDestroyed()) {
                     return;
                 }
                 List<Card> safeCards = queueCards != null ? queueCards : new ArrayList<>();
@@ -642,7 +696,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                 facade.getNotesByDecks(new ArrayList<>(deckIds), new DataCallback<List<Note>>() {
                     @Override
                     public void onSuccess(List<Note> notes) {
-                        if (isFinishing()) {
+                        if (isFinishing() || isDestroyed()) {
                             return;
                         }
                         progressLoading.setVisibility(View.GONE);
@@ -665,7 +719,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(Exception e) {
-                        if (!isFinishing()) {
+                        if (!isFinishing() && !isDestroyed()) {
                             progressLoading.setVisibility(View.GONE);
                             showSessionCompleted();
                         }
@@ -675,7 +729,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
             @Override
             public void onError(Exception e) {
-                if (!isFinishing()) {
+                if (!isFinishing() && !isDestroyed()) {
                     progressLoading.setVisibility(View.GONE);
                     showSessionCompleted();
                 }
@@ -745,12 +799,63 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         return queue;
     }
 
-    private void persistCardLocallyIfPresent(@NonNull Card card) {
+    private int getDailyQuotaUsedToday(@NonNull String userId, boolean newCardsQuota) {
+        android.content.SharedPreferences sp = getSharedPreferences("anki_daily_quota_prefs", Context.MODE_PRIVATE);
+        long todayEpoch = localEpochDay();
+        String scope = resolveQuotaScopeKey(userId);
+        long savedDay = sp.getLong(scope + "_day", -1L);
+        if (savedDay != todayEpoch) {
+            return 0;
+        }
+        return Math.max(0, sp.getInt(scope + (newCardsQuota ? "_new" : "_rev"), 0));
+    }
+
+    private void recordDailyQuotaUsedToday(@NonNull String userId, boolean wasNewCard) {
+        android.content.SharedPreferences sp = getSharedPreferences("anki_daily_quota_prefs", Context.MODE_PRIVATE);
+        long todayEpoch = localEpochDay();
+        String scope = resolveQuotaScopeKey(userId);
+        long savedDay = sp.getLong(scope + "_day", -1L);
+        int curNew = savedDay == todayEpoch ? Math.max(0, sp.getInt(scope + "_new", 0)) : 0;
+        int curRev = savedDay == todayEpoch ? Math.max(0, sp.getInt(scope + "_rev", 0)) : 0;
+        if (wasNewCard) {
+            curNew++;
+        } else {
+            curRev++;
+        }
+        sp.edit()
+                .putLong(scope + "_day", todayEpoch)
+                .putInt(scope + "_new", curNew)
+                .putInt(scope + "_rev", curRev)
+                .apply();
+    }
+
+    @NonNull
+    private String resolveQuotaScopeKey(@NonNull String userId) {
+        String target = (deckId != null && !deckId.trim().isEmpty())
+                ? "d_" + deckId.trim()
+                : "f_" + (filterFlagId != null ? filterFlagId.trim() : "all");
+        return "u_" + userId + "_" + target;
+    }
+
+    private static long localEpochDay() {
+        long now = System.currentTimeMillis();
+        long offset = java.util.TimeZone.getDefault().getOffset(now);
+        return java.util.concurrent.TimeUnit.MILLISECONDS.toDays(now + offset);
+    }
+
+    private void persistCardLocallyIfPresent(@NonNull Card card, int requestedSyncStatus) {
         AppExecutors.getInstance().diskIO().execute(() -> {
             try {
                 AppDatabase db = AppDatabase.getInstance(getApplicationContext());
                 if (card.getNoteId() != null && db.noteDao().getByIdSync(card.getNoteId()) != null) {
-                    db.cardDao().upsert(DictionaryEntityMapper.toEntity(card, SyncStatus.PENDING_UPSERT));
+                    int finalSyncStatus = requestedSyncStatus;
+                    if (requestedSyncStatus == SyncStatus.PENDING_UPSERT && card.getId() != null) {
+                        CardEntity existing = db.cardDao().getByIdSync(card.getId());
+                        if (existing != null && existing.getSyncStatus() == SyncStatus.PENDING_SRS_REVIEW) {
+                            finalSyncStatus = SyncStatus.PENDING_SRS_REVIEW;
+                        }
+                    }
+                    db.cardDao().upsert(DictionaryEntityMapper.toEntity(card, finalSyncStatus));
                 }
             } catch (Exception ignored) {
             }
@@ -769,6 +874,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         hasRevealedOnce = false;
         isShowingBackFace = false;
         isFlipping = false;
+        isSuspendingCard = false;
 
         cardFlashcard.animate().cancel();
         cardFlashcard.setRotationY(0f);
@@ -777,14 +883,18 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         updateProgressHeader();
         layoutSessionDone.setVisibility(View.GONE);
         layoutCardTools.setVisibility(View.VISIBLE);
+        btnFlashcardSuspend.setEnabled(true);
         cardFlashcard.setVisibility(View.VISIBLE);
         layoutCardFrontFace.setVisibility(View.VISIBLE);
         layoutCardBackFace.setVisibility(View.GONE);
         layoutTypedEvalBox.setVisibility(View.GONE);
 
         etTypedAnswer.setText("");
+        etTypedAnswer.clearFocus();
+        updateCompactTypingState(false);
         layoutPreFlipControls.setVisibility(View.VISIBLE);
         layoutRatingButtons.setVisibility(View.GONE);
+        setRatingButtonsEnabled(true);
 
         CardType cardType = currentCard.getCardType() != null
                 ? currentCard.getCardType()
@@ -892,19 +1002,32 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     }
 
     private void submitRating(@NonNull Difficulty difficulty) {
-        if (currentCard == null) {
+        if (currentCard == null || isSuspendingCard) {
             return;
         }
         final Card reviewedCard = currentCard;
+        final boolean wasNewCard = reviewedCard.getStatus() == CardStatus.NEW;
         final TypedAnswerEvaluation eval = currentEvaluation != null
                 ? currentEvaluation
                 : AnkiBackendFacade.getInstance().createSkippedEvaluation(
                         reviewedCard,
                         currentNote != null ? currentNote : createFallbackNote()
                 );
+        final boolean exactTyped = !eval.isSkipped() && eval.isExactMatch();
+
+        // Chế độ Luyện tự do (Cram Mode): ôn nhanh toàn bộ thẻ mà không ghi đè lịch SM-2 và không farm giọt sương
+        if (isCramPracticeMode) {
+            if (difficulty == Difficulty.AGAIN) {
+                studyQueue.offer(reviewedCard);
+            } else {
+                completedCount++;
+            }
+            showNextCard();
+            return;
+        }
 
         setRatingButtonsEnabled(false);
-        rewardTreeWaterOnReview(difficulty, !eval.isSkipped() && eval.isExactMatch());
+        btnFlashcardSuspend.setEnabled(false);
 
         AnkiBackendFacade.getInstance().submitStudyReview(
                 reviewedCard,
@@ -916,27 +1039,41 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                         Card resolved = result != null && result.getUpdatedCard() != null
                                 ? result.getUpdatedCard()
                                 : reviewedCard;
-                        persistCardLocallyIfPresent(resolved);
-                        if (isFinishing()) {
+                        persistCardLocallyIfPresent(resolved, SyncStatus.SYNCED);
+                        if (isFinishing() || isDestroyed()) {
                             return;
                         }
-                        setRatingButtonsEnabled(true);
-                        advanceAfterReview(resolved);
+                        handleResolvedSrsReview(resolved, wasNewCard, difficulty, exactTyped);
                     }
 
                     @Override
                     public void onError(Exception e) {
-                        // Offline fallback: áp dụng cùng thuật toán SrsScheduler cục bộ & lưu vào Room
+                        // Offline fallback: áp dụng SrsScheduler cục bộ & đánh dấu PENDING_SRS_REVIEW để đẩy đầy đủ khi có mạng
                         localScheduler.applyCombinedReview(reviewedCard, eval, difficulty);
-                        persistCardLocallyIfPresent(reviewedCard);
-                        if (isFinishing()) {
+                        persistCardLocallyIfPresent(reviewedCard, SyncStatus.PENDING_SRS_REVIEW);
+                        if (isFinishing() || isDestroyed()) {
                             return;
                         }
-                        setRatingButtonsEnabled(true);
-                        advanceAfterReview(reviewedCard);
+                        handleResolvedSrsReview(reviewedCard, wasNewCard, difficulty, exactTyped);
                     }
                 }
         );
+    }
+
+    private void handleResolvedSrsReview(@NonNull Card resolved,
+                                         boolean wasNewCard,
+                                         @NonNull Difficulty difficulty,
+                                         boolean exactTyped) {
+        setRatingButtonsEnabled(true);
+        btnFlashcardSuspend.setEnabled(true);
+        if (resolved.getInterval() > 0) {
+            recordDailyQuotaUsedToday(currentUserId, wasNewCard);
+            String cardId = resolved.getId();
+            if (cardId == null || rewardedCardIds.add(cardId)) {
+                rewardTreeWaterOnReview(difficulty, exactTyped);
+            }
+        }
+        advanceAfterReview(resolved);
     }
 
     private void rewardTreeWaterOnReview(@NonNull Difficulty difficulty, boolean exactTypedMatch) {
@@ -967,13 +1104,16 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         }
 
         if (milestoneMsg != null) {
+            hasMilestoneText = true;
             tvGardenMilestoneBanner.setText(milestoneMsg);
-            layoutGardenMilestoneBanner.setAlpha(0f);
-            layoutGardenMilestoneBanner.setVisibility(View.VISIBLE);
-            layoutGardenMilestoneBanner.animate()
-                    .alpha(1f)
-                    .setDuration(220L)
-                    .start();
+            if (!etTypedAnswer.hasFocus()) {
+                layoutGardenMilestoneBanner.setAlpha(0f);
+                layoutGardenMilestoneBanner.setVisibility(View.VISIBLE);
+                layoutGardenMilestoneBanner.animate()
+                        .alpha(1f)
+                        .setDuration(220L)
+                        .start();
+            }
         }
     }
 
@@ -996,7 +1136,13 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         flagIds.add(null);
         if (!userFlags.isEmpty()) {
             for (Flag flag : userFlags) {
-                labels.add(flag.getName());
+                if (flag == null) {
+                    continue;
+                }
+                String flagName = flag.getName() != null && !flag.getName().trim().isEmpty()
+                        ? flag.getName().trim()
+                        : "Cờ đánh dấu";
+                labels.add(flagName);
                 flagIds.add(flag.getId());
             }
         } else {
@@ -1011,6 +1157,9 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         new MaterialAlertDialogBuilder(this)
                 .setTitle("Đánh dấu cờ")
                 .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                    if (which < 0 || which >= flagIds.size() || currentCard == null || currentCard.getId() == null) {
+                        return;
+                    }
                     String flagId = flagIds.get(which);
                     final Card targetCard = currentCard;
                     AnkiBackendFacade.getInstance().assignFlagToCard(
@@ -1020,15 +1169,19 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                                 @Override
                                 public void onSuccess(Void data) {
                                     targetCard.setFlagId(flagId);
-                                    persistCardLocallyIfPresent(targetCard);
-                                    refreshFlagDots();
+                                    persistCardLocallyIfPresent(targetCard, SyncStatus.SYNCED);
+                                    if (!isFinishing() && !isDestroyed()) {
+                                        refreshFlagDots();
+                                    }
                                 }
 
                                 @Override
                                 public void onError(Exception e) {
                                     targetCard.setFlagId(flagId);
-                                    persistCardLocallyIfPresent(targetCard);
-                                    refreshFlagDots();
+                                    persistCardLocallyIfPresent(targetCard, SyncStatus.PENDING_UPSERT);
+                                    if (!isFinishing() && !isDestroyed()) {
+                                        refreshFlagDots();
+                                    }
                                 }
                             }
                     );
@@ -1037,9 +1190,12 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     }
 
     private void suspendCurrentCard() {
-        if (currentCard == null || currentCard.getId() == null) {
+        if (currentCard == null || currentCard.getId() == null || isSuspendingCard) {
             return;
         }
+        isSuspendingCard = true;
+        btnFlashcardSuspend.setEnabled(false);
+        setRatingButtonsEnabled(false);
         final Card targetCard = currentCard;
         AnkiBackendFacade.getInstance().toggleSuspendCard(
                 targetCard.getId(),
@@ -1048,24 +1204,34 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                     @Override
                     public void onSuccess(Void data) {
                         targetCard.setSuspended(true);
-                        persistCardLocallyIfPresent(targetCard);
-                        Toast.makeText(FlashcardSessionActivity.this,
-                                "Đã tạm ẩn thẻ.", Toast.LENGTH_SHORT).show();
-                        completedCount++;
-                        showNextCard();
+                        persistCardLocallyIfPresent(targetCard, SyncStatus.SYNCED);
+                        onSuspendCompleted(targetCard);
                     }
 
                     @Override
                     public void onError(Exception e) {
                         targetCard.setSuspended(true);
-                        persistCardLocallyIfPresent(targetCard);
-                        Toast.makeText(FlashcardSessionActivity.this,
-                                "Đã tạm ẩn thẻ.", Toast.LENGTH_SHORT).show();
-                        completedCount++;
-                        showNextCard();
+                        persistCardLocallyIfPresent(targetCard, SyncStatus.PENDING_UPSERT);
+                        onSuspendCompleted(targetCard);
                     }
                 }
         );
+    }
+
+    private void onSuspendCompleted(@NonNull Card targetCard) {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
+        isSuspendingCard = false;
+        Toast.makeText(FlashcardSessionActivity.this, "Đã tạm ẩn thẻ.", Toast.LENGTH_SHORT).show();
+        if (currentCard == targetCard) {
+            completedCount++;
+            showNextCard();
+        } else {
+            studyQueue.remove(targetCard);
+            btnFlashcardSuspend.setEnabled(true);
+            setRatingButtonsEnabled(true);
+        }
     }
 
     private void showSessionCompleted() {

@@ -54,10 +54,11 @@ public class RegisterActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.auth_activity_register);
         View body = findViewById(R.id.layoutRegisterBody);
+        View scroll = findViewById(R.id.scrollRegister);
         com.dack.screentranslate.common.utils.WindowInsetsHelper.setupActivityEdgeToEdge(
                 this,
                 body,
-                body
+                scroll != null ? scroll : body
         );
 
         tilFullName = findViewById(R.id.tilRegisterFullName);
@@ -185,6 +186,9 @@ public class RegisterActivity extends AppCompatActivity {
             FirebaseAuth auth = FirebaseConfig.getInstance().getAuth();
             auth.createUserWithEmailAndPassword(email, password)
                     .addOnSuccessListener(authResult -> {
+                        if (isFinishing() || isDestroyed()) {
+                            return;
+                        }
                         FirebaseUser firebaseUser = authResult.getUser();
                         if (firebaseUser == null) {
                             finishRegisterFlow();
@@ -193,13 +197,18 @@ public class RegisterActivity extends AppCompatActivity {
                         UserProfileChangeRequest profileUpdate = new UserProfileChangeRequest.Builder()
                                 .setDisplayName(fullName)
                                 .build();
-                        firebaseUser.updateProfile(profileUpdate);
-
-                        createFirestoreUserProfile(firebaseUser.getUid(), fullName, email);
+                        firebaseUser.updateProfile(profileUpdate)
+                                .addOnCompleteListener(task -> {
+                                    if (!isFinishing() && !isDestroyed()) {
+                                        createFirestoreUserProfile(firebaseUser.getUid(), fullName, email);
+                                    }
+                                });
                     })
                     .addOnFailureListener(e -> {
-                        setLoading(false);
-                        showBannerError("Đăng ký thất bại: " + e.getMessage());
+                        if (!isFinishing() && !isDestroyed()) {
+                            setLoading(false);
+                            showBannerError("Đăng ký thất bại: " + e.getMessage());
+                        }
                     });
         } catch (Exception e) {
             setLoading(false);
@@ -238,6 +247,9 @@ public class RegisterActivity extends AppCompatActivity {
     }
 
     private void finishRegisterFlow() {
+        if (isFinishing() || isDestroyed()) {
+            return;
+        }
         setLoading(false);
         Toast.makeText(this, "Đăng ký tài khoản thành công!", Toast.LENGTH_SHORT).show();
         setResult(RESULT_OK);
