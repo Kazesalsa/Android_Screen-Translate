@@ -51,10 +51,6 @@
             android:exported="false" />
 
         <activity
-            android:name=".feature_anki.debug_sandbox.AnkiSandboxActivity"
-            android:exported="false" />
-
-        <activity
             android:name=".feature_overlay.subtitle.SubtitleTranscriptActivity"
             android:exported="false"
             android:launchMode="singleTop" />

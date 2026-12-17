@@ -17,6 +17,7 @@ import java.util.Map;
 
 public class NoteRemoteDataSource {
 
+    private static final int WHERE_IN_LIMIT = 10;
     private static final int MAX_BATCH_OPERATIONS = 450;
 
     private FirebaseFirestore firestore;
@@ -95,6 +96,18 @@ public class NoteRemoteDataSource {
                 .addOnFailureListener(callback::onError);
     }
 
+    public void getNotesByDecks(List<String> deckIds, DataCallback<List<Note>> callback) {
+        if (deckIds == null || deckIds.isEmpty()) {
+            callback.onSuccess(new ArrayList<>());
+            return;
+        }
+        if (requireFirestore(callback) == null) {
+            return;
+        }
+        List<Note> accumulated = new ArrayList<>();
+        fetchNotesByDeckChunk(deckIds, 0, accumulated, callback);
+    }
+
     public void updateNote(Note note, DataCallback<Void> callback) {
         FirebaseFirestore db = requireFirestore(callback);
         if (db == null) {
@@ -142,6 +155,32 @@ public class NoteRemoteDataSource {
                     } else {
                         commitCascadeDeleteChunks(cardDocs, 0, noteRef, callback);
                     }
+                })
+                .addOnFailureListener(callback::onError);
+    }
+
+    private void fetchNotesByDeckChunk(List<String> deckIds,
+                                       int startIndex,
+                                       List<Note> accumulated,
+                                       DataCallback<List<Note>> callback) {
+        if (startIndex >= deckIds.size()) {
+            callback.onSuccess(accumulated);
+            return;
+        }
+        int endIndex = Math.min(startIndex + WHERE_IN_LIMIT, deckIds.size());
+        List<String> chunk = deckIds.subList(startIndex, endIndex);
+
+        firestore.collection(FirestoreCollections.NOTES)
+                .whereIn(Note.FIELD_DECK_ID, chunk)
+                .get()
+                .addOnSuccessListener(querySnapshot -> {
+                    for (DocumentSnapshot doc : querySnapshot.getDocuments()) {
+                        Note note = Note.fromDocument(doc);
+                        if (note != null) {
+                            accumulated.add(note);
+                        }
+                    }
+                    fetchNotesByDeckChunk(deckIds, endIndex, accumulated, callback);
                 })
                 .addOnFailureListener(callback::onError);
     }

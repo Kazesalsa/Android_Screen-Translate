@@ -2,19 +2,27 @@ package com.dack.screentranslate.feature_pro_ml.home;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
+import android.speech.tts.TextToSpeech;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
@@ -28,9 +36,17 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.dack.screentranslate.R;
+import com.dack.screentranslate.common.contract.VocabSaveContract;
+import com.dack.screentranslate.common.contract.WordTranslateContract;
 import com.dack.screentranslate.common.utils.PermissionHelper;
 import com.dack.screentranslate.common.utils.PrefsManager;
+import com.dack.screentranslate.common.utils.TtsLocaleHelper;
 import com.dack.screentranslate.common.utils.WindowInsetsHelper;
+import com.dack.screentranslate.feature_dictionary.DictionaryModule;
+import com.dack.screentranslate.feature_dictionary.domain.lookup.LookupResponse;
+import com.dack.screentranslate.feature_dictionary.domain.tokenizer.WordToken;
+import com.dack.screentranslate.feature_dictionary.quicksave.QuickSaveController;
+import com.dack.screentranslate.feature_dictionary.viewmodel.ResultCallback;
 import com.dack.screentranslate.feature_overlay.service.ScreenTranslateService;
 import com.dack.screentranslate.feature_overlay.subtitle.SubtitleSessionManager;
 import com.dack.screentranslate.feature_overlay.subtitle.SubtitleTranscriptActivity;
@@ -46,11 +62,10 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Tab Trang chủ chi tiết (TV2 + điều khiển Overlay TV1):
- * - Thẻ Hero đổi màu động theo trạng thái dịch màn hình + dịch văn bản nhanh / dịch thử.
- * - Bảng trạng thái quyền hệ thống (Overlay + Notification) cho phép cấp quyền 1 chạm.
- * - Chọn cặp ngôn ngữ, preset 1 chạm, nút xoay đảo ngôn ngữ, tự động kiểm tra & tải gói ML Kit offline.
- * - Cấu hình Auto-Translate kèm tốc độ quét khung hình (1.0s / 1.5s / 3.0s).
+ * Tab Dịch chính (TV2 + điều khiển Overlay TV1):
+ * - Khung dịch văn bản trực tiếp ngay trên trang (Inline Translator) không dùng pop-up,
+ *   tự động tách từ để tra nghĩa và lưu vào Anki ngay trong cùng một thẻ.
+ * - Cụm điều khiển Nút nổi màn hình & Phụ đề trực tiếp gọn nhẹ, ẩn hoàn toàn các cảnh báo quyền khi đã cấp đủ.
  */
 public class HomeFragment extends Fragment {
 
@@ -59,51 +74,80 @@ public class HomeFragment extends Fragment {
             "Tiếng Anh", "Tiếng Việt", "Tiếng Nhật", "Tiếng Hàn",
             "Tiếng Trung", "Tiếng Pháp", "Tiếng Đức", "Tây Ban Nha"
     };
-
-    private static final String[][] LANG_PRESETS = {
-            {"en", "vi", "Anh → Việt"},
-            {"vi", "en", "Việt → Anh"},
-            {"ja", "vi", "Nhật → Việt"},
-            {"ko", "vi", "Hàn → Việt"},
-            {"zh", "vi", "Trung → Việt"}
-    };
+    private static final long INLINE_TRANSLATE_DEBOUNCE_MS = 420L;
+    private static final long HISTORY_LOG_DEBOUNCE_MS = 1_800L;
 
     private PrefsManager prefsManager;
     private SubscriptionManager subscriptionManager;
     private MlKitTranslateManager translateManager;
+    private QuickSaveController quickSaveController;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    @Nullable
+    private Runnable pendingTranslateRunnable;
+    @Nullable
+    private Runnable pendingHistoryRunnable;
 
     private TextView tvTierBadge;
-    private View layoutHero;
-    private View viewStatusDot;
-    private TextView tvOverlayStatus;
-    private TextView tvActiveLangPill;
-    private TextView tvHeroDesc;
-    private Button btnToggleOverlay;
-    private Button btnQuickText;
-    private Button btnCaptureNow;
-
-    private TextView tvPermOverlayBadge;
-    private TextView tvPermNotifBadge;
-
     private Spinner spinnerSourceLang;
     private Spinner spinnerTargetLang;
     private ImageButton btnSwapLang;
-    private ChipGroup chipGroupLangPresets;
+
+    private View layoutOfflineModelBanner;
+    private TextView tvModelStatus;
     private Button btnPrepareModel;
     private ProgressBar progressModelDownload;
-    private TextView tvModelStatus;
 
+    // Inline Translator views
+    private EditText etInlineInput;
+    private Button btnInlinePaste;
+    private View btnInlineSpeakSource;
+    private View btnInlineClear;
+    private ProgressBar progressInlineTranslate;
+    private Button btnInlineTranslate;
+    private View layoutInlineResult;
+    private TextView tvInlineOutput;
+    private View btnInlineSpeakTarget;
+    private View btnInlineCopy;
+    private View scrollInlineWords;
+    private ChipGroup chipGroupInlineWords;
+    private View layoutInlineWordCard;
+    private TextView tvInlineWordTitle;
+    private TextView tvInlineWordMeaning;
+    private ProgressBar progressInlineWordLookup;
+    private Button btnInlineSaveWord;
+
+    // Overlay & Subtitle views
+    private View cardMissingPermissions;
+    private View rowPermOverlay;
+    private View rowPermNotif;
+    private View viewStatusDot;
+    private TextView tvOverlayStatus;
+    private Button btnToggleOverlay;
+    private Button btnCaptureNow;
     private MaterialSwitch switchAutoTranslate;
+    private View chipGroupAutoSpeed;
     private Chip chipSpeedFast;
     private Chip chipSpeedBalanced;
     private Chip chipSpeedEco;
-
-    private TextView tvSubCountBadge;
     private Button btnStartSubtitle;
     private Button btnOpenTranscript;
 
     private boolean suppressSpinnerEvents = false;
     private boolean suppressSwitchEvents = false;
+    private int inlineTranslationSeq = 0;
+
+    private String lastSourceText = "";
+    private String lastTranslatedText = "";
+    private String lastLoggedHistoryKey = "";
+    @Nullable
+    private LookupResponse currentInlineLookup;
+    @Nullable
+    private String currentInlineWord;
+
+    @Nullable
+    private TextToSpeech textToSpeech;
+    private boolean ttsReady = false;
 
     @Nullable
     private ScreenTranslateService boundService;
@@ -140,12 +184,10 @@ public class HomeFragment extends Fragment {
 
                 @Override
                 public void onTranslationResult(@NonNull ScreenTranslateService.TranslationResult result) {
-                    // Lớp TranslationOverlayView tự hiển thị kết quả đè lên màn hình
                 }
 
                 @Override
                 public void onFrameSkippedUnchanged(float diffRatio) {
-                    // Khung hình chưa đổi
                 }
 
                 @Override
@@ -191,13 +233,6 @@ public class HomeFragment extends Fragment {
                     return;
                 }
                 refreshPermissionsChecklist();
-                if (PermissionHelper.hasOverlayPermission(requireContext())) {
-                    Toast.makeText(requireContext(), "Đã cấp quyền hiển thị nổi!", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(requireContext(),
-                            "Cần cấp quyền hiển thị trên ứng dụng khác để bật nút nổi.",
-                            Toast.LENGTH_LONG).show();
-                }
             });
 
     private final ActivityResultLauncher<String> notificationPermissionLauncher =
@@ -232,19 +267,8 @@ public class HomeFragment extends Fragment {
                     }
                     bindOverlayService();
                     if (openSubNow) {
-                        Toast.makeText(requireContext(),
-                                "Mở video hoặc game rồi khoanh vùng phụ đề cần dịch.",
-                                Toast.LENGTH_SHORT).show();
                         requireActivity().moveTaskToBack(true);
-                    } else {
-                        Toast.makeText(requireContext(),
-                                "Đã bật nút nổi dịch màn hình!",
-                                Toast.LENGTH_SHORT).show();
                     }
-                } else {
-                    Toast.makeText(requireContext(),
-                            "Bạn đã hủy cấp quyền chụp màn hình.",
-                            Toast.LENGTH_SHORT).show();
                 }
             });
 
@@ -263,10 +287,12 @@ public class HomeFragment extends Fragment {
         prefsManager = PrefsManager.getInstance(requireContext());
         subscriptionManager = SubscriptionManager.getInstance(requireContext());
         translateManager = new MlKitTranslateManager();
+        quickSaveController = DictionaryModule.getInstance(requireContext()).getQuickSaveController();
 
+        initTts();
         bindViews(view);
         setupLanguageSpinners();
-        bindEvents(view);
+        bindEvents();
         refreshTierAndSelections();
         refreshPermissionsChecklist();
         refreshSubtitleCountBadge();
@@ -299,9 +325,38 @@ public class HomeFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        cancelPendingCallbacks();
+        if (quickSaveController != null) {
+            quickSaveController.cancelPendingLookup();
+        }
+        if (textToSpeech != null) {
+            textToSpeech.stop();
+            textToSpeech.shutdown();
+            textToSpeech = null;
+            ttsReady = false;
+        }
         if (translateManager != null) {
             translateManager.close();
             translateManager = null;
+        }
+    }
+
+    private void initTts() {
+        textToSpeech = new TextToSpeech(requireContext().getApplicationContext(), status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                ttsReady = true;
+            }
+        });
+    }
+
+    private void cancelPendingCallbacks() {
+        if (pendingTranslateRunnable != null) {
+            mainHandler.removeCallbacks(pendingTranslateRunnable);
+            pendingTranslateRunnable = null;
+        }
+        if (pendingHistoryRunnable != null) {
+            mainHandler.removeCallbacks(pendingHistoryRunnable);
+            pendingHistoryRunnable = null;
         }
     }
 
@@ -311,71 +366,151 @@ public class HomeFragment extends Fragment {
             WindowInsetsHelper.applyTopInset(topBar);
         }
         tvTierBadge = view.findViewById(R.id.tvHomeTierBadge);
-        layoutHero = view.findViewById(R.id.layoutHomeHero);
-        viewStatusDot = view.findViewById(R.id.viewHomeStatusDot);
-        tvOverlayStatus = view.findViewById(R.id.tvHomeOverlayStatus);
-        tvActiveLangPill = view.findViewById(R.id.tvHomeActiveLangPill);
-        tvHeroDesc = view.findViewById(R.id.tvHomeHeroDesc);
-        btnToggleOverlay = view.findViewById(R.id.btnToggleOverlay);
-        btnQuickText = view.findViewById(R.id.btnHomeQuickText);
-        btnCaptureNow = view.findViewById(R.id.btnHomeCaptureNow);
-
-        tvSubCountBadge = view.findViewById(R.id.tvHomeSubCountBadge);
-        btnStartSubtitle = view.findViewById(R.id.btnHomeStartSubtitle);
-        btnOpenTranscript = view.findViewById(R.id.btnHomeOpenTranscript);
-
-        tvPermOverlayBadge = view.findViewById(R.id.tvPermOverlayBadge);
-        tvPermNotifBadge = view.findViewById(R.id.tvPermNotifBadge);
-
         spinnerSourceLang = view.findViewById(R.id.spinnerSourceLang);
         spinnerTargetLang = view.findViewById(R.id.spinnerTargetLang);
         btnSwapLang = view.findViewById(R.id.btnSwapLang);
-        chipGroupLangPresets = view.findViewById(R.id.chipGroupLangPresets);
+
+        layoutOfflineModelBanner = view.findViewById(R.id.layoutOfflineModelBanner);
+        tvModelStatus = view.findViewById(R.id.tvModelStatus);
         btnPrepareModel = view.findViewById(R.id.btnPrepareModel);
         progressModelDownload = view.findViewById(R.id.progressModelDownload);
-        tvModelStatus = view.findViewById(R.id.tvModelStatus);
 
+        etInlineInput = view.findViewById(R.id.etHomeInlineInput);
+        btnInlinePaste = view.findViewById(R.id.btnInlinePaste);
+        btnInlineSpeakSource = view.findViewById(R.id.btnInlineSpeakSource);
+        btnInlineClear = view.findViewById(R.id.btnInlineClear);
+        progressInlineTranslate = view.findViewById(R.id.progressInlineTranslate);
+        btnInlineTranslate = view.findViewById(R.id.btnInlineTranslate);
+        layoutInlineResult = view.findViewById(R.id.layoutInlineResult);
+        tvInlineOutput = view.findViewById(R.id.tvHomeInlineOutput);
+        btnInlineSpeakTarget = view.findViewById(R.id.btnInlineSpeakTarget);
+        btnInlineCopy = view.findViewById(R.id.btnInlineCopy);
+        scrollInlineWords = view.findViewById(R.id.scrollInlineWords);
+        chipGroupInlineWords = view.findViewById(R.id.chipGroupInlineWords);
+        layoutInlineWordCard = view.findViewById(R.id.layoutInlineWordCard);
+        tvInlineWordTitle = view.findViewById(R.id.tvInlineWordTitle);
+        tvInlineWordMeaning = view.findViewById(R.id.tvInlineWordMeaning);
+        progressInlineWordLookup = view.findViewById(R.id.progressInlineWordLookup);
+        btnInlineSaveWord = view.findViewById(R.id.btnInlineSaveWord);
+
+        cardMissingPermissions = view.findViewById(R.id.cardMissingPermissions);
+        rowPermOverlay = view.findViewById(R.id.rowPermOverlay);
+        rowPermNotif = view.findViewById(R.id.rowPermNotif);
+
+        viewStatusDot = view.findViewById(R.id.viewHomeStatusDot);
+        tvOverlayStatus = view.findViewById(R.id.tvHomeOverlayStatus);
+        btnToggleOverlay = view.findViewById(R.id.btnToggleOverlay);
+        btnCaptureNow = view.findViewById(R.id.btnHomeCaptureNow);
         switchAutoTranslate = view.findViewById(R.id.switchAutoTranslate);
+        chipGroupAutoSpeed = view.findViewById(R.id.chipGroupAutoSpeed);
         chipSpeedFast = view.findViewById(R.id.chipSpeedFast);
         chipSpeedBalanced = view.findViewById(R.id.chipSpeedBalanced);
         chipSpeedEco = view.findViewById(R.id.chipSpeedEco);
+        btnStartSubtitle = view.findViewById(R.id.btnHomeStartSubtitle);
+        btnOpenTranscript = view.findViewById(R.id.btnHomeOpenTranscript);
     }
 
-    private void bindEvents(@NonNull View root) {
+    private void bindEvents() {
         tvTierBadge.setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), ProUpgradeActivity.class)));
 
-        btnStartSubtitle.setOnClickListener(v -> handleSubtitleButtonClick());
-        btnOpenTranscript.setOnClickListener(v ->
-                startActivity(new Intent(requireContext(), SubtitleTranscriptActivity.class)));
+        btnSwapLang.setOnClickListener(v -> {
+            btnSwapLang.animate().rotationBy(180f).setDuration(200L).start();
+            swapLanguages();
+        });
 
-        if (btnQuickText != null) {
-            btnQuickText.setOnClickListener(v -> {
-                if (translateManager != null) {
-                    QuickTextTranslateBottomSheet.show(requireContext(), translateManager);
-                }
-            });
-        }
+        btnPrepareModel.setOnClickListener(v -> prepareSelectedLanguageModel());
 
-        root.findViewById(R.id.rowPermOverlay).setOnClickListener(v -> {
+        // Inline translation interactions
+        etInlineInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                String text = s != null ? s.toString().trim() : "";
+                updateInlineInputActions(!text.isEmpty());
+                scheduleInlineTranslation(text, false);
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+
+        btnInlinePaste.setOnClickListener(v -> {
+            CharSequence clip = readClipboard(requireContext());
+            if (clip == null || clip.toString().trim().isEmpty()) {
+                Toast.makeText(requireContext(), "Bộ nhớ tạm đang trống.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            String pasted = clip.toString().trim();
+            etInlineInput.setText(pasted);
+            etInlineInput.setSelection(pasted.length());
+            runInlineTranslationNow(pasted, true);
+        });
+
+        btnInlineClear.setOnClickListener(v -> {
+            cancelPendingCallbacks();
+            inlineTranslationSeq++;
+            etInlineInput.setText("");
+            lastSourceText = "";
+            lastTranslatedText = "";
+            currentInlineLookup = null;
+            currentInlineWord = null;
+            progressInlineTranslate.setVisibility(View.GONE);
+            layoutInlineResult.setVisibility(View.GONE);
+            layoutInlineWordCard.setVisibility(View.GONE);
+        });
+
+        btnInlineTranslate.setOnClickListener(v -> {
+            String text = etInlineInput.getText() != null ? etInlineInput.getText().toString().trim() : "";
+            if (!text.isEmpty()) {
+                runInlineTranslationNow(text, true);
+            }
+        });
+
+        btnInlineSpeakSource.setOnClickListener(v -> {
+            String text = etInlineInput.getText() != null ? etInlineInput.getText().toString().trim() : "";
+            if (!text.isEmpty()) {
+                TtsLocaleHelper.speak(textToSpeech, ttsReady, text, prefsManager.getSourceLang(), "home_src_tts");
+            }
+        });
+
+        btnInlineSpeakTarget.setOnClickListener(v -> {
+            if (!lastTranslatedText.isEmpty()) {
+                TtsLocaleHelper.speak(textToSpeech, ttsReady, lastTranslatedText, prefsManager.getTargetLang(), "home_dst_tts");
+            }
+        });
+
+        btnInlineCopy.setOnClickListener(v -> {
+            if (lastTranslatedText.isEmpty()) {
+                return;
+            }
+            ClipboardManager cm = (ClipboardManager) requireContext().getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("translation", lastTranslatedText));
+                Toast.makeText(requireContext(), "Đã sao chép.", Toast.LENGTH_SHORT).show();
+                logHistoryOnce(lastSourceText, lastTranslatedText);
+            }
+        });
+
+        btnInlineSaveWord.setOnClickListener(v -> saveCurrentInlineWord());
+
+        // Permissions & Screen Overlay interactions
+        rowPermOverlay.setOnClickListener(v -> {
             if (!PermissionHelper.hasOverlayPermission(requireContext())) {
                 overlayPermissionLauncher.launch(PermissionHelper.createOverlayPermissionIntent(requireContext()));
             }
         });
 
-        root.findViewById(R.id.rowPermNotif).setOnClickListener(v -> {
+        rowPermNotif.setOnClickListener(v -> {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
                     && !PermissionHelper.hasNotificationPermission(requireContext())) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
             }
         });
-
-        btnSwapLang.setOnClickListener(v -> {
-            btnSwapLang.animate().rotationBy(180f).setDuration(220L).start();
-            swapLanguages();
-        });
-
-        btnPrepareModel.setOnClickListener(v -> prepareSelectedLanguageModel());
 
         btnToggleOverlay.setOnClickListener(v -> {
             if (isProjectionActive) {
@@ -390,11 +525,12 @@ public class HomeFragment extends Fragment {
             if (isProjectionActive) {
                 requireContext().startService(
                         ScreenTranslateService.createCaptureOnceIntent(requireContext(), null));
-                Toast.makeText(requireContext(), "Đang chụp & dịch toàn màn hình…", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), "Đang quét màn hình…", Toast.LENGTH_SHORT).show();
             }
         });
 
         switchAutoTranslate.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            chipGroupAutoSpeed.setVisibility(isChecked ? View.VISIBLE : View.GONE);
             if (suppressSwitchEvents) {
                 return;
             }
@@ -405,6 +541,245 @@ public class HomeFragment extends Fragment {
         chipSpeedFast.setOnClickListener(v -> updateAutoInterval(1_000L));
         chipSpeedBalanced.setOnClickListener(v -> updateAutoInterval(1_500L));
         chipSpeedEco.setOnClickListener(v -> updateAutoInterval(3_000L));
+
+        btnStartSubtitle.setOnClickListener(v -> handleSubtitleButtonClick());
+        btnOpenTranscript.setOnClickListener(v ->
+                startActivity(new Intent(requireContext(), SubtitleTranscriptActivity.class)));
+    }
+
+    private void updateInlineInputActions(boolean hasText) {
+        btnInlinePaste.setVisibility(hasText ? View.GONE : View.VISIBLE);
+        btnInlineSpeakSource.setVisibility(hasText ? View.VISIBLE : View.GONE);
+        btnInlineClear.setVisibility(hasText ? View.VISIBLE : View.GONE);
+        btnInlineTranslate.setVisibility(hasText ? View.VISIBLE : View.GONE);
+    }
+
+    private void scheduleInlineTranslation(@NonNull String trimmedText, boolean logImmediately) {
+        cancelPendingCallbacks();
+        if (trimmedText.isEmpty()) {
+            inlineTranslationSeq++;
+            progressInlineTranslate.setVisibility(View.GONE);
+            layoutInlineResult.setVisibility(View.GONE);
+            layoutInlineWordCard.setVisibility(View.GONE);
+            lastSourceText = "";
+            lastTranslatedText = "";
+            return;
+        }
+        pendingTranslateRunnable = () -> runInlineTranslationNow(trimmedText, logImmediately);
+        mainHandler.postDelayed(pendingTranslateRunnable, INLINE_TRANSLATE_DEBOUNCE_MS);
+    }
+
+    private void runInlineTranslationNow(@NonNull String input, boolean logImmediately) {
+        cancelPendingCallbacks();
+        if (input.isEmpty() || translateManager == null || !isAdded()) {
+            return;
+        }
+        final int seq = ++inlineTranslationSeq;
+        final String sourceLang = prefsManager.getSourceLang();
+        final String targetLang = prefsManager.getTargetLang();
+        progressInlineTranslate.setVisibility(View.VISIBLE);
+
+        translateManager.translateText(input, sourceLang, targetLang, new WordTranslateContract.TranslateCallback() {
+            @Override
+            public void onSuccess(@NonNull String translatedText) {
+                if (!isAdded() || seq != inlineTranslationSeq) {
+                    return;
+                }
+                progressInlineTranslate.setVisibility(View.GONE);
+                lastSourceText = input;
+                lastTranslatedText = translatedText;
+                layoutInlineResult.setVisibility(View.VISIBLE);
+                tvInlineOutput.setText(translatedText);
+                populateInlineWordChips(input);
+
+                if (logImmediately) {
+                    logHistoryOnce(input, translatedText);
+                } else {
+                    pendingHistoryRunnable = () -> logHistoryOnce(input, translatedText);
+                    mainHandler.postDelayed(pendingHistoryRunnable, HISTORY_LOG_DEBOUNCE_MS);
+                }
+            }
+
+            @Override
+            public void onError(@NonNull Exception e) {
+                if (!isAdded() || seq != inlineTranslationSeq) {
+                    return;
+                }
+                progressInlineTranslate.setVisibility(View.GONE);
+                checkOfflineModelReadiness();
+            }
+        });
+    }
+
+    private void logHistoryOnce(@NonNull String sourceText, @NonNull String translatedText) {
+        if (!isAdded() || sourceText.isEmpty() || translatedText.isEmpty()) {
+            return;
+        }
+        String sourceLang = prefsManager.getSourceLang();
+        String targetLang = prefsManager.getTargetLang();
+        String key = sourceLang + ":" + targetLang + ":" + sourceText;
+        if (key.equals(lastLoggedHistoryKey)) {
+            return;
+        }
+        lastLoggedHistoryKey = key;
+        DictionaryModule.getInstance(requireContext())
+                .getVocabSaveContract()
+                .logTranslationHistory(new VocabSaveContract.TranslationLogRequest(
+                        sourceText, translatedText, sourceLang, targetLang
+                ));
+    }
+
+    private void populateInlineWordChips(@NonNull String sentence) {
+        chipGroupInlineWords.removeAllViews();
+        layoutInlineWordCard.setVisibility(View.GONE);
+        currentInlineLookup = null;
+        currentInlineWord = null;
+
+        List<WordToken> tokens = quickSaveController.tokenize(sentence);
+        List<String> words = new ArrayList<>();
+        for (WordToken token : tokens) {
+            String display = token.getDisplayText().trim();
+            if (!display.isEmpty() && !words.contains(display)) {
+                words.add(display);
+            }
+            if (words.size() >= 14) {
+                break;
+            }
+        }
+        if (words.isEmpty() && !sentence.contains(" ") && sentence.length() <= 40) {
+            words.add(sentence);
+        }
+
+        if (words.isEmpty()) {
+            scrollInlineWords.setVisibility(View.GONE);
+            return;
+        }
+
+        scrollInlineWords.setVisibility(View.VISIBLE);
+        for (String word : words) {
+            Chip chip = new Chip(requireContext());
+            chip.setText(word);
+            chip.setCheckable(true);
+            chip.setEnsureMinTouchTargetSize(false);
+            chip.setOnClickListener(v -> {
+                if (chip.isChecked()) {
+                    lookupInlineWord(word, sentence);
+                } else {
+                    layoutInlineWordCard.setVisibility(View.GONE);
+                }
+            });
+            chipGroupInlineWords.addView(chip);
+        }
+    }
+
+    private void lookupInlineWord(@NonNull String word, @NonNull String contextSentence) {
+        currentInlineWord = word;
+        currentInlineLookup = null;
+        layoutInlineWordCard.setVisibility(View.VISIBLE);
+        tvInlineWordTitle.setText(word);
+        tvInlineWordMeaning.setText("Đang tra nghĩa…");
+        progressInlineWordLookup.setVisibility(View.VISIBLE);
+        btnInlineSaveWord.setVisibility(View.GONE);
+
+        quickSaveController.lookup(
+                word,
+                contextSentence,
+                prefsManager.getSourceLang(),
+                prefsManager.getTargetLang(),
+                new ResultCallback<LookupResponse>() {
+                    @Override
+                    public void onSuccess(@Nullable LookupResponse data) {
+                        if (!isAdded() || !word.equals(currentInlineWord)) {
+                            return;
+                        }
+                        progressInlineWordLookup.setVisibility(View.GONE);
+                        if (data == null) {
+                            tvInlineWordMeaning.setText(lastTranslatedText);
+                            return;
+                        }
+                        currentInlineLookup = data;
+                        String titleWord = data.getMatchedWord() != null && !data.getMatchedWord().isEmpty()
+                                ? data.getMatchedWord()
+                                : word;
+                        StringBuilder title = new StringBuilder(titleWord);
+                        if (data.getPhonetic() != null && !data.getPhonetic().isEmpty()) {
+                            title.append("  ").append(data.getPhonetic());
+                        }
+                        if (data.getPartOfSpeech() != null && !data.getPartOfSpeech().isEmpty()) {
+                            title.append(" · ").append(data.getPartOfSpeech());
+                        }
+                        tvInlineWordTitle.setText(title.toString());
+
+                        String meaning = data.getBestDisplayMeaning();
+                        tvInlineWordMeaning.setText(meaning != null && !meaning.isEmpty()
+                                ? meaning
+                                : lastTranslatedText);
+
+                        btnInlineSaveWord.setVisibility(View.VISIBLE);
+                        btnInlineSaveWord.setEnabled(true);
+                        btnInlineSaveWord.setText(data.isAlreadySaved()
+                                ? R.string.home_btn_saved_anki
+                                : R.string.home_btn_save_anki);
+                    }
+
+                    @Override
+                    public void onError(@NonNull Exception e) {
+                        if (!isAdded() || !word.equals(currentInlineWord)) {
+                            return;
+                        }
+                        progressInlineWordLookup.setVisibility(View.GONE);
+                        tvInlineWordMeaning.setText(lastTranslatedText);
+                    }
+                }
+        );
+    }
+
+    private void saveCurrentInlineWord() {
+        if (currentInlineLookup == null || currentInlineWord == null) {
+            return;
+        }
+        btnInlineSaveWord.setEnabled(false);
+        String wordToSave = currentInlineLookup.getMatchedWord() != null
+                && !currentInlineLookup.getMatchedWord().isEmpty()
+                ? currentInlineLookup.getMatchedWord()
+                : currentInlineWord;
+        String meaning = currentInlineLookup.getBestDisplayMeaning();
+        if (meaning == null || meaning.trim().isEmpty()) {
+            meaning = !lastTranslatedText.isEmpty() ? lastTranslatedText : wordToSave;
+        }
+        String example = currentInlineLookup.getExampleSentence();
+        if (example == null || example.trim().isEmpty()) {
+            example = lastSourceText;
+        }
+
+        VocabSaveContract.QuickSaveRequest request = new VocabSaveContract.QuickSaveRequest.Builder(wordToSave, meaning)
+                .phonetic(currentInlineLookup.getPhonetic())
+                .partOfSpeech(currentInlineLookup.getPartOfSpeech())
+                .exampleSentence(example)
+                .exampleMeaning(currentInlineLookup.getExampleMeaning())
+                .audioUrl(currentInlineLookup.getAudioUrl())
+                .duplicatePolicy(VocabSaveContract.DuplicatePolicy.UPDATE_EXISTING)
+                .build();
+
+        quickSaveController.save(request, new VocabSaveContract.SaveCallback() {
+            @Override
+            public void onSuccess(@NonNull VocabSaveContract.SaveResult result) {
+                if (!isAdded()) {
+                    return;
+                }
+                btnInlineSaveWord.setText(R.string.home_btn_saved_anki);
+                Toast.makeText(requireContext(), "Đã lưu \"" + wordToSave + "\" vào Anki.", Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onError(@NonNull Exception e) {
+                if (!isAdded()) {
+                    return;
+                }
+                btnInlineSaveWord.setEnabled(true);
+                Toast.makeText(requireContext(), "Không thể lưu: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
     }
 
     private void updateAutoInterval(long intervalMs) {
@@ -446,18 +821,27 @@ public class HomeFragment extends Fragment {
                 } else {
                     prefsManager.setTargetLang(chosenCode);
                 }
-                updateActiveLangPill();
-                syncLanguagesToRunningService();
+                onLanguagePairUpdated();
             }
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {
-                // No-op
             }
         };
 
         spinnerSourceLang.setOnItemSelectedListener(listener);
         spinnerTargetLang.setOnItemSelectedListener(listener);
+    }
+
+    private void onLanguagePairUpdated() {
+        checkOfflineModelReadiness();
+        syncLanguagesToRunningService();
+        String currentInput = etInlineInput != null && etInlineInput.getText() != null
+                ? etInlineInput.getText().toString().trim()
+                : "";
+        if (!currentInput.isEmpty()) {
+            runInlineTranslationNow(currentInput, false);
+        }
     }
 
     private void refreshTierAndSelections() {
@@ -475,7 +859,7 @@ public class HomeFragment extends Fragment {
         List<String> labels = new ArrayList<>();
         for (int i = 0; i < LANG_CODES.length; i++) {
             boolean allowed = SubscriptionManager.isLanguageAllowedForTier(isPro, LANG_CODES[i]);
-            labels.add(allowed ? LANG_LABELS[i] : LANG_LABELS[i] + " (PRO)");
+            labels.add(allowed ? LANG_LABELS[i] : LANG_LABELS[i] + " · PRO");
         }
 
         suppressSpinnerEvents = true;
@@ -486,10 +870,10 @@ public class HomeFragment extends Fragment {
         restoreSpinnerSelectionFromPrefs();
         suppressSpinnerEvents = false;
 
-        renderLanguagePresetChips(isPro);
-
         suppressSwitchEvents = true;
-        switchAutoTranslate.setChecked(prefsManager.isAutoTranslateEnabled());
+        boolean autoEnabled = prefsManager.isAutoTranslateEnabled();
+        switchAutoTranslate.setChecked(autoEnabled);
+        chipGroupAutoSpeed.setVisibility(autoEnabled ? View.VISIBLE : View.GONE);
         long savedInterval = prefsManager.getAutoIntervalMs();
         if (savedInterval <= 1_000L) {
             chipSpeedFast.setChecked(true);
@@ -499,31 +883,6 @@ public class HomeFragment extends Fragment {
             chipSpeedBalanced.setChecked(true);
         }
         suppressSwitchEvents = false;
-    }
-
-    private void renderLanguagePresetChips(boolean isPro) {
-        chipGroupLangPresets.removeAllViews();
-        for (String[] preset : LANG_PRESETS) {
-            String src = preset[0];
-            String dst = preset[1];
-            boolean allowed = SubscriptionManager.isLanguageAllowedForTier(isPro, src)
-                    && SubscriptionManager.isLanguageAllowedForTier(isPro, dst);
-
-            Chip chip = new Chip(requireContext());
-            chip.setText(allowed ? preset[2] : preset[2] + " (PRO)");
-            chip.setOnClickListener(v -> {
-                if (!allowed) {
-                    promptUpgradeForProLanguage(preset[2]);
-                    return;
-                }
-                prefsManager.setSourceLang(src);
-                prefsManager.setTargetLang(dst);
-                restoreSpinnerSelectionFromPrefs();
-                syncLanguagesToRunningService();
-                Toast.makeText(requireContext(), "Đã chọn: " + preset[2], Toast.LENGTH_SHORT).show();
-            });
-            chipGroupLangPresets.addView(chip);
-        }
     }
 
     private void restoreSpinnerSelectionFromPrefs() {
@@ -543,13 +902,6 @@ public class HomeFragment extends Fragment {
         spinnerSourceLang.setSelection(indexOfLang(source), false);
         spinnerTargetLang.setSelection(indexOfLang(target), false);
         suppressSpinnerEvents = false;
-        updateActiveLangPill();
-    }
-
-    private void updateActiveLangPill() {
-        String pair = prefsManager.getSourceLang().toUpperCase(Locale.ROOT)
-                + " → " + prefsManager.getTargetLang().toUpperCase(Locale.ROOT);
-        tvActiveLangPill.setText(pair);
         checkOfflineModelReadiness();
     }
 
@@ -560,22 +912,21 @@ public class HomeFragment extends Fragment {
         String source = prefsManager.getSourceLang();
         String target = prefsManager.getTargetLang();
         translateManager.areModelsDownloaded(source, target, downloaded -> {
-            if (!isAdded() || tvModelStatus == null || btnPrepareModel == null) {
+            if (!isAdded() || layoutOfflineModelBanner == null) {
                 return;
             }
             if (progressModelDownload.getVisibility() == View.VISIBLE) {
                 return;
             }
-            String pairLabel = source.toUpperCase(Locale.ROOT) + " → " + target.toUpperCase(Locale.ROOT);
-            tvModelStatus.setVisibility(View.VISIBLE);
             if (downloaded) {
-                tvModelStatus.setTextColor(requireContext().getColor(R.color.status_success));
-                tvModelStatus.setText("Gói ngoại tuyến " + pairLabel + " đã sẵn sàng trên máy.");
-                btnPrepareModel.setText(R.string.home_btn_model_ready);
+                layoutOfflineModelBanner.setVisibility(View.GONE);
             } else {
+                String pairLabel = source.toUpperCase(Locale.ROOT) + " → " + target.toUpperCase(Locale.ROOT);
+                layoutOfflineModelBanner.setVisibility(View.VISIBLE);
                 tvModelStatus.setTextColor(requireContext().getColor(R.color.text_secondary));
-                tvModelStatus.setText("Cần tải gói ngôn ngữ " + pairLabel + " (~30 MB) cho lần đầu dùng offline.");
-                btnPrepareModel.setText(R.string.home_btn_download_model);
+                tvModelStatus.setText(getString(R.string.home_model_needed_fmt, pairLabel));
+                btnPrepareModel.setVisibility(View.VISIBLE);
+                btnPrepareModel.setEnabled(true);
             }
         });
     }
@@ -586,7 +937,14 @@ public class HomeFragment extends Fragment {
         prefsManager.setSourceLang(oldTarget);
         prefsManager.setTargetLang(oldSource);
         restoreSpinnerSelectionFromPrefs();
-        syncLanguagesToRunningService();
+
+        // Nếu vừa có bản dịch thì đảo luôn văn bản đã dịch lên ô nhập để tra chiều ngược tự nhiên
+        if (!lastTranslatedText.isEmpty() && etInlineInput != null) {
+            String nextInput = lastTranslatedText;
+            etInlineInput.setText(nextInput);
+            etInlineInput.setSelection(nextInput.length());
+        }
+        onLanguagePairUpdated();
     }
 
     private void syncLanguagesToRunningService() {
@@ -599,20 +957,21 @@ public class HomeFragment extends Fragment {
 
     private void promptUpgradeForProLanguage(@NonNull String languageLabel) {
         Toast.makeText(requireContext(),
-                languageLabel + " thuộc gói PRO. Nâng cấp qua VietQR để mở khóa ngay!",
-                Toast.LENGTH_LONG).show();
+                languageLabel + " thuộc gói PRO.",
+                Toast.LENGTH_SHORT).show();
         startActivity(new Intent(requireContext(), ProUpgradeActivity.class));
     }
 
     private void prepareSelectedLanguageModel() {
         String source = prefsManager.getSourceLang();
         String target = prefsManager.getTargetLang();
+        String pairLabel = source.toUpperCase(Locale.ROOT) + " → " + target.toUpperCase(Locale.ROOT);
+
+        layoutOfflineModelBanner.setVisibility(View.VISIBLE);
         btnPrepareModel.setEnabled(false);
         progressModelDownload.setVisibility(View.VISIBLE);
-        tvModelStatus.setVisibility(View.VISIBLE);
         tvModelStatus.setTextColor(requireContext().getColor(R.color.text_secondary));
-        tvModelStatus.setText("Đang kiểm tra / tải gói dịch offline "
-                + source.toUpperCase(Locale.ROOT) + " → " + target.toUpperCase(Locale.ROOT) + "…");
+        tvModelStatus.setText(getString(R.string.home_model_downloading_fmt, pairLabel));
 
         translateManager.prepareModel(source, target, false, new MlKitTranslateManager.ModelDownloadCallback() {
             @Override
@@ -622,12 +981,15 @@ public class HomeFragment extends Fragment {
                 }
                 btnPrepareModel.setEnabled(true);
                 progressModelDownload.setVisibility(View.GONE);
-                btnPrepareModel.setText(R.string.home_btn_model_ready);
-                tvModelStatus.setTextColor(requireContext().getColor(R.color.status_success));
-                tvModelStatus.setText("Gói ngoại tuyến "
-                        + source.toUpperCase(Locale.ROOT) + " → " + target.toUpperCase(Locale.ROOT)
-                        + " đã sẵn sàng trên máy.");
-                Toast.makeText(requireContext(), "Gói ngôn ngữ đã sẵn sàng trên thiết bị!", Toast.LENGTH_SHORT).show();
+                layoutOfflineModelBanner.setVisibility(View.GONE);
+                Toast.makeText(requireContext(), "Đã tải gói " + pairLabel + ".", Toast.LENGTH_SHORT).show();
+
+                String currentInput = etInlineInput.getText() != null
+                        ? etInlineInput.getText().toString().trim()
+                        : "";
+                if (!currentInput.isEmpty()) {
+                    runInlineTranslationNow(currentInput, false);
+                }
             }
 
             @Override
@@ -637,9 +999,8 @@ public class HomeFragment extends Fragment {
                 }
                 btnPrepareModel.setEnabled(true);
                 progressModelDownload.setVisibility(View.GONE);
-                btnPrepareModel.setText(R.string.home_btn_download_model);
                 tvModelStatus.setTextColor(requireContext().getColor(R.color.status_danger));
-                tvModelStatus.setText("Chưa thể tải gói ngôn ngữ. Hãy kiểm tra kết nối mạng rồi thử lại.");
+                tvModelStatus.setText("Lỗi tải gói ngôn ngữ. Kiểm tra kết nối mạng.");
             }
         });
     }
@@ -649,28 +1010,14 @@ public class HomeFragment extends Fragment {
         boolean hasOverlay = PermissionHelper.hasOverlayPermission(context);
         boolean hasNotif = PermissionHelper.hasNotificationPermission(context);
 
-        applyPermBadge(tvPermOverlayBadge, hasOverlay);
-        applyPermBadge(tvPermNotifBadge, hasNotif);
-    }
-
-    private void applyPermBadge(@NonNull TextView badge, boolean granted) {
-        if (granted) {
-            badge.setText(R.string.home_perm_granted);
-            badge.setTextColor(requireContext().getColor(R.color.status_success));
-            badge.setBackgroundResource(R.drawable.bg_status_pill_success);
-        } else {
-            badge.setText(R.string.home_perm_missing);
-            badge.setTextColor(requireContext().getColor(R.color.status_warning));
-            badge.setBackgroundResource(R.drawable.bg_status_pill_warning);
-        }
+        rowPermOverlay.setVisibility(hasOverlay ? View.GONE : View.VISIBLE);
+        rowPermNotif.setVisibility(hasNotif ? View.GONE : View.VISIBLE);
+        cardMissingPermissions.setVisibility((hasOverlay && hasNotif) ? View.GONE : View.VISIBLE);
     }
 
     private void startOverlayFlow() {
         Context context = requireContext();
         if (!PermissionHelper.hasOverlayPermission(context)) {
-            Toast.makeText(context,
-                    "Hãy bật quyền 'Hiển thị trên các ứng dụng khác' trước khi bắt đầu.",
-                    Toast.LENGTH_LONG).show();
             overlayPermissionLauncher.launch(PermissionHelper.createOverlayPermissionIntent(context));
             return;
         }
@@ -683,8 +1030,8 @@ public class HomeFragment extends Fragment {
         Intent projectionIntent = PermissionHelper.createMediaProjectionIntent(context);
         if (projectionIntent == null) {
             Toast.makeText(context,
-                    "Thiết bị không hỗ trợ chụp màn hình MediaProjection.",
-                    Toast.LENGTH_LONG).show();
+                    "Thiết bị không hỗ trợ MediaProjection.",
+                    Toast.LENGTH_SHORT).show();
             return;
         }
         mediaProjectionLauncher.launch(projectionIntent);
@@ -709,9 +1056,14 @@ public class HomeFragment extends Fragment {
     }
 
     private void refreshSubtitleCountBadge() {
-        if (tvSubCountBadge != null && isAdded()) {
+        if (btnOpenTranscript != null && isAdded()) {
             int count = SubtitleSessionManager.getInstance().getEntryCount();
-            tvSubCountBadge.setText(getString(R.string.home_sub_count_fmt, count));
+            if (count > 0) {
+                btnOpenTranscript.setVisibility(View.VISIBLE);
+                btnOpenTranscript.setText(getString(R.string.home_sub_btn_transcript_fmt, count));
+            } else {
+                btnOpenTranscript.setVisibility(View.GONE);
+            }
         }
     }
 
@@ -733,29 +1085,19 @@ public class HomeFragment extends Fragment {
                     : R.string.home_sub_btn_start);
         }
         if (isProjectionActive) {
-            layoutHero.setBackgroundResource(R.drawable.home_hero_active_gradient);
             viewStatusDot.setBackgroundResource(R.drawable.pro_status_dot_active);
             if (isSubtitleModeActive) {
-                tvOverlayStatus.setText("Đang dịch phụ đề trực tiếp");
+                tvOverlayStatus.setText("Đang ghim phụ đề");
             } else {
                 tvOverlayStatus.setText(isAutoTranslating ? R.string.home_status_auto : R.string.home_status_running);
             }
-            tvHeroDesc.setText(R.string.home_hero_desc_running);
             btnToggleOverlay.setText(R.string.home_btn_stop_overlay);
             btnCaptureNow.setVisibility(View.VISIBLE);
-            if (btnQuickText != null) {
-                btnQuickText.setVisibility(View.GONE);
-            }
         } else {
-            layoutHero.setBackgroundResource(R.drawable.home_hero_gradient);
             viewStatusDot.setBackgroundResource(R.drawable.pro_status_dot_idle);
             tvOverlayStatus.setText(R.string.home_status_stopped);
-            tvHeroDesc.setText(R.string.home_hero_desc_stopped);
             btnToggleOverlay.setText(R.string.home_btn_start_overlay);
             btnCaptureNow.setVisibility(View.GONE);
-            if (btnQuickText != null) {
-                btnQuickText.setVisibility(View.VISIBLE);
-            }
         }
     }
 
@@ -777,10 +1119,21 @@ public class HomeFragment extends Fragment {
         try {
             requireContext().unbindService(serviceConnection);
         } catch (IllegalArgumentException ignored) {
-            // Đã unbind trước đó
         }
         boundService = null;
         isBound = false;
+    }
+
+    @Nullable
+    private static CharSequence readClipboard(@NonNull Context context) {
+        ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm == null || !cm.hasPrimaryClip() || cm.getPrimaryClip() == null) {
+            return null;
+        }
+        if (cm.getPrimaryClip().getItemCount() <= 0) {
+            return null;
+        }
+        return cm.getPrimaryClip().getItemAt(0).coerceToText(context);
     }
 
     private static int indexOfLang(@NonNull String code) {

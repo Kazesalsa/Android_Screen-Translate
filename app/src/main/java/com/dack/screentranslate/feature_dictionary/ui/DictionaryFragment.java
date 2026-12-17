@@ -11,8 +11,9 @@ import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.EditText;
-import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -25,6 +26,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.dack.screentranslate.R;
+import com.dack.screentranslate.common.contract.VocabSaveContract;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.SrsUiFormatter;
 import com.dack.screentranslate.common.utils.TtsLocaleHelper;
@@ -33,21 +35,21 @@ import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.data.local.model.DeckWithNoteCount;
 import com.dack.screentranslate.feature_dictionary.data.local.model.DictionaryItemSummary;
 import com.dack.screentranslate.feature_dictionary.data.repository.VocabRepository;
-import com.dack.screentranslate.feature_dictionary.quicksave.QuickSaveWordDialogView;
+import com.dack.screentranslate.feature_dictionary.domain.lookup.LookupResponse;
+import com.dack.screentranslate.feature_dictionary.quicksave.QuickSaveController;
 import com.dack.screentranslate.feature_dictionary.viewmodel.DictionaryViewModel;
+import com.dack.screentranslate.feature_dictionary.viewmodel.ResultCallback;
 import com.dack.screentranslate.feature_dictionary.viewmodel.SortMode;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tab Từ điển cá nhân (TV3): tìm kiếm, lọc theo bộ thẻ, sắp xếp, tra cứu nhanh,
- * thêm bộ thẻ/từ mới và mở màn hình chi tiết từ vựng.
+ * Tab Từ điển cá nhân (TV3): tìm kiếm tức thì, lọc theo bộ thẻ, tra nghĩa &amp; lưu từ trực tiếp
+ * ngay trên trang (Inline Lookup / Inline Add) không bật pop-up dư thừa.
  */
 public class DictionaryFragment extends Fragment {
 
@@ -59,22 +61,52 @@ public class DictionaryFragment extends Fragment {
             SortMode.RECENTLY_UPDATED
     };
     private static final String[] SORT_LABELS = {
-            "Mới nhất", "Cũ nhất", "Tên A → Z", "Tên Z → A", "Cập nhật gần đây"
+            "Mới nhất", "Cũ nhất", "A → Z", "Z → A", "Vừa sửa"
     };
 
     private DictionaryViewModel viewModel;
+    private QuickSaveController quickSaveController;
     private PrefsManager prefsManager;
     private VocabAdapter adapter;
 
-    private TextView tvSubtitleCount;
+    private TextView tvCountBadge;
     private EditText etSearch;
+    private View btnClearSearch;
     private ChipGroup chipGroupDecks;
     private Spinner spinnerSort;
+
+    // Inline create deck
+    private View layoutInlineCreateDeck;
+    private EditText etInlineDeckName;
+
+    // Inline lookup & save
+    private View cardInlineLookup;
+    private TextView tvInlineLookupWord;
+    private TextView tvInlineLookupMeta;
+    private ProgressBar progressInlineLookup;
+    private EditText etInlineLookupMeaning;
+    private Button btnInlineLookupSave;
+
+    // Inline manual add word
+    private View cardInlineAdd;
+    private EditText etInlineAddWord;
+    private EditText etInlineAddPhonetic;
+    private EditText etInlineAddMeaning;
+    private EditText etInlineAddExample;
+
+    // Empty state
+    private View layoutEmpty;
     private TextView tvEmpty;
+    private Button btnEmptyLookupQuery;
 
     private final List<DeckWithNoteCount> currentDecks = new ArrayList<>();
     @Nullable
     private String selectedDeckId;
+    @Nullable
+    private LookupResponse activeLookupResponse;
+    @Nullable
+    private String activeLookupQuery;
+
     @Nullable
     private TextToSpeech textToSpeech;
     private boolean ttsReady = false;
@@ -98,14 +130,11 @@ public class DictionaryFragment extends Fragment {
 
         prefsManager = PrefsManager.getInstance(requireContext());
         DictionaryModule module = DictionaryModule.getInstance(requireContext());
+        quickSaveController = module.getQuickSaveController();
         viewModel = new ViewModelProvider(this, module.getViewModelFactory())
                 .get(DictionaryViewModel.class);
 
-        tvSubtitleCount = view.findViewById(R.id.tvDictSubtitleCount);
-        etSearch = view.findViewById(R.id.etDictSearch);
-        chipGroupDecks = view.findViewById(R.id.chipGroupDecks);
-        spinnerSort = view.findViewById(R.id.spinnerDictSort);
-        tvEmpty = view.findViewById(R.id.tvDictEmpty);
+        bindViews(view);
 
         RecyclerView rvItems = view.findViewById(R.id.rvDictItems);
         rvItems.setLayoutManager(new LinearLayoutManager(requireContext()));
@@ -116,6 +145,34 @@ public class DictionaryFragment extends Fragment {
         setupSortSpinner();
         bindEvents(view);
         observeViewModel();
+    }
+
+    private void bindViews(@NonNull View view) {
+        tvCountBadge = view.findViewById(R.id.tvDictCountBadge);
+        etSearch = view.findViewById(R.id.etDictSearch);
+        btnClearSearch = view.findViewById(R.id.btnDictClearSearch);
+        chipGroupDecks = view.findViewById(R.id.chipGroupDecks);
+        spinnerSort = view.findViewById(R.id.spinnerDictSort);
+
+        layoutInlineCreateDeck = view.findViewById(R.id.layoutDictInlineCreateDeck);
+        etInlineDeckName = view.findViewById(R.id.etDictInlineDeckName);
+
+        cardInlineLookup = view.findViewById(R.id.cardDictInlineLookup);
+        tvInlineLookupWord = view.findViewById(R.id.tvDictInlineLookupWord);
+        tvInlineLookupMeta = view.findViewById(R.id.tvDictInlineLookupMeta);
+        progressInlineLookup = view.findViewById(R.id.progressDictInlineLookup);
+        etInlineLookupMeaning = view.findViewById(R.id.etDictInlineLookupMeaning);
+        btnInlineLookupSave = view.findViewById(R.id.btnDictInlineLookupSave);
+
+        cardInlineAdd = view.findViewById(R.id.cardDictInlineAdd);
+        etInlineAddWord = view.findViewById(R.id.etInlineAddWord);
+        etInlineAddPhonetic = view.findViewById(R.id.etInlineAddPhonetic);
+        etInlineAddMeaning = view.findViewById(R.id.etInlineAddMeaning);
+        etInlineAddExample = view.findViewById(R.id.etInlineAddExample);
+
+        layoutEmpty = view.findViewById(R.id.layoutDictEmpty);
+        tvEmpty = view.findViewById(R.id.tvDictEmpty);
+        btnEmptyLookupQuery = view.findViewById(R.id.btnDictEmptyLookupQuery);
     }
 
     @Override
@@ -133,6 +190,9 @@ public class DictionaryFragment extends Fragment {
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        if (quickSaveController != null) {
+            quickSaveController.cancelPendingLookup();
+        }
         if (textToSpeech != null) {
             textToSpeech.stop();
             textToSpeech.shutdown();
@@ -161,7 +221,6 @@ public class DictionaryFragment extends Fragment {
 
             @Override
             public void onNothingSelected(AdapterView<?> parent) {
-                // No-op
             }
         });
     }
@@ -172,20 +231,23 @@ public class DictionaryFragment extends Fragment {
 
         root.findViewById(R.id.btnDictSync).setOnClickListener(v -> viewModel.refreshSync());
 
-        root.findViewById(R.id.btnDictQuickLookup).setOnClickListener(v -> triggerQuickLookup());
+        root.findViewById(R.id.btnDictQuickLookup).setOnClickListener(v -> triggerInlineLookup());
+        btnEmptyLookupQuery.setOnClickListener(v -> triggerInlineLookup());
+
+        btnClearSearch.setOnClickListener(v -> {
+            etSearch.setText("");
+            cardInlineLookup.setVisibility(View.GONE);
+        });
 
         etSearch.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                if (adapter.getItemCount() == 0 && !etSearch.getText().toString().trim().isEmpty()) {
-                    triggerQuickLookup();
+                if (!etSearch.getText().toString().trim().isEmpty()) {
+                    triggerInlineLookup();
                 }
                 return true;
             }
             return false;
         });
-
-        root.findViewById(R.id.btnDictAddDeck).setOnClickListener(v -> showCreateDeckDialog());
-        root.findViewById(R.id.btnDictAddVocab).setOnClickListener(v -> showAddVocabDialog());
 
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override
@@ -194,36 +256,215 @@ public class DictionaryFragment extends Fragment {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                viewModel.setSearchQuery(s != null ? s.toString() : "");
+                String q = s != null ? s.toString() : "";
+                btnClearSearch.setVisibility(q.trim().isEmpty() ? View.GONE : View.VISIBLE);
+                viewModel.setSearchQuery(q);
+                updateEmptyQueryButton();
             }
 
             @Override
             public void afterTextChanged(Editable s) {
             }
         });
+
+        // Inline lookup panel controls
+        root.findViewById(R.id.btnDictInlineLookupClose).setOnClickListener(v ->
+                cardInlineLookup.setVisibility(View.GONE));
+        root.findViewById(R.id.btnDictInlineLookupSpeak).setOnClickListener(v -> {
+            if (activeLookupQuery != null && !activeLookupQuery.isEmpty()) {
+                speakWord(activeLookupQuery);
+            }
+        });
+        btnInlineLookupSave.setOnClickListener(v -> saveInlineLookupWord());
+
+        // Inline manual add word controls
+        root.findViewById(R.id.btnDictAddVocab).setOnClickListener(v -> {
+            boolean show = cardInlineAdd.getVisibility() != View.VISIBLE;
+            cardInlineAdd.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show) {
+                cardInlineLookup.setVisibility(View.GONE);
+                String q = etSearch.getText().toString().trim();
+                if (!q.isEmpty() && textOf(etInlineAddWord).isEmpty()) {
+                    etInlineAddWord.setText(q);
+                }
+                etInlineAddWord.requestFocus();
+            }
+        });
+        root.findViewById(R.id.btnCancelInlineAdd).setOnClickListener(v ->
+                cardInlineAdd.setVisibility(View.GONE));
+        root.findViewById(R.id.btnConfirmInlineAdd).setOnClickListener(v -> submitInlineManualAdd());
+
+        // Inline create deck controls
+        root.findViewById(R.id.btnDictCancelInlineDeck).setOnClickListener(v -> {
+            layoutInlineCreateDeck.setVisibility(View.GONE);
+            etInlineDeckName.setText("");
+        });
+        root.findViewById(R.id.btnDictSaveInlineDeck).setOnClickListener(v -> {
+            String name = textOf(etInlineDeckName);
+            if (name.isEmpty()) {
+                Toast.makeText(requireContext(), "Nhập tên bộ thẻ.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            viewModel.createDeck(name, null, "");
+            etInlineDeckName.setText("");
+            layoutInlineCreateDeck.setVisibility(View.GONE);
+        });
     }
 
-    private void triggerQuickLookup() {
+    private void triggerInlineLookup() {
         String query = etSearch.getText().toString().trim();
         if (query.isEmpty()) {
-            Toast.makeText(requireContext(), "Nhập từ hoặc câu vào ô tìm kiếm để tra nghĩa nhanh.", Toast.LENGTH_SHORT).show();
+            etSearch.requestFocus();
             return;
         }
-        QuickSaveWordDialogView.showInDialog(
-                requireContext(),
+        cardInlineAdd.setVisibility(View.GONE);
+        cardInlineLookup.setVisibility(View.VISIBLE);
+        activeLookupQuery = query;
+        activeLookupResponse = null;
+
+        tvInlineLookupWord.setText(query);
+        tvInlineLookupMeta.setText("");
+        etInlineLookupMeaning.setText("");
+        progressInlineLookup.setVisibility(View.VISIBLE);
+        btnInlineLookupSave.setEnabled(false);
+
+        quickSaveController.lookup(
+                query,
                 query,
                 prefsManager.getSourceLang(),
-                prefsManager.getTargetLang()
+                prefsManager.getTargetLang(),
+                new ResultCallback<LookupResponse>() {
+                    @Override
+                    public void onSuccess(@Nullable LookupResponse data) {
+                        if (!isAdded() || !query.equals(activeLookupQuery)) {
+                            return;
+                        }
+                        progressInlineLookup.setVisibility(View.GONE);
+                        btnInlineLookupSave.setEnabled(true);
+                        if (data == null) {
+                            return;
+                        }
+                        activeLookupResponse = data;
+                        String titleWord = data.getMatchedWord() != null && !data.getMatchedWord().isEmpty()
+                                ? data.getMatchedWord()
+                                : query;
+                        tvInlineLookupWord.setText(titleWord);
+
+                        StringBuilder meta = new StringBuilder();
+                        if (data.getPhonetic() != null && !data.getPhonetic().isEmpty()) {
+                            meta.append(data.getPhonetic());
+                        }
+                        if (data.getPartOfSpeech() != null && !data.getPartOfSpeech().isEmpty()) {
+                            if (meta.length() > 0) {
+                                meta.append(" · ");
+                            }
+                            meta.append(data.getPartOfSpeech());
+                        }
+                        tvInlineLookupMeta.setText(meta.toString());
+
+                        String meaning = data.getBestDisplayMeaning();
+                        if (meaning != null && !meaning.isEmpty()) {
+                            etInlineLookupMeaning.setText(meaning);
+                            etInlineLookupMeaning.setSelection(meaning.length());
+                        }
+                    }
+
+                    @Override
+                    public void onError(@NonNull Exception e) {
+                        if (!isAdded() || !query.equals(activeLookupQuery)) {
+                            return;
+                        }
+                        progressInlineLookup.setVisibility(View.GONE);
+                        btnInlineLookupSave.setEnabled(true);
+                    }
+                }
         );
+    }
+
+    private void saveInlineLookupWord() {
+        if (activeLookupQuery == null || activeLookupQuery.trim().isEmpty()) {
+            return;
+        }
+        String wordToSave = activeLookupResponse != null
+                && activeLookupResponse.getMatchedWord() != null
+                && !activeLookupResponse.getMatchedWord().isEmpty()
+                ? activeLookupResponse.getMatchedWord()
+                : activeLookupQuery.trim();
+
+        String meaning = textOf(etInlineLookupMeaning);
+        if (meaning.isEmpty()) {
+            Toast.makeText(requireContext(), "Nhập nghĩa trước khi lưu.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        btnInlineLookupSave.setEnabled(false);
+        VocabSaveContract.QuickSaveRequest request = new VocabSaveContract.QuickSaveRequest.Builder(wordToSave, meaning)
+                .deckId(selectedDeckId)
+                .phonetic(activeLookupResponse != null ? activeLookupResponse.getPhonetic() : null)
+                .partOfSpeech(activeLookupResponse != null ? activeLookupResponse.getPartOfSpeech() : null)
+                .exampleSentence(activeLookupResponse != null ? activeLookupResponse.getExampleSentence() : null)
+                .exampleMeaning(activeLookupResponse != null ? activeLookupResponse.getExampleMeaning() : null)
+                .audioUrl(activeLookupResponse != null ? activeLookupResponse.getAudioUrl() : null)
+                .duplicatePolicy(VocabSaveContract.DuplicatePolicy.UPDATE_EXISTING)
+                .build();
+
+        quickSaveController.save(request, new VocabSaveContract.SaveCallback() {
+            @Override
+            public void onSuccess(@NonNull VocabSaveContract.SaveResult result) {
+                if (!isAdded()) {
+                    return;
+                }
+                btnInlineLookupSave.setEnabled(true);
+                cardInlineLookup.setVisibility(View.GONE);
+                etSearch.setText("");
+                Toast.makeText(requireContext(), "Đã lưu \"" + wordToSave + "\".", Toast.LENGTH_SHORT).show();
+            }
+
+            @Override
+            public void onError(@NonNull Exception e) {
+                if (!isAdded()) {
+                    return;
+                }
+                btnInlineLookupSave.setEnabled(true);
+                Toast.makeText(requireContext(), "Lỗi lưu từ: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void submitInlineManualAdd() {
+        String word = textOf(etInlineAddWord);
+        String meaning = textOf(etInlineAddMeaning);
+        if (word.isEmpty() || meaning.isEmpty()) {
+            Toast.makeText(requireContext(), "Nhập từ vựng và nghĩa.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        VocabRepository.NoteCreateInput input = new VocabRepository.NoteCreateInput.Builder(word, meaning)
+                .deckId(selectedDeckId)
+                .phonetic(textOf(etInlineAddPhonetic))
+                .exampleSentence(textOf(etInlineAddExample))
+                .build();
+        viewModel.addNote(input);
+
+        etInlineAddWord.setText("");
+        etInlineAddPhonetic.setText("");
+        etInlineAddMeaning.setText("");
+        etInlineAddExample.setText("");
+        cardInlineAdd.setVisibility(View.GONE);
     }
 
     private void observeViewModel() {
         viewModel.getDictionaryItems().observe(getViewLifecycleOwner(), items -> {
             List<DictionaryItemSummary> list = items != null ? items : new ArrayList<>();
             adapter.submitList(list);
-            tvEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
-            if (tvSubtitleCount != null) {
-                tvSubtitleCount.setText(list.size() + " từ hiển thị");
+            layoutEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
+            updateEmptyQueryButton();
+            if (tvCountBadge != null) {
+                if (list.isEmpty()) {
+                    tvCountBadge.setVisibility(View.GONE);
+                } else {
+                    tvCountBadge.setVisibility(View.VISIBLE);
+                    tvCountBadge.setText(String.valueOf(list.size()));
+                }
             }
         });
 
@@ -240,10 +481,10 @@ public class DictionaryFragment extends Fragment {
                 return;
             }
             if (state.isSuccess()) {
-                Toast.makeText(requireContext(), "Đã đồng bộ Từ điển với đám mây.", Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), "Đã đồng bộ đám mây.", Toast.LENGTH_SHORT).show();
             } else if (state.isError()) {
                 Toast.makeText(requireContext(),
-                        "Đang dùng Từ điển Offline trên máy (đăng nhập ở tab Hồ sơ để đồng bộ đám mây).",
+                        "Chế độ Offline — đăng nhập ở Hồ sơ để đồng bộ.",
                         Toast.LENGTH_SHORT).show();
             }
         });
@@ -255,6 +496,23 @@ public class DictionaryFragment extends Fragment {
         });
     }
 
+    private void updateEmptyQueryButton() {
+        if (layoutEmpty == null || layoutEmpty.getVisibility() != View.VISIBLE) {
+            return;
+        }
+        String q = etSearch != null && etSearch.getText() != null
+                ? etSearch.getText().toString().trim()
+                : "";
+        if (!q.isEmpty()) {
+            tvEmpty.setText("Chưa lưu \"" + q + "\" trong từ điển.");
+            btnEmptyLookupQuery.setVisibility(View.VISIBLE);
+            btnEmptyLookupQuery.setText("Tra & lưu \"" + q + "\"");
+        } else {
+            tvEmpty.setText(R.string.dict_empty_state);
+            btnEmptyLookupQuery.setVisibility(View.GONE);
+        }
+    }
+
     private void renderDeckChips() {
         chipGroupDecks.removeAllViews();
 
@@ -264,12 +522,16 @@ public class DictionaryFragment extends Fragment {
         }
 
         Chip allChip = new Chip(requireContext());
-        allChip.setText(getString(R.string.dict_all_decks) + " (" + totalNotes + ")");
+        allChip.setText(totalNotes > 0
+                ? getString(R.string.dict_all_decks) + " · " + totalNotes
+                : getString(R.string.dict_all_decks));
         allChip.setCheckable(true);
         allChip.setChecked(selectedDeckId == null);
+        allChip.setEnsureMinTouchTargetSize(false);
         allChip.setOnClickListener(v -> {
             selectedDeckId = null;
             viewModel.setDeckFilter(null);
+            adapter.notifyDataSetChanged();
         });
         chipGroupDecks.addView(allChip);
 
@@ -279,108 +541,36 @@ public class DictionaryFragment extends Fragment {
             }
             String deckId = item.getDeck().getId();
             Chip chip = new Chip(requireContext());
-            chip.setText(item.getDeck().getName() + " (" + item.getNoteCount() + ")");
+            int count = item.getNoteCount();
+            chip.setText(count > 0 ? item.getDeck().getName() + " · " + count : item.getDeck().getName());
             chip.setCheckable(true);
-            chip.setChecked(deckId.equals(selectedDeckId));
+            chip.setChecked(deckId != null && deckId.equals(selectedDeckId));
+            chip.setEnsureMinTouchTargetSize(false);
             chip.setOnClickListener(v -> {
                 selectedDeckId = deckId;
                 viewModel.setDeckFilter(deckId);
+                adapter.notifyDataSetChanged();
             });
             chipGroupDecks.addView(chip);
         }
-    }
 
-    private void showCreateDeckDialog() {
-        LinearLayout container = createDialogFormContainer();
-        TextInputEditText etName = addOutlinedField(container, "Tên bộ thẻ (vd: TOEIC, Manga Nhật…)", 0);
-        TextInputEditText etDesc = addOutlinedField(container, "Mô tả ngắn (tùy chọn)", 10);
-
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Tạo bộ thẻ mới")
-                .setView(container)
-                .setPositiveButton(R.string.common_save, (d, which) -> {
-                    String name = textOf(etName);
-                    if (name.isEmpty()) {
-                        Toast.makeText(requireContext(), "Tên bộ thẻ không được để trống.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    viewModel.createDeck(name, null, textOf(etDesc));
-                })
-                .setNegativeButton(R.string.common_cancel, null)
-                .show();
-    }
-
-    private void showAddVocabDialog() {
-        LinearLayout container = createDialogFormContainer();
-        TextInputEditText etWord = addOutlinedField(container, "Từ vựng (bắt buộc)", 0);
-        TextInputEditText etMeaning = addOutlinedField(container, "Nghĩa tiếng Việt (bắt buộc)", 10);
-        TextInputEditText etPhonetic = addOutlinedField(container, "Phiên âm (tùy chọn)", 10);
-        TextInputEditText etPos = addOutlinedField(container, "Loại từ (noun, verb, adj…)", 10);
-        TextInputEditText etExample = addOutlinedField(container, "Câu ví dụ (tùy chọn)", 10);
-
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Thêm từ vựng mới")
-                .setView(container)
-                .setPositiveButton(R.string.common_save, (d, which) -> {
-                    String word = textOf(etWord);
-                    String meaning = textOf(etMeaning);
-                    if (word.isEmpty() || meaning.isEmpty()) {
-                        Toast.makeText(requireContext(), "Vui lòng nhập đầy đủ từ vựng và nghĩa.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    VocabRepository.NoteCreateInput input = new VocabRepository.NoteCreateInput.Builder(word, meaning)
-                            .deckId(selectedDeckId)
-                            .phonetic(textOf(etPhonetic))
-                            .partOfSpeech(textOf(etPos))
-                            .exampleSentence(textOf(etExample))
-                            .build();
-                    viewModel.addNote(input);
-                })
-                .setNegativeButton(R.string.common_cancel, null)
-                .show();
+        // Chip "+ Bộ thẻ" ngay cuối thanh bộ lọc để tạo bộ thẻ trực tiếp không cần nút rời
+        Chip addDeckChip = new Chip(requireContext());
+        addDeckChip.setText("+ Bộ thẻ");
+        addDeckChip.setCheckable(false);
+        addDeckChip.setEnsureMinTouchTargetSize(false);
+        addDeckChip.setOnClickListener(v -> {
+            boolean show = layoutInlineCreateDeck.getVisibility() != View.VISIBLE;
+            layoutInlineCreateDeck.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (show) {
+                etInlineDeckName.requestFocus();
+            }
+        });
+        chipGroupDecks.addView(addDeckChip);
     }
 
     @NonNull
-    private LinearLayout createDialogFormContainer() {
-        float density = getResources().getDisplayMetrics().density;
-        int padH = Math.round(20f * density);
-        int padTop = Math.round(12f * density);
-        int padBottom = Math.round(4f * density);
-        LinearLayout container = new LinearLayout(requireContext());
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(padH, padTop, padH, padBottom);
-        return container;
-    }
-
-    @NonNull
-    private TextInputEditText addOutlinedField(@NonNull LinearLayout parent,
-                                               @NonNull String hint,
-                                               int topMarginDp) {
-        float density = getResources().getDisplayMetrics().density;
-        TextInputLayout til = new TextInputLayout(
-                requireContext(),
-                null,
-                com.google.android.material.R.attr.textInputOutlinedStyle
-        );
-        til.setHint(hint);
-        float radius = 12f * density;
-        til.setBoxCornerRadii(radius, radius, radius, radius);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        lp.topMargin = Math.round(topMarginDp * density);
-        til.setLayoutParams(lp);
-
-        TextInputEditText editText = new TextInputEditText(til.getContext());
-        editText.setSingleLine(true);
-        til.addView(editText);
-        parent.addView(til);
-        return editText;
-    }
-
-    @NonNull
-    private static String textOf(@Nullable TextInputEditText et) {
+    private static String textOf(@Nullable EditText et) {
         return et != null && et.getText() != null ? et.getText().toString().trim() : "";
     }
 
@@ -413,7 +603,14 @@ public class DictionaryFragment extends Fragment {
             DictionaryItemSummary item = items.get(position);
             holder.tvWord.setText(item.getWord());
             holder.tvMeaning.setText(item.getMeaning());
-            holder.tvDeckName.setText(item.getDeckName() + "  ·  " + item.getCardCount() + " thẻ Anki");
+
+            // Chỉ hiện nhãn tên Bộ thẻ khi đang xem chế độ "Tất cả" để tránh lặp lại tên bộ thẻ ở mọi dòng
+            if (selectedDeckId == null && item.getDeckName() != null && !item.getDeckName().isEmpty()) {
+                holder.tvDeckName.setVisibility(View.VISIBLE);
+                holder.tvDeckName.setText(item.getDeckName());
+            } else {
+                holder.tvDeckName.setVisibility(View.GONE);
+            }
 
             SrsUiFormatter.bindStatusBadge(
                     holder.tvStatusBadge,
@@ -427,7 +624,7 @@ public class DictionaryFragment extends Fragment {
             }
             if (item.getPartOfSpeech() != null && !item.getPartOfSpeech().isEmpty()) {
                 if (meta.length() > 0) {
-                    meta.append("  ·  ");
+                    meta.append(" · ");
                 }
                 meta.append(item.getPartOfSpeech());
             }
@@ -446,8 +643,7 @@ public class DictionaryFragment extends Fragment {
             });
             holder.itemView.setOnLongClickListener(v -> {
                 new MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("Xóa từ \"" + item.getWord() + "\"?")
-                        .setMessage("Thao tác này sẽ xóa cả các thẻ học Anki gắn với từ này.")
+                        .setTitle("Xóa \"" + item.getWord() + "\"?")
                         .setPositiveButton(R.string.common_delete, (d, w) -> viewModel.deleteNote(item.getId()))
                         .setNegativeButton(R.string.common_cancel, null)
                         .show();

@@ -1,35 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="dict_title">Từ điển</string>
-    <string name="dict_search_hint">Tìm từ đã lưu hoặc nhập từ để tra nhanh…</string>
-    <string name="dict_btn_quick_lookup">Tra nhanh</string>
+    <string name="dict_search_hint">Tìm hoặc nhập từ mới…</string>
+    <string name="dict_btn_quick_lookup">Tra</string>
     <string name="dict_btn_add_vocab">Thêm từ</string>
     <string name="dict_btn_add_deck">Bộ thẻ</string>
     <string name="dict_btn_history">Lịch sử</string>
     <string name="dict_btn_sync">Đồng bộ</string>
-    <string name="dict_empty_state">Chưa có từ vựng nào trong bộ lọc này.\nDịch màn hình rồi chạm câu để lưu từ, hoặc bấm “Thêm từ” ở trên.</string>
+    <string name="dict_empty_state">Chưa có từ vựng nào.</string>
     <string name="dict_all_decks">Tất cả</string>
 
-    <string name="dict_detail_title">Chi tiết từ vựng</string>
+    <string name="dict_detail_title">Từ vựng</string>
     <string name="dict_hint_word">Từ vựng</string>
-    <string name="dict_hint_phonetic">Phiên âm (vd: /həˈloʊ/)</string>
-    <string name="dict_hint_pos">Loại từ (noun, verb, adj…)</string>
-    <string name="dict_hint_meaning">Nghĩa tiếng Việt</string>
-    <string name="dict_hint_example">Câu ví dụ (ngữ cảnh)</string>
+    <string name="dict_hint_phonetic">Phiên âm</string>
+    <string name="dict_hint_pos">Từ loại (noun, verb…)</string>
+    <string name="dict_hint_meaning">Nghĩa</string>
+    <string name="dict_hint_example">Câu ví dụ</string>
     <string name="dict_hint_example_meaning">Nghĩa câu ví dụ</string>
     <string name="dict_btn_speak">Phát âm</string>
-    <string name="dict_btn_save_changes">Lưu thay đổi</string>
-    <string name="dict_btn_delete_vocab">Xóa từ vựng này</string>
-    <string name="dict_switch_suspend">Tạm ẩn thẻ khỏi hàng đợi ôn tập</string>
-    <string name="dict_card_types_title">Bộ thẻ &amp; chiều học Anki</string>
+    <string name="dict_btn_save_changes">Lưu</string>
+    <string name="dict_btn_delete_vocab">Xóa từ</string>
+    <string name="dict_switch_suspend">Tạm ẩn thẻ</string>
+    <string name="dict_card_types_title">Thẻ Anki</string>
 
     <string name="dict_history_title">Lịch sử dịch</string>
     <string name="dict_history_search_hint">Tìm câu gốc hoặc bản dịch…</string>
-    <string name="dict_history_pinned_only">Chỉ hiện mục đã ghim</string>
-    <string name="dict_history_clear">Dọn lịch sử</string>
-    <string name="dict_history_empty">Chưa có lịch sử dịch nào.\nCác câu dịch màn hình và dịch văn bản sẽ tự động lưu tại đây.</string>
+    <string name="dict_history_pinned_only">Đã ghim</string>
+    <string name="dict_history_clear">Xóa tất cả</string>
+    <string name="dict_history_empty">Chưa có lịch sử dịch.</string>
 
-    <string name="dict_quicksave_title">Tách từ &amp; lưu vào Anki</string>
-    <string name="dict_quicksave_tap_hint">Chạm từ cần tra nghĩa và lưu thẻ:</string>
-    <string name="dict_quicksave_save_btn">Lưu vào Từ điển &amp; tạo thẻ Anki</string>
+    <string name="dict_quicksave_title">Tra &amp; lưu từ</string>
+    <string name="dict_quicksave_tap_hint">Chọn từ:</string>
+    <string name="dict_quicksave_save_btn">Lưu vào Anki</string>
 </resources>

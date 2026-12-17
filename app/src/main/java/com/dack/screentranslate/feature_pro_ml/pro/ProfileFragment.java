@@ -1,14 +1,20 @@
 package com.dack.screentranslate.feature_pro_ml.pro;
 
+import android.Manifest;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -17,6 +23,8 @@ import androidx.fragment.app.Fragment;
 import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.config.FirebaseConfig;
 import com.dack.screentranslate.common.contract.SubscriptionContract;
+import com.dack.screentranslate.common.utils.DataCallback;
+import com.dack.screentranslate.common.utils.PermissionHelper;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_anki.AnkiBackendFacade;
@@ -28,6 +36,8 @@ import com.dack.screentranslate.feature_pro_ml.auth.RegisterActivity;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.textfield.TextInputEditText;
+import com.google.android.material.textfield.TextInputLayout;
 import com.google.firebase.auth.FirebaseUser;
 
 import java.text.SimpleDateFormat;
@@ -35,7 +45,7 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Tab Hồ sơ &amp; Cài đặt (TV2): thông tin tài khoản, gói PRO, chuyển giao diện Sáng/Tối và cài đặt chính.
+ * Tab Hồ sơ &amp; Tùy chọn (TV2 + kết nối cài đặt nhắc học &amp; hạn mức Anki TV4).
  */
 public class ProfileFragment extends Fragment {
 
@@ -54,12 +64,29 @@ public class ProfileFragment extends Fragment {
     private Chip chipThemeDark;
 
     private MaterialSwitch switchDailyReminder;
+    private TextView tvDailyLimitValue;
     private Button btnSyncCloud;
     private Button btnLogout;
 
     private SubscriptionManager subscriptionManager;
     private PrefsManager prefsManager;
     private boolean suppressReminderSwitch = false;
+
+    private final ActivityResultLauncher<String> notifPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (!isAdded()) {
+                    return;
+                }
+                if (granted) {
+                    enableReminderAndSchedule();
+                } else {
+                    suppressReminderSwitch = true;
+                    switchDailyReminder.setChecked(false);
+                    suppressReminderSwitch = false;
+                    prefsManager.setDailyReminderEnabled(false);
+                    Toast.makeText(requireContext(), "Cần quyền thông báo để nhắc học.", Toast.LENGTH_SHORT).show();
+                }
+            });
 
     @Nullable
     @Override
@@ -96,6 +123,7 @@ public class ProfileFragment extends Fragment {
         chipThemeDark = view.findViewById(R.id.chipThemeDark);
 
         switchDailyReminder = view.findViewById(R.id.switchDailyReminder);
+        tvDailyLimitValue = view.findViewById(R.id.tvProfileDailyLimitValue);
         btnSyncCloud = view.findViewById(R.id.btnProfileSyncCloud);
         btnLogout = view.findViewById(R.id.btnProfileLogout);
 
@@ -107,6 +135,7 @@ public class ProfileFragment extends Fragment {
                 startActivity(new Intent(requireContext(), ProUpgradeActivity.class)));
         view.findViewById(R.id.btnProfileHistory).setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), HistoryActivity.class)));
+        view.findViewById(R.id.rowProfileDailyLimits).setOnClickListener(v -> showDailyLimitsDialog());
 
         btnLogout.setOnClickListener(v -> confirmLogout());
         btnSyncCloud.setOnClickListener(v -> syncCloudNow());
@@ -119,22 +148,27 @@ public class ProfileFragment extends Fragment {
             if (suppressReminderSwitch) {
                 return;
             }
-            prefsManager.setDailyReminderEnabled(isChecked);
-            String userId = DictionaryModule.getInstance(requireContext())
-                    .getUserSessionProvider()
-                    .getCurrentUserId();
             if (isChecked) {
-                AnkiBackendFacade.getInstance().schedulePeriodicReminder(requireContext(), userId);
-                Toast.makeText(requireContext(),
-                        "Đã bật nhắc ôn tập Anki hằng ngày.",
-                        Toast.LENGTH_SHORT).show();
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        && !PermissionHelper.hasNotificationPermission(requireContext())) {
+                    notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+                } else {
+                    enableReminderAndSchedule();
+                }
             } else {
+                prefsManager.setDailyReminderEnabled(false);
                 AnkiBackendFacade.getInstance().cancelPeriodicReminder(requireContext());
-                Toast.makeText(requireContext(),
-                        "Đã tắt nhắc ôn tập Anki.",
-                        Toast.LENGTH_SHORT).show();
             }
         });
+    }
+
+    private void enableReminderAndSchedule() {
+        prefsManager.setDailyReminderEnabled(true);
+        String userId = DictionaryModule.getInstance(requireContext())
+                .getUserSessionProvider()
+                .getCurrentUserId();
+        AnkiBackendFacade.getInstance().schedulePeriodicReminder(requireContext(), userId);
+        Toast.makeText(requireContext(), "Đã bật nhắc ôn tập hằng ngày.", Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -151,7 +185,6 @@ public class ProfileFragment extends Fragment {
 
             @Override
             public void onError(@NonNull Exception e) {
-                // Giữ cache cục bộ
             }
         });
     }
@@ -172,7 +205,7 @@ public class ProfileFragment extends Fragment {
         } else {
             tvProfileName.setText(R.string.profile_guest_name);
             tvProfileEmail.setText(R.string.profile_guest_email);
-            tvAvatarInitials.setText("K");
+            tvAvatarInitials.setText("O");
             layoutGuestAuthButtons.setVisibility(View.VISIBLE);
             btnLogout.setVisibility(View.GONE);
         }
@@ -190,7 +223,85 @@ public class ProfileFragment extends Fragment {
         switchDailyReminder.setChecked(prefsManager.isDailyReminderEnabled());
         suppressReminderSwitch = false;
 
+        tvDailyLimitValue.setText(prefsManager.getDailyNewLimit() + " / " + prefsManager.getDailyReviewLimit());
         updatePlanUi();
+    }
+
+    private void showDailyLimitsDialog() {
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(20f * density);
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(padH, Math.round(12f * density), padH, Math.round(4f * density));
+
+        TextInputEditText etNew = createNumericField(container, "Thẻ mới tối đa / ngày", prefsManager.getDailyNewLimit(), 0);
+        TextInputEditText etRev = createNumericField(container, "Thẻ ôn tối đa / ngày", prefsManager.getDailyReviewLimit(), 10);
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Giới hạn học mỗi ngày")
+                .setView(container)
+                .setPositiveButton(R.string.common_save, (d, w) -> {
+                    int newLim = parseNonNegative(etNew, PrefsManager.DEFAULT_DAILY_NEW_LIMIT);
+                    int revLim = parseNonNegative(etRev, PrefsManager.DEFAULT_DAILY_REVIEW_LIMIT);
+                    prefsManager.setDailyNewLimit(newLim);
+                    prefsManager.setDailyReviewLimit(revLim);
+                    tvDailyLimitValue.setText(newLim + " / " + revLim);
+
+                    String userId = DictionaryModule.getInstance(requireContext())
+                            .getUserSessionProvider()
+                            .getCurrentUserId();
+                    try {
+                        AnkiBackendFacade.getInstance().updateDailyLimits(userId, newLim, revLim, new DataCallback<Void>() {
+                            @Override
+                            public void onSuccess(Void data) {
+                            }
+
+                            @Override
+                            public void onError(Exception e) {
+                            }
+                        });
+                    } catch (Exception ignored) {
+                    }
+                })
+                .setNegativeButton(R.string.common_cancel, null)
+                .show();
+    }
+
+    @NonNull
+    private TextInputEditText createNumericField(@NonNull LinearLayout parent,
+                                                 @NonNull String hint,
+                                                 int initialValue,
+                                                 int topMarginDp) {
+        float density = getResources().getDisplayMetrics().density;
+        TextInputLayout til = new TextInputLayout(
+                requireContext(),
+                null,
+                com.google.android.material.R.attr.textInputOutlinedStyle
+        );
+        til.setHint(hint);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Math.round(topMarginDp * density);
+        til.setLayoutParams(lp);
+
+        TextInputEditText et = new TextInputEditText(til.getContext());
+        et.setInputType(InputType.TYPE_CLASS_NUMBER);
+        et.setSingleLine(true);
+        et.setText(String.valueOf(initialValue));
+        til.addView(et);
+        parent.addView(til);
+        return et;
+    }
+
+    private static int parseNonNegative(@Nullable TextInputEditText et, int fallback) {
+        if (et == null || et.getText() == null) {
+            return fallback;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(et.getText().toString().trim()));
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     private void updatePlanUi() {
@@ -199,7 +310,7 @@ public class ProfileFragment extends Fragment {
             tvProfileTierPill.setText("PRO");
             tvProfileTierPill.setBackgroundResource(R.drawable.pro_badge_pill_pro);
             tvProfileTierPill.setTextColor(requireContext().getColor(R.color.brand_accent_pro_dark));
-            btnUpgradePro.setText("Gia hạn gói PRO");
+            btnUpgradePro.setText("Gia hạn PRO");
 
             long expiresAt = subscriptionManager.getExpiresAtMillis();
             if (expiresAt > 0L) {
@@ -215,7 +326,7 @@ public class ProfileFragment extends Fragment {
             long lastOrder = subscriptionManager.getLastOrderCode();
             if (lastOrder > 0L) {
                 tvLastOrder.setVisibility(View.VISIBLE);
-                tvLastOrder.setText("Mã đơn gần nhất: #" + lastOrder);
+                tvLastOrder.setText("Đơn #" + lastOrder);
             } else {
                 tvLastOrder.setVisibility(View.GONE);
             }
@@ -231,8 +342,7 @@ public class ProfileFragment extends Fragment {
 
     private void confirmLogout() {
         new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Đăng xuất tài khoản?")
-                .setMessage("Dữ liệu từ điển cục bộ trên thiết bị vẫn được giữ nguyên an toàn.")
+                .setTitle("Đăng xuất?")
                 .setPositiveButton("Đăng xuất", (d, w) -> performLogout())
                 .setNegativeButton(R.string.common_cancel, null)
                 .show();
@@ -242,7 +352,6 @@ public class ProfileFragment extends Fragment {
         try {
             FirebaseConfig.getInstance().getAuth().signOut();
         } catch (Exception ignored) {
-            // Bỏ qua nếu Firebase chưa khởi tạo
         }
         subscriptionManager.clearLocalCache();
         Toast.makeText(requireContext(), "Đã đăng xuất.", Toast.LENGTH_SHORT).show();
@@ -251,13 +360,7 @@ public class ProfileFragment extends Fragment {
 
     private void syncCloudNow() {
         if (getCurrentFirebaseUserSafely() == null) {
-            new MaterialAlertDialogBuilder(requireContext())
-                    .setTitle("Đồng bộ dữ liệu đám mây")
-                    .setMessage("Bạn đang ở chế độ Khách (Offline). Toàn bộ từ vựng & thẻ Anki đã lưu an toàn trên máy — hãy đăng nhập để sao lưu lên đám mây.")
-                    .setPositiveButton(R.string.auth_btn_login, (d, w) ->
-                            startActivity(new Intent(requireContext(), LoginActivity.class)))
-                    .setNegativeButton(R.string.common_close, null)
-                    .show();
+            startActivity(new Intent(requireContext(), LoginActivity.class));
             return;
         }
         btnSyncCloud.setEnabled(false);
@@ -271,9 +374,7 @@ public class ProfileFragment extends Fragment {
                         }
                         btnSyncCloud.setEnabled(true);
                         btnSyncCloud.setText(R.string.profile_btn_sync_cloud);
-                        Toast.makeText(requireContext(),
-                                "Đã đồng bộ dữ liệu lên đám mây.",
-                                Toast.LENGTH_SHORT).show();
+                        Toast.makeText(requireContext(), "Đã đồng bộ đám mây.", Toast.LENGTH_SHORT).show();
                     }
 
                     @Override
@@ -283,9 +384,7 @@ public class ProfileFragment extends Fragment {
                         }
                         btnSyncCloud.setEnabled(true);
                         btnSyncCloud.setText(R.string.profile_btn_sync_cloud);
-                        Toast.makeText(requireContext(),
-                                "Chưa thể đồng bộ lúc này. Dữ liệu vẫn được giữ an toàn trên máy.",
-                                Toast.LENGTH_SHORT).show();
+                        Toast.makeText(requireContext(), "Chưa thể đồng bộ lúc này.", Toast.LENGTH_SHORT).show();
                     }
                 });
     }

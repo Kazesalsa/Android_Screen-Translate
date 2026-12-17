@@ -5,11 +5,15 @@ import com.dack.screentranslate.common.config.FirestoreCollections;
 import com.dack.screentranslate.common.model.Flag;
 import com.dack.screentranslate.common.model.User;
 import com.dack.screentranslate.common.utils.DataCallback;
+import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.DocumentReference;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.WriteBatch;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class UserRemoteDataSource {
 
@@ -61,12 +65,7 @@ public class UserRemoteDataSource {
         if (defaultFlags != null) {
             for (Flag flag : defaultFlags) {
                 flag.setUserId(resolvedUserId);
-                DocumentReference flagRef;
-                if (flag.getId() != null && !flag.getId().trim().isEmpty()) {
-                    flagRef = db.collection(FirestoreCollections.FLAGS).document(flag.getId().trim());
-                } else {
-                    flagRef = db.collection(FirestoreCollections.FLAGS).document();
-                }
+                DocumentReference flagRef = resolveFlagRef(db, resolvedUserId, flag);
                 flag.setId(flagRef.getId());
                 batch.set(flagRef, flag.toMap());
             }
@@ -87,5 +86,37 @@ public class UserRemoteDataSource {
                 .get()
                 .addOnSuccessListener(doc -> callback.onSuccess(User.fromDocument(doc)))
                 .addOnFailureListener(callback::onError);
+    }
+
+    public void updateDailyLimits(String userId,
+                                  int dailyNewLimit,
+                                  int dailyReviewLimit,
+                                  DataCallback<Void> callback) {
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        Map<String, Object> updates = new HashMap<>();
+        updates.put(User.FIELD_DAILY_NEW_LIMIT, dailyNewLimit);
+        updates.put(User.FIELD_DAILY_REVIEW_LIMIT, dailyReviewLimit);
+        updates.put(User.FIELD_UPDATED_AT, Timestamp.now());
+
+        db.collection(FirestoreCollections.USERS)
+                .document(userId)
+                .update(updates)
+                .addOnSuccessListener(unused -> callback.onSuccess(null))
+                .addOnFailureListener(callback::onError);
+    }
+
+    private DocumentReference resolveFlagRef(FirebaseFirestore db, String userId, Flag flag) {
+        if (flag.getId() != null && !flag.getId().trim().isEmpty()) {
+            return db.collection(FirestoreCollections.FLAGS).document(flag.getId().trim());
+        }
+        if (flag.isSystemDefault() && flag.getName() != null && !flag.getName().trim().isEmpty()) {
+            String key = flag.getName().trim().toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "_");
+            String deterministicId = userId + "_default_" + key;
+            return db.collection(FirestoreCollections.FLAGS).document(deterministicId);
+        }
+        return db.collection(FirestoreCollections.FLAGS).document();
     }
 }

@@ -19,10 +19,14 @@ public final class PrefsManager {
     private static final String KEY_AUTO_INTERVAL_MS = "auto_interval_ms";
     private static final String KEY_DAILY_REMINDER = "daily_reminder";
     private static final String KEY_THEME_MODE = "theme_mode";
+    private static final String KEY_DAILY_NEW_LIMIT = "daily_new_limit";
+    private static final String KEY_DAILY_REVIEW_LIMIT = "daily_review_limit";
 
     public static final String DEFAULT_SOURCE_LANG = "en";
     public static final String DEFAULT_TARGET_LANG = "vi";
     public static final long DEFAULT_AUTO_INTERVAL_MS = 1_500L;
+    public static final int DEFAULT_DAILY_NEW_LIMIT = 20;
+    public static final int DEFAULT_DAILY_REVIEW_LIMIT = 200;
 
     private static volatile PrefsManager instance;
     private final SharedPreferences prefs;
@@ -84,6 +88,22 @@ public final class PrefsManager {
 
     public void setDailyReminderEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_DAILY_REMINDER, enabled).apply();
+    }
+
+    public int getDailyNewLimit() {
+        return prefs.getInt(KEY_DAILY_NEW_LIMIT, DEFAULT_DAILY_NEW_LIMIT);
+    }
+
+    public void setDailyNewLimit(int limit) {
+        prefs.edit().putInt(KEY_DAILY_NEW_LIMIT, Math.max(0, limit)).apply();
+    }
+
+    public int getDailyReviewLimit() {
+        return prefs.getInt(KEY_DAILY_REVIEW_LIMIT, DEFAULT_DAILY_REVIEW_LIMIT);
+    }
+
+    public void setDailyReviewLimit(int limit) {
+        prefs.edit().putInt(KEY_DAILY_REVIEW_LIMIT, Math.max(0, limit)).apply();
     }
 
     public int getThemeMode() {

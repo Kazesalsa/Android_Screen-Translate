@@ -6,7 +6,7 @@
     android:background="@color/surface_bg"
     android:orientation="vertical">
 
-    <!-- Unified Top App Bar -->
+    <!-- Minimal Top App Bar -->
     <LinearLayout
         android:id="@+id/topBarStudy"
         android:layout_width="match_parent"
@@ -18,33 +18,41 @@
         android:paddingEnd="10dp"
         android:paddingVertical="10dp">
 
-        <LinearLayout
+        <TextView
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:orientation="vertical">
+            android:text="@string/anki_title"
+            android:textColor="@color/text_primary"
+            android:textSize="20sp"
+            android:textStyle="bold" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/anki_title"
-                android:textColor="@color/text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+        <ImageButton
+            android:id="@+id/btnAnkiFlags"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/anki_btn_flags"
+            android:padding="11dp"
+            android:src="@drawable/ic_flag"
+            app:tint="@color/text_secondary" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/anki_subtitle"
-                android:textColor="@color/text_secondary"
-                android:textSize="12sp" />
-        </LinearLayout>
+        <ImageButton
+            android:id="@+id/btnAnkiRefresh"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_marginEnd="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/anki_btn_refresh"
+            android:padding="11dp"
+            android:src="@drawable/ic_pro_sync"
+            app:tint="@color/text_secondary" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAnkiNewDeck"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:text="@string/anki_btn_new_deck"
@@ -52,18 +60,7 @@
             android:textStyle="bold"
             app:cornerRadius="10dp"
             app:icon="@drawable/ic_add"
-            app:iconSize="16dp" />
-
-        <ImageButton
-            android:id="@+id/btnAnkiRefresh"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:layout_marginStart="4dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/anki_btn_refresh"
-            android:padding="11dp"
-            android:src="@drawable/ic_pro_sync"
-            app:tint="@color/text_secondary" />
+            app:iconSize="15dp" />
     </LinearLayout>
 
     <View
@@ -78,11 +75,11 @@
         android:paddingHorizontal="16dp"
         android:paddingTop="14dp">
 
-        <!-- Flat Summary Strip -->
+        <!-- Compact Overview Strip: New · Relearn · Review + Daily Limit Pill -->
         <com.google.android.material.card.MaterialCardView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="10dp"
             app:cardBackgroundColor="@color/card_bg"
             app:cardCornerRadius="14dp"
             app:cardElevation="0dp"
@@ -94,37 +91,153 @@
                 android:layout_height="wrap_content"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="16dp"
-                android:paddingVertical="13dp">
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="11dp">
 
                 <TextView
-                    android:id="@+id/tvAnkiDeckCount"
-                    android:layout_width="0dp"
+                    android:id="@+id/tvAnkiTotalNew"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Đang tải bộ thẻ…"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp"
+                    android:text="0 mới"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
                 <TextView
-                    android:id="@+id/tvAnkiDueBadge"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/pro_badge_pill_free"
+                    android:layout_marginHorizontal="8dp"
+                    android:text="·"
+                    android:textColor="@color/text_muted" />
+
+                <TextView
+                    android:id="@+id/tvAnkiTotalRelearn"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0 học lại"
+                    android:textColor="@color/status_warning"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="8dp"
+                    android:text="·"
+                    android:textColor="@color/text_muted" />
+
+                <TextView
+                    android:id="@+id/tvAnkiTotalReview"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="0 ôn"
+                    android:textColor="@color/status_success"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvAnkiLimitPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_status_pill_neutral"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:paddingHorizontal="10dp"
                     android:paddingVertical="4dp"
-                    android:text="0 cần ôn"
-                    android:textColor="@color/brand_primary_dark"
+                    android:text="20 / 200"
+                    android:textColor="@color/text_secondary"
                     android:textSize="11.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+        <!-- Inline Collapsible Create-Deck Form (Zero Modal Pop-up) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardInlineCreateDeck"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/card_bg"
+            app:cardCornerRadius="14dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/brand_primary"
+            app:strokeWidth="1dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <EditText
+                    android:id="@+id/etInlineDeckName"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_search_box"
+                    android:hint="Tên bộ thẻ mới…"
+                    android:importantForAutofill="no"
+                    android:inputType="textCapSentences"
+                    android:maxLines="1"
+                    android:paddingHorizontal="14dp"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_muted"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <FrameLayout
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/home_lang_box_bg"
+                        android:paddingHorizontal="6dp">
+
+                        <Spinner
+                            android:id="@+id/spinnerParentDeck"
+                            android:layout_width="match_parent"
+                            android:layout_height="match_parent" />
+                    </FrameLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnCancelCreateDeck"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="6dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:text="@string/common_cancel"
+                        android:textSize="13sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnConfirmCreateDeck"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="4dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="14dp"
+                        android:text="@string/common_save"
+                        android:textSize="13sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="10dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <ProgressBar
             android:id="@+id/progressAnkiDecks"
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:layout_gravity="center_horizontal"
             android:layout_marginVertical="8dp"
             android:visibility="gone" />
@@ -156,7 +269,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:lineSpacingExtra="3dp"
                     android:text="@string/anki_empty_decks"
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp" />

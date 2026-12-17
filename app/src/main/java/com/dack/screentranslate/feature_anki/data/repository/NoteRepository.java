@@ -5,6 +5,7 @@ import com.dack.screentranslate.common.model.Note;
 import com.dack.screentranslate.common.model.enums.CardStatus;
 import com.dack.screentranslate.common.model.enums.CardType;
 import com.dack.screentranslate.common.utils.DataCallback;
+import com.dack.screentranslate.common.utils.ValidationUtils;
 import com.dack.screentranslate.feature_anki.data.remote.NoteRemoteDataSource;
 import com.google.firebase.Timestamp;
 
@@ -30,15 +31,15 @@ public class NoteRepository {
             callback.onError(new IllegalArgumentException("Note must not be null"));
             return;
         }
-        if (isBlank(note.getDeckId())) {
+        if (ValidationUtils.isBlank(note.getDeckId())) {
             callback.onError(new IllegalArgumentException("Deck ID must not be empty"));
             return;
         }
-        if (isBlank(note.getWord())) {
+        if (ValidationUtils.isBlank(note.getWord())) {
             callback.onError(new IllegalArgumentException("Word must not be empty"));
             return;
         }
-        if (isBlank(note.getMeaning())) {
+        if (ValidationUtils.isBlank(note.getMeaning())) {
             callback.onError(new IllegalArgumentException("Meaning must not be empty"));
             return;
         }
@@ -90,23 +91,41 @@ public class NoteRepository {
     }
 
     public void getNotesByDeck(String deckId, DataCallback<List<Note>> callback) {
-        if (isBlank(deckId)) {
+        if (ValidationUtils.isBlank(deckId)) {
             callback.onError(new IllegalArgumentException("Deck ID must not be empty"));
             return;
         }
         remoteDataSource.getNotesByDeck(deckId.trim(), callback);
     }
 
+    public void getNotesByDecks(List<String> deckIds, DataCallback<List<Note>> callback) {
+        if (deckIds == null || deckIds.isEmpty()) {
+            callback.onSuccess(new ArrayList<>());
+            return;
+        }
+        Set<String> cleaned = new LinkedHashSet<>();
+        for (String id : deckIds) {
+            if (!ValidationUtils.isBlank(id)) {
+                cleaned.add(id.trim());
+            }
+        }
+        if (cleaned.isEmpty()) {
+            callback.onSuccess(new ArrayList<>());
+            return;
+        }
+        remoteDataSource.getNotesByDecks(new ArrayList<>(cleaned), callback);
+    }
+
     public void updateNote(Note note, DataCallback<Void> callback) {
-        if (note == null || isBlank(note.getId())) {
+        if (note == null || ValidationUtils.isBlank(note.getId())) {
             callback.onError(new IllegalArgumentException("Note ID must not be empty"));
             return;
         }
-        if (isBlank(note.getWord())) {
+        if (ValidationUtils.isBlank(note.getWord())) {
             callback.onError(new IllegalArgumentException("Word must not be empty"));
             return;
         }
-        if (isBlank(note.getMeaning())) {
+        if (ValidationUtils.isBlank(note.getMeaning())) {
             callback.onError(new IllegalArgumentException("Meaning must not be empty"));
             return;
         }
@@ -118,14 +137,10 @@ public class NoteRepository {
     }
 
     public void deleteNoteCascade(String noteId, DataCallback<Void> callback) {
-        if (isBlank(noteId)) {
+        if (ValidationUtils.isBlank(noteId)) {
             callback.onError(new IllegalArgumentException("Note ID must not be empty"));
             return;
         }
         remoteDataSource.deleteNoteCascade(noteId.trim(), callback);
-    }
-
-    private boolean isBlank(String value) {
-        return value == null || value.trim().isEmpty();
     }
 }

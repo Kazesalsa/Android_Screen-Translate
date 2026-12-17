@@ -117,7 +117,7 @@ public class StudyReminderWorker extends Worker {
                 if (card == null || card.isSuspended()) {
                     continue;
                 }
-                if (isDueOrRelearning(card, now)) {
+                if (isDueNow(card, now)) {
                     dueCount++;
                 }
             }
@@ -126,8 +126,8 @@ public class StudyReminderWorker extends Worker {
         return dueCount;
     }
 
-    private boolean isDueOrRelearning(Card card, Timestamp now) {
-        if (card.getStatus() == CardStatus.RELEARNING) {
+    private boolean isDueNow(Card card, Timestamp now) {
+        if (card.getStatus() == CardStatus.NEW) {
             return true;
         }
         Timestamp dueDate = card.getDueDate();
@@ -150,6 +150,7 @@ public class StudyReminderWorker extends Worker {
 
         Intent intent = new Intent(context, MainActivity.class);
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        intent.putExtra(MainActivity.EXTRA_OPEN_TAB_ID, com.dack.screentranslate.R.id.nav_study);
         PendingIntent pendingIntent = PendingIntent.getActivity(
                 context,
                 NOTIFICATION_ID,
@@ -157,12 +158,11 @@ public class StudyReminderWorker extends Worker {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        String cardWord = dueCount == 1 ? "card" : "cards";
-        String contentText = "You have " + dueCount + " " + cardWord + " due for review today.";
+        String contentText = "Bạn có " + dueCount + " thẻ từ vựng cần ôn hôm nay.";
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_dialog_info)
-                .setContentTitle("Vocabulary Review Reminder")
+                .setSmallIcon(com.dack.screentranslate.R.drawable.ic_translate)
+                .setContentTitle("Nhắc ôn tập Anki")
                 .setContentText(contentText)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setContentIntent(pendingIntent)

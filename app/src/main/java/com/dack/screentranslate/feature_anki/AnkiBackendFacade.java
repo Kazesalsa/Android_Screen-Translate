@@ -10,14 +10,21 @@ import com.dack.screentranslate.common.model.User;
 import com.dack.screentranslate.common.model.enums.CardType;
 import com.dack.screentranslate.common.model.enums.Difficulty;
 import com.dack.screentranslate.common.utils.DataCallback;
+import com.dack.screentranslate.feature_anki.data.remote.CardRemoteDataSource;
 import com.dack.screentranslate.feature_anki.data.repository.CardRepository;
 import com.dack.screentranslate.feature_anki.data.repository.DeckRepository;
 import com.dack.screentranslate.feature_anki.data.repository.FlagRepository;
 import com.dack.screentranslate.feature_anki.data.repository.NoteRepository;
 import com.dack.screentranslate.feature_anki.data.repository.UserRepository;
+import com.dack.screentranslate.feature_anki.srs.AnswerEvaluator;
+import com.dack.screentranslate.feature_anki.srs.DeckStudyStats;
+import com.dack.screentranslate.feature_anki.srs.SrsScheduler;
+import com.dack.screentranslate.feature_anki.srs.TypedAnswerEvaluation;
+import com.dack.screentranslate.feature_anki.srs.TypedReviewResult;
 import com.dack.screentranslate.feature_anki.worker.StudyReminderScheduler;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public class AnkiBackendFacade {
@@ -32,14 +39,18 @@ public class AnkiBackendFacade {
     private final StudyReminderScheduler reminderScheduler;
 
     public AnkiBackendFacade() {
-        this(
-                new UserRepository(),
-                new FlagRepository(),
-                new DeckRepository(),
-                new NoteRepository(),
-                new CardRepository(),
-                new StudyReminderScheduler()
+        DeckRepository sharedDeckRepository = new DeckRepository();
+        this.userRepository = new UserRepository();
+        this.flagRepository = new FlagRepository();
+        this.deckRepository = sharedDeckRepository;
+        this.noteRepository = new NoteRepository();
+        this.cardRepository = new CardRepository(
+                new CardRemoteDataSource(),
+                sharedDeckRepository,
+                new SrsScheduler(),
+                new AnswerEvaluator()
         );
+        this.reminderScheduler = new StudyReminderScheduler();
     }
 
     public AnkiBackendFacade(UserRepository userRepository,
@@ -73,6 +84,13 @@ public class AnkiBackendFacade {
 
     public void getUserById(String userId, DataCallback<User> callback) {
         userRepository.getUserById(userId, callback);
+    }
+
+    public void updateDailyLimits(String userId,
+                                  int dailyNewLimit,
+                                  int dailyReviewLimit,
+                                  DataCallback<Void> callback) {
+        userRepository.updateDailyLimits(userId, dailyNewLimit, dailyReviewLimit, callback);
     }
 
     public void getFlagsByUser(String userId, DataCallback<List<Flag>> callback) {
@@ -115,6 +133,10 @@ public class AnkiBackendFacade {
         noteRepository.getNotesByDeck(deckId, callback);
     }
 
+    public void getNotesByDecks(List<String> deckIds, DataCallback<List<Note>> callback) {
+        noteRepository.getNotesByDecks(deckIds, callback);
+    }
+
     public void updateNote(Note note, DataCallback<Void> callback) {
         noteRepository.updateNote(note, callback);
     }
@@ -131,6 +153,10 @@ public class AnkiBackendFacade {
         cardRepository.getCardsByNote(noteId, callback);
     }
 
+    public void getCardsByFlag(String flagId, DataCallback<List<Card>> callback) {
+        cardRepository.getCardsByFlag(flagId, callback);
+    }
+
     public void assignFlagToCard(String cardId, String flagId, DataCallback<Void> callback) {
         cardRepository.assignFlagToCard(cardId, flagId, callback);
     }
@@ -143,18 +169,47 @@ public class AnkiBackendFacade {
                               int dailyNewLimit,
                               int dailyReviewLimit,
                               DataCallback<List<Card>> callback) {
-        cardRepository.getStudyQueue(deckId, dailyNewLimit, dailyReviewLimit, callback);
+        cardRepository.getStudyQueue(deckId, dailyNewLimit, dailyReviewLimit, true, callback);
     }
 
-    public void submitDifficultyReview(Card card,
-                                       Difficulty difficulty,
-                                       int fixedDays,
-                                       DataCallback<Card> callback) {
-        cardRepository.submitDifficultyReview(card, difficulty, fixedDays, callback);
+    public void getStudyQueue(String deckId,
+                              int dailyNewLimit,
+                              int dailyReviewLimit,
+                              boolean includeSubDecks,
+                              DataCallback<List<Card>> callback) {
+        cardRepository.getStudyQueue(deckId, dailyNewLimit, dailyReviewLimit, includeSubDecks, callback);
     }
 
-    public void submitAnswerReview(Card card, boolean isCorrect, DataCallback<Card> callback) {
-        cardRepository.submitAnswerReview(card, isCorrect, callback);
+    public void getDeckStudyStats(String deckId,
+                                  boolean includeSubDecks,
+                                  DataCallback<DeckStudyStats> callback) {
+        cardRepository.getDeckStudyStats(deckId, includeSubDecks, callback);
+    }
+
+    public void getStudyStatsForDecks(List<Deck> userDecks,
+                                      DataCallback<Map<String, DeckStudyStats>> callback) {
+        cardRepository.getStudyStatsForDecks(userDecks, callback);
+    }
+
+    public TypedAnswerEvaluation evaluateTypedAnswer(Card card, Note note, String userInput) {
+        return cardRepository.evaluateTypedAnswer(card, note, userInput);
+    }
+
+    public TypedAnswerEvaluation createSkippedEvaluation(Card card, Note note) {
+        return cardRepository.createSkippedEvaluation(card, note);
+    }
+
+    public int previewNextIntervalDays(Card card,
+                                       TypedAnswerEvaluation evaluation,
+                                       Difficulty selectedDifficulty) {
+        return cardRepository.previewNextIntervalDays(card, evaluation, selectedDifficulty);
+    }
+
+    public void submitStudyReview(Card card,
+                                  TypedAnswerEvaluation evaluation,
+                                  Difficulty selectedDifficulty,
+                                  DataCallback<TypedReviewResult> callback) {
+        cardRepository.submitStudyReview(card, evaluation, selectedDifficulty, callback);
     }
 
     public UUID schedulePeriodicReminder(Context context, String userId) {

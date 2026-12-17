@@ -12,7 +12,6 @@ import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.WriteBatch;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -122,10 +121,6 @@ public class DeckRemoteDataSource {
                 .update(updates)
                 .addOnSuccessListener(unused -> callback.onSuccess(null))
                 .addOnFailureListener(callback::onError);
-    }
-
-    public void deleteDeck(String deckId, DataCallback<Void> callback) {
-        deleteDecksBatch(Collections.singletonList(deckId), callback);
     }
 
     public void deleteDecksBatch(List<String> deckIds, DataCallback<Void> callback) {

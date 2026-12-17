@@ -4,12 +4,15 @@ import android.content.Context;
 import android.content.Intent;
 import android.database.Cursor;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -22,10 +25,14 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.main.MainActivity;
 import com.dack.screentranslate.common.model.Deck;
+import com.dack.screentranslate.common.model.Flag;
+import com.dack.screentranslate.common.model.User;
 import com.dack.screentranslate.common.utils.AppExecutors;
 import com.dack.screentranslate.common.utils.DataCallback;
+import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_anki.AnkiBackendFacade;
+import com.dack.screentranslate.feature_anki.srs.DeckStudyStats;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.data.local.dao.AppDatabase;
 import com.dack.screentranslate.feature_dictionary.viewmodel.ResultCallback;
@@ -41,19 +48,28 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tab Học Anki (TV4): hiển thị danh sách bộ thẻ kèm thống kê số từ &amp; thẻ cần ôn hôm nay,
- * tạo/xóa bộ thẻ và mở phiên học Flashcard SRS ({@link FlashcardSessionActivity}).
+ * Tab Anki (TV4): danh sách cây bộ thẻ (Deck + Sub-deck) kèm 3 cột thống kê SRS
+ * (Mới · Học lại · Cần ôn), tạo nhanh bộ thẻ ngay trên trang, quản lý Cờ (Flag) và hạn mức học mỗi ngày.
  */
 public class StudyFragment extends Fragment {
 
-    private TextView tvDeckCount;
-    private TextView tvDueBadge;
+    private TextView tvTotalNew;
+    private TextView tvTotalRelearn;
+    private TextView tvTotalReview;
+    private TextView tvLimitPill;
+
+    private View cardInlineCreateDeck;
+    private EditText etInlineDeckName;
+    private Spinner spinnerParentDeck;
+
     private ProgressBar progressDecks;
     private View layoutEmpty;
     private DeckAdapter adapter;
 
-    private final Map<String, Integer> deckWordCounts = new HashMap<>();
-    private final Map<String, Integer> deckDueCounts = new HashMap<>();
+    private final List<Deck> currentRootDecks = new ArrayList<>();
+    private final Map<String, DeckStudyStats> deckStatsMap = new HashMap<>();
+    private final Map<String, Integer> deckDepthMap = new HashMap<>();
+    private final List<Flag> cachedFlags = new ArrayList<>();
 
     @Nullable
     @Override
@@ -72,8 +88,15 @@ public class StudyFragment extends Fragment {
             WindowInsetsHelper.applyTopInset(topBar);
         }
 
-        tvDeckCount = view.findViewById(R.id.tvAnkiDeckCount);
-        tvDueBadge = view.findViewById(R.id.tvAnkiDueBadge);
+        tvTotalNew = view.findViewById(R.id.tvAnkiTotalNew);
+        tvTotalRelearn = view.findViewById(R.id.tvAnkiTotalRelearn);
+        tvTotalReview = view.findViewById(R.id.tvAnkiTotalReview);
+        tvLimitPill = view.findViewById(R.id.tvAnkiLimitPill);
+
+        cardInlineCreateDeck = view.findViewById(R.id.cardInlineCreateDeck);
+        etInlineDeckName = view.findViewById(R.id.etInlineDeckName);
+        spinnerParentDeck = view.findViewById(R.id.spinnerParentDeck);
+
         progressDecks = view.findViewById(R.id.progressAnkiDecks);
         layoutEmpty = view.findViewById(R.id.layoutAnkiEmpty);
 
@@ -82,8 +105,17 @@ public class StudyFragment extends Fragment {
         adapter = new DeckAdapter();
         rvDecks.setAdapter(adapter);
 
-        view.findViewById(R.id.btnAnkiNewDeck).setOnClickListener(v -> showCreateDeckDialog());
-        view.findViewById(R.id.btnAnkiRefresh).setOnClickListener(v -> loadDecks());
+        view.findViewById(R.id.btnAnkiNewDeck).setOnClickListener(v -> toggleInlineCreateDeck(null));
+        view.findViewById(R.id.btnCancelCreateDeck).setOnClickListener(v -> {
+            cardInlineCreateDeck.setVisibility(View.GONE);
+            etInlineDeckName.setText("");
+        });
+        view.findViewById(R.id.btnConfirmCreateDeck).setOnClickListener(v -> submitInlineCreateDeck());
+
+        view.findViewById(R.id.btnAnkiFlags).setOnClickListener(v -> showFlagsManagerSheet());
+        view.findViewById(R.id.btnAnkiRefresh).setOnClickListener(v -> loadDecksAndStats());
+        tvLimitPill.setOnClickListener(v -> showDailyLimitsDialog());
+
         View btnOpenDict = view.findViewById(R.id.btnAnkiEmptyOpenDict);
         if (btnOpenDict != null) {
             btnOpenDict.setOnClickListener(v -> {
@@ -97,7 +129,13 @@ public class StudyFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        loadDecks();
+        refreshDailyLimitPill();
+        loadDecksAndStats();
+    }
+
+    private void refreshDailyLimitPill() {
+        PrefsManager prefs = PrefsManager.getInstance(requireContext());
+        tvLimitPill.setText(prefs.getDailyNewLimit() + " / " + prefs.getDailyReviewLimit());
     }
 
     @NonNull
@@ -107,17 +145,91 @@ public class StudyFragment extends Fragment {
                 .getCurrentUserId();
     }
 
-    private void loadDecks() {
+    private void toggleInlineCreateDeck(@Nullable String preselectedParentId) {
+        if (cardInlineCreateDeck.getVisibility() == View.VISIBLE && preselectedParentId == null) {
+            cardInlineCreateDeck.setVisibility(View.GONE);
+            return;
+        }
+        List<String> labels = new ArrayList<>();
+        labels.add("Bộ thẻ gốc");
+        int selectedIdx = 0;
+        for (int i = 0; i < currentRootDecks.size(); i++) {
+            Deck root = currentRootDecks.get(i);
+            labels.add("Con của: " + root.getName());
+            if (preselectedParentId != null && preselectedParentId.equals(root.getId())) {
+                selectedIdx = i + 1;
+            }
+        }
+        ArrayAdapter<String> parentAdapter = new ArrayAdapter<>(
+                requireContext(), android.R.layout.simple_spinner_dropdown_item, labels);
+        spinnerParentDeck.setAdapter(parentAdapter);
+        spinnerParentDeck.setSelection(selectedIdx, false);
+
+        cardInlineCreateDeck.setVisibility(View.VISIBLE);
+        etInlineDeckName.requestFocus();
+    }
+
+    private void submitInlineCreateDeck() {
+        String name = etInlineDeckName.getText() != null
+                ? etInlineDeckName.getText().toString().trim()
+                : "";
+        if (name.isEmpty()) {
+            Toast.makeText(requireContext(), "Nhập tên bộ thẻ.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String parentId = null;
+        int pos = spinnerParentDeck.getSelectedItemPosition();
+        if (pos > 0 && pos - 1 < currentRootDecks.size()) {
+            parentId = currentRootDecks.get(pos - 1).getId();
+        }
+        cardInlineCreateDeck.setVisibility(View.GONE);
+        etInlineDeckName.setText("");
+        createDeck(name, parentId, "");
+    }
+
+    private void loadDecksAndStats() {
         progressDecks.setVisibility(View.VISIBLE);
         String userId = resolveCurrentUserId();
         try {
-            AnkiBackendFacade.getInstance().getDecksByUser(userId, new DataCallback<List<Deck>>() {
+            AnkiBackendFacade facade = AnkiBackendFacade.getInstance();
+
+            facade.getUserById(userId, new DataCallback<User>() {
                 @Override
-                public void onSuccess(List<Deck> remoteDecks) {
-                    if (!isAdded()) {
+                public void onSuccess(User user) {
+                    if (!isAdded() || user == null) {
                         return;
                     }
-                    mergeWithLocalAndRender(remoteDecks);
+                    PrefsManager prefs = PrefsManager.getInstance(requireContext());
+                    prefs.setDailyNewLimit(user.getDailyNewLimit());
+                    prefs.setDailyReviewLimit(user.getDailyReviewLimit());
+                    refreshDailyLimitPill();
+                }
+
+                @Override
+                public void onError(Exception e) {
+                }
+            });
+
+            facade.getFlagsByUser(userId, new DataCallback<List<Flag>>() {
+                @Override
+                public void onSuccess(List<Flag> flags) {
+                    cachedFlags.clear();
+                    if (flags != null) {
+                        cachedFlags.addAll(flags);
+                    }
+                }
+
+                @Override
+                public void onError(Exception e) {
+                }
+            });
+
+            facade.getDecksByUser(userId, new DataCallback<List<Deck>>() {
+                @Override
+                public void onSuccess(List<Deck> remoteDecks) {
+                    if (isAdded()) {
+                        mergeWithLocalAndRender(remoteDecks);
+                    }
                 }
 
                 @Override
@@ -156,200 +268,255 @@ public class StudyFragment extends Fragment {
                                 }
                             }
                         }
-                        computeLocalDeckStatsAndRender(appContext, new ArrayList<>(merged.values()));
+                        computeDeckTreeStatsAndRender(appContext, new ArrayList<>(merged.values()));
                     }
 
                     @Override
                     public void onError(@NonNull Exception e) {
                         List<Deck> fallback = remoteDecks != null ? remoteDecks : new ArrayList<>();
-                        computeLocalDeckStatsAndRender(appContext, fallback);
+                        computeDeckTreeStatsAndRender(appContext, fallback);
                     }
                 });
     }
 
-    private void computeLocalDeckStatsAndRender(@NonNull Context appContext,
-                                                @NonNull List<Deck> decks) {
+    private void computeDeckTreeStatsAndRender(@NonNull Context appContext,
+                                               @NonNull List<Deck> allDecks) {
         AppExecutors.getInstance().diskIO().execute(() -> {
-            Map<String, Integer> wordMap = new HashMap<>();
-            Map<String, Integer> dueMap = new HashMap<>();
+            Map<String, int[]> directCounts = new HashMap<>(); // [new, relearnDue, reviewDue, suspended, total]
             long nowMillis = System.currentTimeMillis();
             try {
                 AppDatabase db = AppDatabase.getInstance(appContext);
-                try (Cursor c1 = db.query(
-                        "SELECT deck_id, COUNT(*) FROM notes WHERE sync_status != 2 GROUP BY deck_id",
+                try (Cursor c = db.query(
+                        "SELECT deck_id, status, is_suspended, due_date FROM cards WHERE sync_status != 2",
                         null
                 )) {
-                    while (c1.moveToNext()) {
-                        String id = c1.getString(0);
-                        if (id != null) {
-                            wordMap.put(id, c1.getInt(1));
+                    while (c.moveToNext()) {
+                        String deckId = c.getString(0);
+                        if (deckId == null) {
+                            continue;
                         }
-                    }
-                }
-                try (Cursor c2 = db.query(
-                        "SELECT deck_id, COUNT(*) FROM cards "
-                                + "WHERE sync_status != 2 AND is_suspended = 0 "
-                                + "AND (status = 'NEW' OR status = 'RELEARNING' OR due_date <= ?) "
-                                + "GROUP BY deck_id",
-                        new Object[]{nowMillis}
-                )) {
-                    while (c2.moveToNext()) {
-                        String id = c2.getString(0);
-                        if (id != null) {
-                            dueMap.put(id, c2.getInt(1));
+                        String status = c.getString(1);
+                        boolean suspended = c.getInt(2) != 0;
+                        long dueDate = c.isNull(3) ? 0L : c.getLong(3);
+
+                        int[] arr = directCounts.computeIfAbsent(deckId, k -> new int[5]);
+                        arr[4]++; // total
+                        if (suspended) {
+                            arr[3]++;
+                            continue;
+                        }
+                        if ("NEW".equalsIgnoreCase(status)) {
+                            arr[0]++;
+                        } else if ("RELEARNING".equalsIgnoreCase(status)) {
+                            if (dueDate <= nowMillis) {
+                                arr[1]++;
+                            }
+                        } else if (dueDate <= nowMillis) {
+                            arr[2]++;
                         }
                     }
                 }
             } catch (Exception ignored) {
             }
 
+            // Build parent -> children tree order and aggregate stats upward
+            Map<String, Deck> byId = new LinkedHashMap<>();
+            for (Deck d : allDecks) {
+                if (d != null && d.getId() != null) {
+                    byId.put(d.getId(), d);
+                }
+            }
+
+            List<Deck> roots = new ArrayList<>();
+            Map<String, List<Deck>> childrenMap = new HashMap<>();
+            for (Deck d : byId.values()) {
+                String pId = d.getParentDeckId();
+                if (pId != null && !pId.trim().isEmpty() && byId.containsKey(pId.trim())) {
+                    childrenMap.computeIfAbsent(pId.trim(), k -> new ArrayList<>()).add(d);
+                } else {
+                    roots.add(d);
+                }
+            }
+
+            List<Deck> orderedDecks = new ArrayList<>();
+            Map<String, Integer> depths = new HashMap<>();
+            Map<String, DeckStudyStats> aggregatedStats = new HashMap<>();
+
+            for (Deck root : roots) {
+                flattenAndAggregate(root, 0, childrenMap, directCounts, orderedDecks, depths, aggregatedStats);
+            }
+
             AppExecutors.getInstance().mainThread().execute(() -> {
                 if (!isAdded()) {
                     return;
                 }
-                deckWordCounts.clear();
-                deckWordCounts.putAll(wordMap);
-                deckDueCounts.clear();
-                deckDueCounts.putAll(dueMap);
-                renderDecks(decks);
+                currentRootDecks.clear();
+                currentRootDecks.addAll(roots);
+                deckDepthMap.clear();
+                deckDepthMap.putAll(depths);
+                deckStatsMap.clear();
+                deckStatsMap.putAll(aggregatedStats);
+
+                // Nếu trực tuyến có thêm thẻ chỉ nằm trên Firestore thì bổ sung từ getStudyStatsForDecks
+                fetchRemoteStatsIfEmptyAndRender(orderedDecks, roots);
             });
         });
     }
 
-    private void renderDecks(@NonNull List<Deck> decks) {
-        progressDecks.setVisibility(View.GONE);
-        adapter.submitList(decks);
-
-        int totalWords = 0;
-        int totalDue = 0;
-        for (Deck d : decks) {
-            if (d.getId() != null) {
-                Integer w = deckWordCounts.get(d.getId());
-                Integer due = deckDueCounts.get(d.getId());
-                totalWords += (w != null ? w : 0);
-                totalDue += (due != null ? due : 0);
-            }
-        }
-
-        tvDeckCount.setText(decks.size() + " bộ thẻ  ·  " + totalWords + " từ vựng");
-        if (tvDueBadge != null) {
-            if (totalDue > 0) {
-                tvDueBadge.setText(totalDue + " thẻ cần ôn");
-                tvDueBadge.setBackgroundResource(R.drawable.pro_badge_pill_free);
-                tvDueBadge.setTextColor(requireContext().getColor(R.color.brand_primary_dark));
-            } else if (totalWords > 0) {
-                tvDueBadge.setText("Đã ôn hết hôm nay");
-                tvDueBadge.setBackgroundResource(R.drawable.bg_status_pill_success);
-                tvDueBadge.setTextColor(requireContext().getColor(R.color.status_success));
-            } else {
-                tvDueBadge.setText("0 cần ôn");
-                tvDueBadge.setBackgroundResource(R.drawable.bg_status_pill_neutral);
-                tvDueBadge.setTextColor(requireContext().getColor(R.color.text_secondary));
-            }
-        }
-        if (layoutEmpty != null) {
-            layoutEmpty.setVisibility(decks.isEmpty() ? View.VISIBLE : View.GONE);
-        }
-    }
-
-    private void showCreateDeckDialog() {
-        float density = getResources().getDisplayMetrics().density;
-        int padH = Math.round(20f * density);
-        int padTop = Math.round(12f * density);
-        LinearLayout container = new LinearLayout(requireContext());
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(padH, padTop, padH, Math.round(4f * density));
-
-        TextInputEditText etName = addOutlinedField(container, "Tên bộ thẻ (vd: IELTS, Anime N3…)", 0);
-        TextInputEditText etDesc = addOutlinedField(container, "Mô tả bộ thẻ (tùy chọn)", 10);
-
-        new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Tạo bộ thẻ Anki mới")
-                .setView(container)
-                .setPositiveButton(R.string.common_save, (d, which) -> {
-                    String name = etName.getText() != null ? etName.getText().toString().trim() : "";
-                    if (name.isEmpty()) {
-                        Toast.makeText(requireContext(), "Vui lòng nhập tên bộ thẻ.", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    String desc = etDesc.getText() != null ? etDesc.getText().toString().trim() : "";
-                    createDeck(name, desc);
-                })
-                .setNegativeButton(R.string.common_cancel, null)
-                .show();
-    }
-
     @NonNull
-    private TextInputEditText addOutlinedField(@NonNull LinearLayout parent,
-                                               @NonNull String hint,
-                                               int topMarginDp) {
-        float density = getResources().getDisplayMetrics().density;
-        TextInputLayout til = new TextInputLayout(
-                requireContext(),
-                null,
-                com.google.android.material.R.attr.textInputOutlinedStyle
-        );
-        til.setHint(hint);
-        float radius = 12f * density;
-        til.setBoxCornerRadii(radius, radius, radius, radius);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        );
-        lp.topMargin = Math.round(topMarginDp * density);
-        til.setLayoutParams(lp);
+    private static int[] flattenAndAggregate(@NonNull Deck current,
+                                             int depth,
+                                             @NonNull Map<String, List<Deck>> childrenMap,
+                                             @NonNull Map<String, int[]> directCounts,
+                                             @NonNull List<Deck> orderedOut,
+                                             @NonNull Map<String, Integer> depthOut,
+                                             @NonNull Map<String, DeckStudyStats> statsOut) {
+        orderedOut.add(current);
+        depthOut.put(current.getId(), depth);
 
-        TextInputEditText editText = new TextInputEditText(til.getContext());
-        editText.setSingleLine(true);
-        til.addView(editText);
-        parent.addView(til);
-        return editText;
+        int[] own = directCounts.getOrDefault(current.getId(), new int[5]);
+        int[] sum = new int[]{own[0], own[1], own[2], own[3], own[4]};
+
+        List<Deck> children = childrenMap.get(current.getId());
+        if (children != null) {
+            for (Deck child : children) {
+                int[] childSum = flattenAndAggregate(
+                        child, depth + 1, childrenMap, directCounts, orderedOut, depthOut, statsOut);
+                for (int i = 0; i < 5; i++) {
+                    sum[i] += childSum[i];
+                }
+            }
+        }
+
+        statsOut.put(current.getId(), new DeckStudyStats(
+                current.getId(), sum[0], sum[1], sum[2], sum[3], sum[4]
+        ));
+        return sum;
     }
 
-    private void createDeck(@NonNull String name, @NonNull String desc) {
-        // Luôn ghi qua VocabRepository Offline-First để đồng bộ ngay cả với tab Từ điển và đẩy lên Firestore khi có mạng
+    private void fetchRemoteStatsIfEmptyAndRender(@NonNull List<Deck> orderedDecks,
+                                                  @NonNull List<Deck> roots) {
+        int localTotal = 0;
+        for (Deck root : roots) {
+            DeckStudyStats s = deckStatsMap.get(root.getId());
+            if (s != null) {
+                localTotal += s.getTotalCount();
+            }
+        }
+        renderDecks(orderedDecks, roots);
+
+        if (localTotal == 0 && !orderedDecks.isEmpty()) {
+            try {
+                AnkiBackendFacade.getInstance().getStudyStatsForDecks(
+                        orderedDecks,
+                        new DataCallback<Map<String, DeckStudyStats>>() {
+                            @Override
+                            public void onSuccess(Map<String, DeckStudyStats> remoteStats) {
+                                if (!isAdded() || remoteStats == null || remoteStats.isEmpty()) {
+                                    return;
+                                }
+                                deckStatsMap.putAll(remoteStats);
+                                renderDecks(orderedDecks, roots);
+                            }
+
+                            @Override
+                            public void onError(Exception e) {
+                            }
+                        }
+                );
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private void renderDecks(@NonNull List<Deck> orderedDecks, @NonNull List<Deck> roots) {
+        progressDecks.setVisibility(View.GONE);
+        adapter.submitList(orderedDecks);
+
+        int sumNew = 0;
+        int sumRelearn = 0;
+        int sumReview = 0;
+        for (Deck root : roots) {
+            DeckStudyStats s = deckStatsMap.get(root.getId());
+            if (s != null) {
+                sumNew += s.getNewCount();
+                sumRelearn += s.getRelearningDueCount();
+                sumReview += s.getReviewDueCount();
+            }
+        }
+
+        tvTotalNew.setText(sumNew + " mới");
+        tvTotalRelearn.setText(sumRelearn + " học lại");
+        tvTotalReview.setText(sumReview + " ôn");
+
+        if (layoutEmpty != null) {
+            layoutEmpty.setVisibility(orderedDecks.isEmpty() ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    private void createDeck(@NonNull String name, @Nullable String parentDeckId, @NonNull String desc) {
         DictionaryModule.getInstance(requireContext()).getVocabRepository()
-                .createDeck(name, null, desc, new ResultCallback<Deck>() {
+                .createDeck(name, parentDeckId, desc, new ResultCallback<Deck>() {
                     @Override
                     public void onSuccess(@Nullable Deck data) {
                         if (isAdded()) {
-                            Toast.makeText(requireContext(), "Đã tạo bộ thẻ \"" + name + "\".", Toast.LENGTH_SHORT).show();
-                            loadDecks();
+                            loadDecksAndStats();
                         }
                     }
 
                     @Override
                     public void onError(@NonNull Exception e) {
-                        createDeckRemoteFallback(name, desc);
+                        createDeckRemoteFallback(name, parentDeckId, desc);
                     }
                 });
     }
 
-    private void createDeckRemoteFallback(@NonNull String name, @NonNull String desc) {
+    private void createDeckRemoteFallback(@NonNull String name,
+                                          @Nullable String parentDeckId,
+                                          @NonNull String desc) {
         String userId = resolveCurrentUserId();
-        Deck deck = new Deck(null, userId, null, name, desc, Timestamp.now());
+        Deck deck = new Deck(null, userId, parentDeckId, name, desc, Timestamp.now());
         try {
             AnkiBackendFacade.getInstance().createDeck(deck, new DataCallback<Deck>() {
                 @Override
                 public void onSuccess(Deck data) {
                     if (isAdded()) {
-                        Toast.makeText(requireContext(), "Đã tạo bộ thẻ \"" + name + "\".", Toast.LENGTH_SHORT).show();
-                        loadDecks();
+                        loadDecksAndStats();
                     }
                 }
 
                 @Override
                 public void onError(Exception e) {
                     if (isAdded()) {
-                        Toast.makeText(requireContext(), "Không thể tạo bộ thẻ: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                        Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_SHORT).show();
                     }
                 }
             });
         } catch (Exception e) {
             if (isAdded()) {
-                Toast.makeText(requireContext(), "Không thể tạo bộ thẻ: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                Toast.makeText(requireContext(), e.getMessage(), Toast.LENGTH_SHORT).show();
             }
         }
+    }
+
+    private void showDeckContextActions(@NonNull Deck deck) {
+        List<String> actions = new ArrayList<>();
+        boolean canHaveSubDeck = deck.getParentDeckId() == null || deck.getParentDeckId().trim().isEmpty();
+        if (canHaveSubDeck) {
+            actions.add("Thêm bộ thẻ con");
+        }
+        actions.add("Xóa bộ thẻ");
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle(deck.getName())
+                .setItems(actions.toArray(new String[0]), (d, which) -> {
+                    if (canHaveSubDeck && which == 0) {
+                        toggleInlineCreateDeck(deck.getId());
+                    } else {
+                        confirmDeleteDeck(deck);
+                    }
+                })
+                .show();
     }
 
     private void confirmDeleteDeck(@NonNull Deck deck) {
@@ -357,8 +524,8 @@ public class StudyFragment extends Fragment {
             return;
         }
         new MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Xóa bộ thẻ \"" + deck.getName() + "\"?")
-                .setMessage("Thao tác này sẽ xóa toàn bộ từ vựng và thẻ trong bộ thẻ này.")
+                .setTitle("Xóa \"" + deck.getName() + "\"?")
+                .setMessage("Toàn bộ từ và thẻ con trong bộ này sẽ bị xóa.")
                 .setPositiveButton(R.string.common_delete, (d, w) -> {
                     try {
                         AnkiBackendFacade.getInstance().deleteDeck(deck.getId(), new DataCallback<Void>() {
@@ -393,11 +560,185 @@ public class StudyFragment extends Fragment {
             }
             AppExecutors.getInstance().mainThread().execute(() -> {
                 if (isAdded()) {
-                    Toast.makeText(requireContext(), "Đã xóa bộ thẻ.", Toast.LENGTH_SHORT).show();
-                    loadDecks();
+                    loadDecksAndStats();
                 }
             });
         });
+    }
+
+    private void showDailyLimitsDialog() {
+        PrefsManager prefs = PrefsManager.getInstance(requireContext());
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(20f * density);
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(padH, Math.round(12f * density), padH, Math.round(4f * density));
+
+        TextInputEditText etNew = createNumericField(container, "Thẻ mới tối đa / ngày", prefs.getDailyNewLimit(), 0);
+        TextInputEditText etReview = createNumericField(container, "Thẻ ôn tối đa / ngày", prefs.getDailyReviewLimit(), 10);
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Hạn mức học mỗi ngày")
+                .setView(container)
+                .setPositiveButton(R.string.common_save, (d, w) -> {
+                    int newLim = parseNonNegativeInt(etNew, PrefsManager.DEFAULT_DAILY_NEW_LIMIT);
+                    int revLim = parseNonNegativeInt(etReview, PrefsManager.DEFAULT_DAILY_REVIEW_LIMIT);
+                    prefs.setDailyNewLimit(newLim);
+                    prefs.setDailyReviewLimit(revLim);
+                    refreshDailyLimitPill();
+
+                    String userId = resolveCurrentUserId();
+                    try {
+                        AnkiBackendFacade.getInstance().updateDailyLimits(
+                                userId, newLim, revLim, new DataCallback<Void>() {
+                                    @Override
+                                    public void onSuccess(Void data) {
+                                    }
+
+                                    @Override
+                                    public void onError(Exception e) {
+                                    }
+                                }
+                        );
+                    } catch (Exception ignored) {
+                    }
+                })
+                .setNegativeButton(R.string.common_cancel, null)
+                .show();
+    }
+
+    private void showFlagsManagerSheet() {
+        List<String> items = new ArrayList<>();
+        List<String> flagIds = new ArrayList<>();
+        if (!cachedFlags.isEmpty()) {
+            for (Flag f : cachedFlags) {
+                items.add("Ôn thẻ gắn cờ: " + f.getName() + " (" + f.getColorCode() + ")");
+                flagIds.add(f.getId());
+            }
+        } else {
+            items.add("Ôn thẻ gắn cờ: Quan trọng (Đỏ)");
+            flagIds.add("flag_red");
+            items.add("Ôn thẻ gắn cờ: Cần ôn kỹ (Cam)");
+            flagIds.add("flag_orange");
+            items.add("Ôn thẻ gắn cờ: Ngữ cảnh hay (Xanh)");
+            flagIds.add("flag_blue");
+        }
+        items.add("+ Tạo cờ đánh dấu mới");
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Cờ đánh dấu")
+                .setItems(items.toArray(new String[0]), (d, which) -> {
+                    if (which < flagIds.size()) {
+                        Intent intent = new Intent(requireContext(), FlashcardSessionActivity.class);
+                        intent.putExtra(FlashcardSessionActivity.EXTRA_FLAG_ID, flagIds.get(which));
+                        intent.putExtra(FlashcardSessionActivity.EXTRA_DECK_NAME, items.get(which).replace("Ôn thẻ gắn cờ: ", ""));
+                        startActivity(intent);
+                    } else {
+                        showCreateFlagDialog();
+                    }
+                })
+                .show();
+    }
+
+    private void showCreateFlagDialog() {
+        float density = getResources().getDisplayMetrics().density;
+        int padH = Math.round(20f * density);
+        LinearLayout container = new LinearLayout(requireContext());
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setPadding(padH, Math.round(12f * density), padH, Math.round(4f * density));
+
+        TextInputLayout tilName = new TextInputLayout(requireContext(), null,
+                com.google.android.material.R.attr.textInputOutlinedStyle);
+        tilName.setHint("Tên cờ (vd: Khó nhớ)");
+        TextInputEditText etName = new TextInputEditText(tilName.getContext());
+        etName.setSingleLine(true);
+        tilName.addView(etName);
+        container.addView(tilName);
+
+        TextInputLayout tilColor = new TextInputLayout(requireContext(), null,
+                com.google.android.material.R.attr.textInputOutlinedStyle);
+        tilColor.setHint("Mã màu Hex (#EF4444)");
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Math.round(10f * density);
+        tilColor.setLayoutParams(lp);
+        TextInputEditText etColor = new TextInputEditText(tilColor.getContext());
+        etColor.setSingleLine(true);
+        etColor.setText("#EF4444");
+        tilColor.addView(etColor);
+        container.addView(tilColor);
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Tạo cờ mới")
+                .setView(container)
+                .setPositiveButton(R.string.common_save, (d, w) -> {
+                    String name = etName.getText() != null ? etName.getText().toString().trim() : "";
+                    String color = etColor.getText() != null ? etColor.getText().toString().trim() : "#EF4444";
+                    if (name.isEmpty()) {
+                        return;
+                    }
+                    Flag flag = new Flag(null, resolveCurrentUserId(), name, color, "", false, Timestamp.now());
+                    try {
+                        AnkiBackendFacade.getInstance().createFlag(flag, new DataCallback<Flag>() {
+                            @Override
+                            public void onSuccess(Flag created) {
+                                if (isAdded() && created != null) {
+                                    cachedFlags.add(created);
+                                    Toast.makeText(requireContext(), "Đã tạo cờ \"" + name + "\".", Toast.LENGTH_SHORT).show();
+                                }
+                            }
+
+                            @Override
+                            public void onError(Exception e) {
+                                if (isAdded()) {
+                                    flag.setId("local_flag_" + System.currentTimeMillis());
+                                    cachedFlags.add(flag);
+                                    Toast.makeText(requireContext(), "Đã thêm cờ \"" + name + "\".", Toast.LENGTH_SHORT).show();
+                                }
+                            }
+                        });
+                    } catch (Exception ignored) {
+                    }
+                })
+                .setNegativeButton(R.string.common_cancel, null)
+                .show();
+    }
+
+    @NonNull
+    private TextInputEditText createNumericField(@NonNull LinearLayout parent,
+                                                 @NonNull String hint,
+                                                 int initialValue,
+                                                 int topMarginDp) {
+        float density = getResources().getDisplayMetrics().density;
+        TextInputLayout til = new TextInputLayout(
+                requireContext(),
+                null,
+                com.google.android.material.R.attr.textInputOutlinedStyle
+        );
+        til.setHint(hint);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Math.round(topMarginDp * density);
+        til.setLayoutParams(lp);
+
+        TextInputEditText et = new TextInputEditText(til.getContext());
+        et.setInputType(InputType.TYPE_CLASS_NUMBER);
+        et.setSingleLine(true);
+        et.setText(String.valueOf(initialValue));
+        til.addView(et);
+        parent.addView(til);
+        return et;
+    }
+
+    private static int parseNonNegativeInt(@Nullable TextInputEditText et, int fallback) {
+        if (et == null || et.getText() == null) {
+            return fallback;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(et.getText().toString().trim()));
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     private final class DeckAdapter extends RecyclerView.Adapter<DeckViewHolder> {
@@ -421,7 +762,17 @@ public class StudyFragment extends Fragment {
         @Override
         public void onBindViewHolder(@NonNull DeckViewHolder holder, int position) {
             Deck deck = items.get(position);
-            holder.tvName.setText(deck.getName());
+            int depth = deck.getId() != null && deckDepthMap.containsKey(deck.getId())
+                    ? deckDepthMap.get(deck.getId()) : 0;
+
+            float density = holder.itemView.getResources().getDisplayMetrics().density;
+            int startPad = Math.round((16f + depth * 18f) * density);
+            int endPad = Math.round(16f * density);
+            int vertPad = Math.round(12f * density);
+            holder.layoutInner.setPadding(startPad, vertPad, endPad, vertPad);
+
+            holder.tvName.setText(depth > 0 ? "↳  " + deck.getName() : deck.getName());
+
             String desc = deck.getDescription();
             if (desc != null && !desc.trim().isEmpty()) {
                 holder.tvDesc.setVisibility(View.VISIBLE);
@@ -430,17 +781,14 @@ public class StudyFragment extends Fragment {
                 holder.tvDesc.setVisibility(View.GONE);
             }
 
-            int words = deck.getId() != null && deckWordCounts.containsKey(deck.getId())
-                    ? deckWordCounts.get(deck.getId()) : 0;
-            int due = deck.getId() != null && deckDueCounts.containsKey(deck.getId())
-                    ? deckDueCounts.get(deck.getId()) : 0;
-            if (words == 0) {
-                holder.tvStats.setText("Chưa có từ vựng");
-            } else if (due > 0) {
-                holder.tvStats.setText(words + " từ  ·  " + due + " thẻ cần ôn");
-            } else {
-                holder.tvStats.setText(words + " từ  ·  Đã ôn xong hôm nay");
-            }
+            DeckStudyStats stats = deck.getId() != null ? deckStatsMap.get(deck.getId()) : null;
+            int newCount = stats != null ? stats.getNewCount() : 0;
+            int relearnCount = stats != null ? stats.getRelearningDueCount() : 0;
+            int reviewCount = stats != null ? stats.getReviewDueCount() : 0;
+
+            bindCountCell(holder.tvNew, newCount, R.color.brand_primary);
+            bindCountCell(holder.tvRelearn, relearnCount, R.color.status_warning);
+            bindCountCell(holder.tvReview, reviewCount, R.color.status_success);
 
             View.OnClickListener openSession = v -> {
                 Intent intent = new Intent(requireContext(), FlashcardSessionActivity.class);
@@ -448,12 +796,21 @@ public class StudyFragment extends Fragment {
                 intent.putExtra(FlashcardSessionActivity.EXTRA_DECK_NAME, deck.getName());
                 startActivity(intent);
             };
-            holder.btnStudy.setOnClickListener(openSession);
+            holder.layoutInner.setOnClickListener(openSession);
             holder.itemView.setOnClickListener(openSession);
-            holder.itemView.setOnLongClickListener(v -> {
-                confirmDeleteDeck(deck);
+
+            View.OnLongClickListener contextListener = v -> {
+                showDeckContextActions(deck);
                 return true;
-            });
+            };
+            holder.layoutInner.setOnLongClickListener(contextListener);
+            holder.itemView.setOnLongClickListener(contextListener);
+        }
+
+        private void bindCountCell(@NonNull TextView tv, int count, int activeColorRes) {
+            tv.setText(String.valueOf(count));
+            tv.setTextColor(requireContext().getColor(
+                    count > 0 ? activeColorRes : R.color.text_muted));
         }
 
         @Override
@@ -463,17 +820,21 @@ public class StudyFragment extends Fragment {
     }
 
     private static final class DeckViewHolder extends RecyclerView.ViewHolder {
+        final View layoutInner;
         final TextView tvName;
         final TextView tvDesc;
-        final TextView tvStats;
-        final Button btnStudy;
+        final TextView tvNew;
+        final TextView tvRelearn;
+        final TextView tvReview;
 
         DeckViewHolder(@NonNull View itemView) {
             super(itemView);
+            layoutInner = itemView.findViewById(R.id.layoutAnkiDeckRowInner);
             tvName = itemView.findViewById(R.id.tvAnkiItemDeckName);
             tvDesc = itemView.findViewById(R.id.tvAnkiItemDeckDesc);
-            tvStats = itemView.findViewById(R.id.tvAnkiItemDeckStats);
-            btnStudy = itemView.findViewById(R.id.btnAnkiItemStudy);
+            tvNew = itemView.findViewById(R.id.tvDeckNewCount);
+            tvRelearn = itemView.findViewById(R.id.tvDeckRelearnCount);
+            tvReview = itemView.findViewById(R.id.tvDeckReviewCount);
         }
     }
 }

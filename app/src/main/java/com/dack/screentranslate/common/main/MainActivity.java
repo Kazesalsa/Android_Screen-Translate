@@ -2,6 +2,7 @@ package com.dack.screentranslate.common.main;
 
 import android.os.Bundle;
 
+import androidx.activity.EdgeToEdge;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -50,7 +51,7 @@ public class MainActivity extends AppCompatActivity {
         DictionaryModule.getInstance(this).registerWordTranslator(sharedTranslator);
 
         bottomNavigationView = findViewById(R.id.bottomNavigationView);
-        EdgeToEdgeSetup();
+        setupEdgeToEdge();
 
         bottomNavigationView.setOnItemSelectedListener(item -> {
             switchTab(item.getItemId());
@@ -66,8 +67,8 @@ public class MainActivity extends AppCompatActivity {
         switchTab(currentTabId);
     }
 
-    private void EdgeToEdgeSetup() {
-        androidx.activity.EdgeToEdge.enable(this);
+    private void setupEdgeToEdge() {
+        EdgeToEdge.enable(this);
         WindowInsetsHelper.applyBottomInset(bottomNavigationView, false);
     }
 

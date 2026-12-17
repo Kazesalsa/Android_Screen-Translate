@@ -14,6 +14,8 @@ import java.util.Map;
 
 public class CardRemoteDataSource {
 
+    private static final int WHERE_IN_LIMIT = 10;
+
     private FirebaseFirestore firestore;
 
     public CardRemoteDataSource() {
@@ -50,16 +52,7 @@ public class CardRemoteDataSource {
         db.collection(FirestoreCollections.CARDS)
                 .whereEqualTo(Card.FIELD_DECK_ID, deckId)
                 .get()
-                .addOnSuccessListener(querySnapshot -> {
-                    List<Card> cards = new ArrayList<>();
-                    for (DocumentSnapshot doc : querySnapshot.getDocuments()) {
-                        Card card = Card.fromDocument(doc);
-                        if (card != null) {
-                            cards.add(card);
-                        }
-                    }
-                    callback.onSuccess(cards);
-                })
+                .addOnSuccessListener(querySnapshot -> callback.onSuccess(parseCards(querySnapshot.getDocuments())))
                 .addOnFailureListener(callback::onError);
     }
 
@@ -72,17 +65,21 @@ public class CardRemoteDataSource {
                 .whereEqualTo(Card.FIELD_DECK_ID, deckId)
                 .whereEqualTo(Card.FIELD_IS_SUSPENDED, false)
                 .get()
-                .addOnSuccessListener(querySnapshot -> {
-                    List<Card> cards = new ArrayList<>();
-                    for (DocumentSnapshot doc : querySnapshot.getDocuments()) {
-                        Card card = Card.fromDocument(doc);
-                        if (card != null) {
-                            cards.add(card);
-                        }
-                    }
-                    callback.onSuccess(cards);
-                })
+                .addOnSuccessListener(querySnapshot -> callback.onSuccess(parseCards(querySnapshot.getDocuments())))
                 .addOnFailureListener(callback::onError);
+    }
+
+    public void getCardsByDecks(List<String> deckIds, DataCallback<List<Card>> callback) {
+        if (deckIds == null || deckIds.isEmpty()) {
+            callback.onSuccess(new ArrayList<>());
+            return;
+        }
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        List<Card> accumulated = new ArrayList<>();
+        fetchCardsByDeckChunk(db, deckIds, 0, accumulated, callback);
     }
 
     public void getCardsByNote(String noteId, DataCallback<List<Card>> callback) {
@@ -93,16 +90,19 @@ public class CardRemoteDataSource {
         db.collection(FirestoreCollections.CARDS)
                 .whereEqualTo(Card.FIELD_NOTE_ID, noteId)
                 .get()
-                .addOnSuccessListener(querySnapshot -> {
-                    List<Card> cards = new ArrayList<>();
-                    for (DocumentSnapshot doc : querySnapshot.getDocuments()) {
-                        Card card = Card.fromDocument(doc);
-                        if (card != null) {
-                            cards.add(card);
-                        }
-                    }
-                    callback.onSuccess(cards);
-                })
+                .addOnSuccessListener(querySnapshot -> callback.onSuccess(parseCards(querySnapshot.getDocuments())))
+                .addOnFailureListener(callback::onError);
+    }
+
+    public void getCardsByFlag(String flagId, DataCallback<List<Card>> callback) {
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.CARDS)
+                .whereEqualTo(Card.FIELD_FLAG_ID, flagId)
+                .get()
+                .addOnSuccessListener(querySnapshot -> callback.onSuccess(parseCards(querySnapshot.getDocuments())))
                 .addOnFailureListener(callback::onError);
     }
 
@@ -147,5 +147,38 @@ public class CardRemoteDataSource {
                 .update(updates)
                 .addOnSuccessListener(unused -> callback.onSuccess(card))
                 .addOnFailureListener(callback::onError);
+    }
+
+    private void fetchCardsByDeckChunk(FirebaseFirestore db,
+                                       List<String> deckIds,
+                                       int startIndex,
+                                       List<Card> accumulated,
+                                       DataCallback<List<Card>> callback) {
+        if (startIndex >= deckIds.size()) {
+            callback.onSuccess(accumulated);
+            return;
+        }
+        int endIndex = Math.min(startIndex + WHERE_IN_LIMIT, deckIds.size());
+        List<String> chunk = deckIds.subList(startIndex, endIndex);
+
+        db.collection(FirestoreCollections.CARDS)
+                .whereIn(Card.FIELD_DECK_ID, chunk)
+                .get()
+                .addOnSuccessListener(querySnapshot -> {
+                    accumulated.addAll(parseCards(querySnapshot.getDocuments()));
+                    fetchCardsByDeckChunk(db, deckIds, endIndex, accumulated, callback);
+                })
+                .addOnFailureListener(callback::onError);
+    }
+
+    private List<Card> parseCards(List<DocumentSnapshot> documents) {
+        List<Card> cards = new ArrayList<>();
+        for (DocumentSnapshot doc : documents) {
+            Card card = Card.fromDocument(doc);
+            if (card != null) {
+                cards.add(card);
+            }
+        }
+        return cards;
     }
 }
