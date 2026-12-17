@@ -41,6 +41,11 @@ import com.dack.screentranslate.common.utils.TtsLocaleHelper;
 import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_anki.AnkiBackendFacade;
 import com.dack.screentranslate.feature_anki.audio.AnkiTtsManager;
+import com.dack.screentranslate.feature_anki.garden.GrowthStage;
+import com.dack.screentranslate.feature_anki.garden.StudyGardenActivity;
+import com.dack.screentranslate.feature_anki.garden.StudyGardenManager;
+import com.dack.screentranslate.feature_anki.garden.TreeArtworkView;
+import com.dack.screentranslate.feature_anki.garden.TreeSpecies;
 import com.dack.screentranslate.feature_anki.srs.SrsScheduler;
 import com.dack.screentranslate.feature_anki.srs.TypedAnswerEvaluation;
 import com.dack.screentranslate.feature_anki.srs.TypedReviewResult;
@@ -80,6 +85,10 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
     private TextView tvDeckTitle;
     private TextView tvCounter;
+    private View layoutDewPill;
+    private TextView tvDewEarned;
+    private View layoutGardenMilestoneBanner;
+    private TextView tvGardenMilestoneBanner;
     private ProgressBar progressSession;
     private ProgressBar progressLoading;
     private View layoutCardTools;
@@ -111,9 +120,11 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
     // Session done & bottom controls
     private View layoutSessionDone;
+    private TreeArtworkView treeViewSessionDone;
     private ImageView ivSessionDoneMascot;
     private TextView tvSessionDoneTitle;
     private TextView tvSessionDoneDesc;
+    private Button btnSessionOpenGarden;
     private Button btnPracticeAllAgain;
 
     private View layoutPreFlipControls;
@@ -139,6 +150,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
     private int totalInitialCards = 0;
     private int completedCount = 0;
+    private int sessionDropsEarned = 0;
     @Nullable
     private Card currentCard;
     @Nullable
@@ -196,6 +208,10 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private void bindViews() {
         tvDeckTitle = findViewById(R.id.tvFlashcardDeckTitle);
         tvCounter = findViewById(R.id.tvFlashcardCounter);
+        layoutDewPill = findViewById(R.id.layoutFlashcardDewPill);
+        tvDewEarned = findViewById(R.id.tvFlashcardDewEarned);
+        layoutGardenMilestoneBanner = findViewById(R.id.layoutGardenMilestoneBanner);
+        tvGardenMilestoneBanner = findViewById(R.id.tvGardenMilestoneBanner);
         progressSession = findViewById(R.id.progressFlashcardSession);
         progressLoading = findViewById(R.id.progressFlashcardLoading);
         layoutCardTools = findViewById(R.id.layoutCardTools);
@@ -224,9 +240,11 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         tvCardBackExampleMeaning = findViewById(R.id.tvCardBackExampleMeaning);
 
         layoutSessionDone = findViewById(R.id.layoutSessionDone);
+        treeViewSessionDone = findViewById(R.id.treeViewSessionDone);
         ivSessionDoneMascot = findViewById(R.id.ivSessionDoneMascot);
         tvSessionDoneTitle = findViewById(R.id.tvSessionDoneTitle);
         tvSessionDoneDesc = findViewById(R.id.tvSessionDoneDesc);
+        btnSessionOpenGarden = findViewById(R.id.btnSessionOpenGarden);
         btnPracticeAllAgain = findViewById(R.id.btnPracticeAllAgain);
 
         layoutPreFlipControls = findViewById(R.id.layoutPreFlipControls);
@@ -249,6 +267,10 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         btnFrontListeningSpeak.setOnClickListener(v -> speakCurrentWord());
         findViewById(R.id.btnFlashcardFlag).setOnClickListener(v -> showFlagPickerDialog());
         findViewById(R.id.btnFlashcardSuspend).setOnClickListener(v -> suspendCurrentCard());
+        layoutDewPill.setOnClickListener(v ->
+                startActivity(new Intent(this, StudyGardenActivity.class)));
+        btnSessionOpenGarden.setOnClickListener(v ->
+                startActivity(new Intent(this, StudyGardenActivity.class)));
 
         btnPracticeAllAgain.setOnClickListener(v -> {
             if (noteMap.isEmpty() || allActiveDeckCards.isEmpty()) {
@@ -370,14 +392,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     }
 
     private void applyCardFaceBorder(boolean isBack) {
-        float density = getResources().getDisplayMetrics().density;
-        if (isBack) {
-            cardFlashcard.setStrokeWidth(Math.max(2, Math.round(1.5f * density)));
-            cardFlashcard.setStrokeColor(getColor(R.color.brand_primary));
-        } else {
-            cardFlashcard.setStrokeWidth(Math.max(1, Math.round(1f * density)));
-            cardFlashcard.setStrokeColor(getColor(R.color.border_subtle));
-        }
+        cardFlashcard.setStrokeWidth(0);
     }
 
     private void bindTypedEvaluationAndIntervals(@NonNull Card card,
@@ -889,6 +904,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                 );
 
         setRatingButtonsEnabled(false);
+        rewardTreeWaterOnReview(difficulty, !eval.isSkipped() && eval.isExactMatch());
 
         AnkiBackendFacade.getInstance().submitStudyReview(
                 reviewedCard,
@@ -921,6 +937,44 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                     }
                 }
         );
+    }
+
+    private void rewardTreeWaterOnReview(@NonNull Difficulty difficulty, boolean exactTypedMatch) {
+        StudyGardenManager.WaterRewardResult reward = StudyGardenManager.getInstance(this)
+                .recordCardReview(difficulty, exactTypedMatch);
+        sessionDropsEarned += reward.getDropsAdded();
+        tvDewEarned.setText("+" + sessionDropsEarned);
+
+        layoutDewPill.animate().cancel();
+        layoutDewPill.setScaleX(1.22f);
+        layoutDewPill.setScaleY(1.22f);
+        layoutDewPill.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(240L)
+                .setInterpolator(new DecelerateInterpolator())
+                .start();
+
+        String milestoneMsg = null;
+        if (!reward.getNewlyUnlockedSpecies().isEmpty()) {
+            TreeSpecies unlocked = reward.getNewlyUnlockedSpecies().get(0);
+            milestoneMsg = "Mở khóa cây mới: " + unlocked.getDisplayName() + "!";
+        } else if (reward.isStageLeveledUp()) {
+            milestoneMsg = reward.getActiveSpecies().getDisplayName()
+                    + " đã lớn lên cấp " + reward.getNewStage().getVietnameseTitle() + "!";
+        } else if (reward.isDailyGoalJustCompleted()) {
+            milestoneMsg = "Hoàn thành mục tiêu ngày · Thưởng +" + StudyGardenManager.DROPS_DAILY_GOAL_BONUS + " giọt sương!";
+        }
+
+        if (milestoneMsg != null) {
+            tvGardenMilestoneBanner.setText(milestoneMsg);
+            layoutGardenMilestoneBanner.setAlpha(0f);
+            layoutGardenMilestoneBanner.setVisibility(View.VISIBLE);
+            layoutGardenMilestoneBanner.animate()
+                    .alpha(1f)
+                    .setDuration(220L)
+                    .start();
+        }
     }
 
     private void advanceAfterReview(@NonNull Card updatedCard) {
@@ -1022,15 +1076,29 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         layoutRatingButtons.setVisibility(View.GONE);
         layoutSessionDone.setVisibility(View.VISIBLE);
 
+        StudyGardenManager garden = StudyGardenManager.getInstance(this);
+        TreeSpecies active = garden.getActiveSpecies();
+        GrowthStage stage = garden.getSpeciesStage(active);
+        treeViewSessionDone.setTreeState(active, stage, false);
+
         if (noteMap.isEmpty() || allActiveDeckCards.isEmpty()) {
+            treeViewSessionDone.setVisibility(View.GONE);
             ivSessionDoneMascot.setImageResource(R.drawable.ic_mascot_sprout);
             tvSessionDoneTitle.setText(R.string.anki_deck_empty_title);
             tvSessionDoneDesc.setText(R.string.anki_deck_empty_desc);
+            btnSessionOpenGarden.setVisibility(View.GONE);
             btnPracticeAllAgain.setText(R.string.anki_btn_open_dict);
         } else {
+            treeViewSessionDone.setVisibility(View.VISIBLE);
+            treeViewSessionDone.playWaterBurst();
             ivSessionDoneMascot.setImageResource(R.drawable.ic_mascot_celebrate);
             tvSessionDoneTitle.setText(R.string.anki_session_done_title);
-            tvSessionDoneDesc.setText(R.string.anki_session_done_desc);
+            String desc = sessionDropsEarned > 0
+                    ? "Đã tưới +" + sessionDropsEarned + " giọt sương cho " + active.getDisplayName()
+                    + " (" + stage.getVietnameseTitle() + ")."
+                    : getString(R.string.anki_session_done_desc);
+            tvSessionDoneDesc.setText(desc);
+            btnSessionOpenGarden.setVisibility(View.VISIBLE);
             btnPracticeAllAgain.setText(R.string.anki_btn_practice_all);
         }
     }

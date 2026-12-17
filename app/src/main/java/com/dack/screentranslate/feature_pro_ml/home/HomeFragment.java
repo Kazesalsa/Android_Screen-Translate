@@ -42,6 +42,9 @@ import com.dack.screentranslate.common.utils.PermissionHelper;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.TtsLocaleHelper;
 import com.dack.screentranslate.common.utils.WindowInsetsHelper;
+import com.dack.screentranslate.feature_anki.garden.StudyGardenActivity;
+import com.dack.screentranslate.feature_anki.garden.StudyGardenManager;
+import com.dack.screentranslate.feature_anki.garden.TreeSpecies;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.domain.lookup.LookupResponse;
 import com.dack.screentranslate.feature_dictionary.domain.tokenizer.WordToken;
@@ -89,6 +92,9 @@ public class HomeFragment extends Fragment {
     @Nullable
     private Runnable pendingHistoryRunnable;
 
+    private View layoutGardenPill;
+    private TextView tvHomeStreakCount;
+    private TextView tvHomeGardenPercent;
     private TextView tvTierBadge;
     private Spinner spinnerSourceLang;
     private Spinner spinnerTargetLang;
@@ -310,10 +316,21 @@ public class HomeFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        refreshGardenPill();
         refreshTierAndSelections();
         refreshPermissionsChecklist();
         refreshSubtitleCountBadge();
         updateOverlayStatusUi();
+    }
+
+    private void refreshGardenPill() {
+        if (!isAdded() || tvHomeStreakCount == null || tvHomeGardenPercent == null) {
+            return;
+        }
+        StudyGardenManager garden = StudyGardenManager.getInstance(requireContext());
+        TreeSpecies active = garden.getActiveSpecies();
+        tvHomeStreakCount.setText(String.valueOf(garden.getStreakDays()));
+        tvHomeGardenPercent.setText(garden.getSpeciesProgressPercent(active) + "%");
     }
 
     @Override
@@ -366,6 +383,9 @@ public class HomeFragment extends Fragment {
         if (topBar != null) {
             WindowInsetsHelper.applyTopInset(topBar);
         }
+        layoutGardenPill = view.findViewById(R.id.layoutHomeGardenPill);
+        tvHomeStreakCount = view.findViewById(R.id.tvHomeStreakCount);
+        tvHomeGardenPercent = view.findViewById(R.id.tvHomeGardenPercent);
         tvTierBadge = view.findViewById(R.id.tvHomeTierBadge);
         spinnerSourceLang = view.findViewById(R.id.spinnerSourceLang);
         spinnerTargetLang = view.findViewById(R.id.spinnerTargetLang);
@@ -412,6 +432,10 @@ public class HomeFragment extends Fragment {
     }
 
     private void bindEvents() {
+        if (layoutGardenPill != null) {
+            layoutGardenPill.setOnClickListener(v ->
+                    startActivity(new Intent(requireContext(), StudyGardenActivity.class)));
+        }
         View btnHistory = getView() != null ? getView().findViewById(R.id.btnHomeHistory) : null;
         if (btnHistory != null) {
             btnHistory.setOnClickListener(v ->
@@ -775,7 +799,11 @@ public class HomeFragment extends Fragment {
                     return;
                 }
                 btnInlineSaveWord.setText(R.string.home_btn_saved_anki);
-                Toast.makeText(requireContext(), "Đã lưu \"" + wordToSave + "\" vào Anki.", Toast.LENGTH_SHORT).show();
+                StudyGardenManager.getInstance(requireContext()).recordVocabSaved();
+                refreshGardenPill();
+                Toast.makeText(requireContext(),
+                        "Đã lưu \"" + wordToSave + "\" vào Anki (+5 giọt sương).",
+                        Toast.LENGTH_SHORT).show();
             }
 
             @Override
@@ -870,10 +898,14 @@ public class HomeFragment extends Fragment {
         }
 
         suppressSpinnerEvents = true;
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(
-                requireContext(), android.R.layout.simple_spinner_dropdown_item, labels);
-        spinnerSourceLang.setAdapter(adapter);
-        spinnerTargetLang.setAdapter(adapter);
+        ArrayAdapter<String> sourceAdapter = new ArrayAdapter<>(
+                requireContext(), R.layout.common_item_spinner_selected, labels);
+        sourceAdapter.setDropDownViewResource(R.layout.common_item_spinner_dropdown);
+        ArrayAdapter<String> targetAdapter = new ArrayAdapter<>(
+                requireContext(), R.layout.common_item_spinner_selected, labels);
+        targetAdapter.setDropDownViewResource(R.layout.common_item_spinner_dropdown);
+        spinnerSourceLang.setAdapter(sourceAdapter);
+        spinnerTargetLang.setAdapter(targetAdapter);
         restoreSpinnerSelectionFromPrefs();
         suppressSpinnerEvents = false;
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Bảng màu Slate / Royal Indigo cho Chế độ Tối (Dark Mode chuẩn tương phản cao) -->
+    <!-- Bảng màu Slate / Royal Indigo & Enchanted Forest cho Chế độ Tối -->
     <color name="brand_primary">#6366F1</color>
     <color name="brand_on_primary">#FFFFFF</color>
     <color name="brand_primary_dark">#C7D2FE</color>
@@ -27,6 +27,7 @@
     <color name="card_bg">#111827</color>
     <color name="border_subtle">#1F2937</color>
     <color name="divider_color">#1F2937</color>
+    <color name="translator_output_surface">#161C33</color>
 
     <color name="text_primary">#F8FAFC</color>
     <color name="text_secondary">#94A3B8</color>
@@ -34,6 +35,25 @@
 
     <color name="overlay_scrim">#AA000000</color>
     <color name="overlay_box_bg">#EE0F172A</color>
+
+    <!-- Khu vườn từ vựng (Study-to-Grow Botanical Gamification - Dark Mode) -->
+    <color name="garden_hero_start">#06281E</color>
+    <color name="garden_hero_end">#0D3B2E</color>
+    <color name="garden_ink_primary">#ECFDF5</color>
+    <color name="garden_ink_secondary">#A7F3D0</color>
+    <color name="garden_accent">#10B981</color>
+    <color name="garden_accent_bright">#34D399</color>
+    <color name="garden_surface_soft">#07291F</color>
+    <color name="garden_progress_track">#134E3D</color>
+
+    <!-- Chuỗi ngày học (Streak) & Giọt sương (Dew EXP - Dark Mode) -->
+    <color name="streak_accent">#FB923C</color>
+    <color name="streak_ink">#FED7AA</color>
+    <color name="streak_surface_soft">#3B1806</color>
+
+    <color name="dew_accent">#38BDF8</color>
+    <color name="dew_ink">#BAE6FD</color>
+    <color name="dew_surface_soft">#082F49</color>
 
     <!-- Họa tiết lá cây ẩn & Linh vật Cú Mầm (Dark Mode) -->
     <color name="botanical_watermark">#2234D399</color>

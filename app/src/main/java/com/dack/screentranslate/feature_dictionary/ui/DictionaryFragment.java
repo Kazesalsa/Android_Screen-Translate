@@ -27,10 +27,12 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.contract.VocabSaveContract;
+import com.dack.screentranslate.common.model.enums.CardStatus;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.SrsUiFormatter;
 import com.dack.screentranslate.common.utils.TtsLocaleHelper;
 import com.dack.screentranslate.common.utils.WindowInsetsHelper;
+import com.dack.screentranslate.feature_anki.garden.StudyGardenManager;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.data.local.model.DeckWithNoteCount;
 import com.dack.screentranslate.feature_dictionary.data.local.model.DictionaryItemSummary;
@@ -46,6 +48,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Tab Từ điển cá nhân (TV3): tìm kiếm tức thì, lọc theo bộ thẻ, tra nghĩa &amp; lưu từ trực tiếp
@@ -70,6 +73,9 @@ public class DictionaryFragment extends Fragment {
     private VocabAdapter adapter;
 
     private TextView tvCountBadge;
+    private TextView tvStatTotal;
+    private TextView tvStatLearning;
+    private TextView tvStatMastered;
     private EditText etSearch;
     private View btnClearSearch;
     private ChipGroup chipGroupDecks;
@@ -149,6 +155,9 @@ public class DictionaryFragment extends Fragment {
 
     private void bindViews(@NonNull View view) {
         tvCountBadge = view.findViewById(R.id.tvDictCountBadge);
+        tvStatTotal = view.findViewById(R.id.tvDictStatTotal);
+        tvStatLearning = view.findViewById(R.id.tvDictStatLearning);
+        tvStatMastered = view.findViewById(R.id.tvDictStatMastered);
         etSearch = view.findViewById(R.id.etDictSearch);
         btnClearSearch = view.findViewById(R.id.btnDictClearSearch);
         chipGroupDecks = view.findViewById(R.id.chipGroupDecks);
@@ -211,7 +220,8 @@ public class DictionaryFragment extends Fragment {
 
     private void setupSortSpinner() {
         ArrayAdapter<String> sortAdapter = new ArrayAdapter<>(
-                requireContext(), android.R.layout.simple_spinner_dropdown_item, SORT_LABELS);
+                requireContext(), R.layout.common_item_spinner_selected, SORT_LABELS);
+        sortAdapter.setDropDownViewResource(R.layout.common_item_spinner_dropdown);
         spinnerSort.setAdapter(sortAdapter);
         spinnerSort.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
             @Override
@@ -417,7 +427,10 @@ public class DictionaryFragment extends Fragment {
                 btnInlineLookupSave.setEnabled(true);
                 cardInlineLookup.setVisibility(View.GONE);
                 etSearch.setText("");
-                Toast.makeText(requireContext(), "Đã lưu \"" + wordToSave + "\".", Toast.LENGTH_SHORT).show();
+                StudyGardenManager.getInstance(requireContext()).recordVocabSaved();
+                Toast.makeText(requireContext(),
+                        "Đã lưu \"" + wordToSave + "\" (+5 giọt sương).",
+                        Toast.LENGTH_SHORT).show();
             }
 
             @Override
@@ -444,12 +457,16 @@ public class DictionaryFragment extends Fragment {
                 .exampleSentence(textOf(etInlineAddExample))
                 .build();
         viewModel.addNote(input);
+        StudyGardenManager.getInstance(requireContext()).recordVocabSaved();
 
         etInlineAddWord.setText("");
         etInlineAddPhonetic.setText("");
         etInlineAddMeaning.setText("");
         etInlineAddExample.setText("");
         cardInlineAdd.setVisibility(View.GONE);
+        Toast.makeText(requireContext(),
+                "Đã thêm \"" + word + "\" (+5 giọt sương).",
+                Toast.LENGTH_SHORT).show();
     }
 
     private void observeViewModel() {
@@ -458,12 +475,36 @@ public class DictionaryFragment extends Fragment {
             adapter.submitList(list);
             layoutEmpty.setVisibility(list.isEmpty() ? View.VISIBLE : View.GONE);
             updateEmptyQueryButton();
+
+            int total = list.size();
+            int mastered = 0;
+            int learning = 0;
+            for (DictionaryItemSummary s : list) {
+                if (s == null || s.isAllSuspended()) {
+                    continue;
+                }
+                if (s.resolvePrimaryStatus() == CardStatus.REVIEW) {
+                    mastered++;
+                } else {
+                    learning++;
+                }
+            }
+            if (tvStatTotal != null) {
+                tvStatTotal.setText(String.valueOf(total));
+            }
+            if (tvStatLearning != null) {
+                tvStatLearning.setText(String.valueOf(learning));
+            }
+            if (tvStatMastered != null) {
+                tvStatMastered.setText(String.valueOf(mastered));
+            }
+
             if (tvCountBadge != null) {
                 if (list.isEmpty()) {
                     tvCountBadge.setVisibility(View.GONE);
                 } else {
                     tvCountBadge.setVisibility(View.VISIBLE);
-                    tvCountBadge.setText(String.valueOf(list.size()));
+                    tvCountBadge.setText(String.valueOf(total));
                 }
             }
         });
@@ -601,8 +642,26 @@ public class DictionaryFragment extends Fragment {
         @Override
         public void onBindViewHolder(@NonNull VocabViewHolder holder, int position) {
             DictionaryItemSummary item = items.get(position);
-            holder.tvWord.setText(item.getWord());
+            String rawWord = item.getWord() != null ? item.getWord().trim() : "";
+            holder.tvWord.setText(rawWord);
             holder.tvMeaning.setText(item.getMeaning());
+
+            String initial = !rawWord.isEmpty()
+                    ? rawWord.substring(0, 1).toUpperCase(Locale.ROOT)
+                    : "•";
+            holder.tvInitialBadge.setText(initial);
+
+            CardStatus primaryStatus = item.resolvePrimaryStatus();
+            if (primaryStatus == CardStatus.REVIEW) {
+                holder.tvInitialBadge.setBackgroundResource(R.drawable.bg_icon_badge_emerald);
+                holder.tvInitialBadge.setTextColor(requireContext().getColor(R.color.garden_ink_primary));
+            } else if (primaryStatus == CardStatus.RELEARNING) {
+                holder.tvInitialBadge.setBackgroundResource(R.drawable.bg_icon_badge_amber);
+                holder.tvInitialBadge.setTextColor(requireContext().getColor(R.color.streak_ink));
+            } else {
+                holder.tvInitialBadge.setBackgroundResource(R.drawable.bg_icon_badge_indigo);
+                holder.tvInitialBadge.setTextColor(requireContext().getColor(R.color.brand_primary));
+            }
 
             // Chỉ hiện nhãn tên Bộ thẻ khi đang xem chế độ "Tất cả" để tránh lặp lại tên bộ thẻ ở mọi dòng
             if (selectedDeckId == null && item.getDeckName() != null && !item.getDeckName().isEmpty()) {
@@ -614,7 +673,7 @@ public class DictionaryFragment extends Fragment {
 
             SrsUiFormatter.bindStatusBadge(
                     holder.tvStatusBadge,
-                    item.resolvePrimaryStatus(),
+                    primaryStatus,
                     item.isAllSuspended()
             );
 
@@ -658,6 +717,7 @@ public class DictionaryFragment extends Fragment {
     }
 
     private static final class VocabViewHolder extends RecyclerView.ViewHolder {
+        final TextView tvInitialBadge;
         final TextView tvWord;
         final TextView tvStatusBadge;
         final TextView tvPhoneticPos;
@@ -667,6 +727,7 @@ public class DictionaryFragment extends Fragment {
 
         VocabViewHolder(@NonNull View itemView) {
             super(itemView);
+            tvInitialBadge = itemView.findViewById(R.id.tvItemInitialBadge);
             tvWord = itemView.findViewById(R.id.tvItemWord);
             tvStatusBadge = itemView.findViewById(R.id.tvItemStatusBadge);
             tvPhoneticPos = itemView.findViewById(R.id.tvItemPhoneticPos);

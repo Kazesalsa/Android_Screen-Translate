@@ -4,11 +4,11 @@
     android:id="@+id/cardAnkiDeckRow"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
+    android:layout_marginBottom="10dp"
     android:clickable="true"
     android:focusable="true"
     app:cardBackgroundColor="@color/card_bg"
-    app:cardCornerRadius="14dp"
+    app:cardCornerRadius="15dp"
     app:cardElevation="0dp"
     app:strokeColor="@color/border_subtle"
     app:strokeWidth="1dp">
@@ -19,14 +19,32 @@
         android:layout_height="wrap_content"
         android:background="?attr/selectableItemBackground"
         android:gravity="center_vertical"
-        android:minHeight="60dp"
+        android:minHeight="68dp"
         android:orientation="horizontal"
-        android:paddingHorizontal="16dp"
+        android:paddingHorizontal="14dp"
         android:paddingVertical="12dp">
+
+        <!-- Leading Colored Deck Icon Badge -->
+        <FrameLayout
+            android:id="@+id/viewDeckIconBadge"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="@drawable/bg_icon_badge_indigo">
+
+            <ImageView
+                android:id="@+id/ivDeckIcon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_deck_cards"
+                app:tint="@color/brand_primary" />
+        </FrameLayout>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -37,7 +55,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/text_primary"
-                android:textSize="16sp"
+                android:textSize="15.5sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -48,15 +66,23 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/text_secondary"
-                android:textSize="12.5sp"
-                android:visibility="gone" />
+                android:textSize="12sp" />
+
+            <ProgressBar
+                android:id="@+id/progressDeckMastery"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="5dp"
+                android:layout_marginTop="6dp"
+                android:max="100"
+                android:progressDrawable="@drawable/progress_garden_emerald" />
         </LinearLayout>
 
-        <!-- Clean Anki-style 3-column counts: New (Indigo) · Relearn (Amber) · Review (Emerald) -->
+        <!-- 3 Vibrant SRS Count Pills: New (Indigo) · Relearn (Amber) · Review (Emerald) -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
+            android:layout_marginStart="10dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -64,35 +90,44 @@
                 android:id="@+id/tvDeckNewCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:gravity="end"
-                android:minWidth="26dp"
+                android:background="@drawable/pro_badge_pill_free"
+                android:gravity="center"
+                android:minWidth="28dp"
+                android:paddingHorizontal="7dp"
+                android:paddingVertical="3dp"
                 android:text="0"
-                android:textColor="@color/brand_primary"
-                android:textSize="14sp"
+                android:textColor="@color/brand_primary_dark"
+                android:textSize="12.5sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvDeckRelearnCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:gravity="end"
-                android:minWidth="26dp"
+                android:layout_marginStart="5dp"
+                android:background="@drawable/bg_status_pill_warning"
+                android:gravity="center"
+                android:minWidth="28dp"
+                android:paddingHorizontal="7dp"
+                android:paddingVertical="3dp"
                 android:text="0"
                 android:textColor="@color/status_warning"
-                android:textSize="14sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvDeckReviewCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:gravity="end"
-                android:minWidth="26dp"
+                android:layout_marginStart="5dp"
+                android:background="@drawable/bg_status_pill_success"
+                android:gravity="center"
+                android:minWidth="28dp"
+                android:paddingHorizontal="7dp"
+                android:paddingVertical="3dp"
                 android:text="0"
                 android:textColor="@color/status_success"
-                android:textSize="14sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>

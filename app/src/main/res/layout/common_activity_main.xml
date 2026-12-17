@@ -24,6 +24,9 @@
         android:background="@color/card_bg"
         app:elevation="0dp"
         app:itemActiveIndicatorStyle="@style/Widget.Material3.BottomNavigationView.ActiveIndicator"
+        app:itemIconTint="@color/nav_item_tint"
+        app:itemRippleColor="@color/brand_primary_soft"
+        app:itemTextColor="@color/nav_item_tint"
         app:labelVisibilityMode="labeled"
         app:menu="@menu/common_bottom_nav_menu" />
 

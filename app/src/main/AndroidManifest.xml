@@ -51,6 +51,10 @@
             android:exported="false" />
 
         <activity
+            android:name=".feature_anki.garden.StudyGardenActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".feature_overlay.subtitle.SubtitleTranscriptActivity"
             android:exported="false"
             android:launchMode="singleTop" />

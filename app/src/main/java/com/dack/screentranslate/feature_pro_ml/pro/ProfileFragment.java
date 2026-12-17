@@ -28,6 +28,11 @@ import com.dack.screentranslate.common.utils.PermissionHelper;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_anki.AnkiBackendFacade;
+import com.dack.screentranslate.feature_anki.garden.GrowthStage;
+import com.dack.screentranslate.feature_anki.garden.StudyGardenActivity;
+import com.dack.screentranslate.feature_anki.garden.StudyGardenManager;
+import com.dack.screentranslate.feature_anki.garden.TreeArtworkView;
+import com.dack.screentranslate.feature_anki.garden.TreeSpecies;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.data.remote.RemoteSyncGateway;
 import com.dack.screentranslate.feature_dictionary.ui.HistoryActivity;
@@ -45,7 +50,7 @@ import java.util.Date;
 import java.util.Locale;
 
 /**
- * Tab Hồ sơ &amp; Tùy chọn (TV2 + kết nối cài đặt nhắc học &amp; hạn mức Anki TV4).
+ * Tab Hồ sơ &amp; Tùy chọn (TV2 + kết nối thành tích Khu vườn từ vựng &amp; cài đặt Anki TV4).
  */
 public class ProfileFragment extends Fragment {
 
@@ -59,6 +64,13 @@ public class ProfileFragment extends Fragment {
     private TextView tvPlanStatus;
     private TextView tvLastOrder;
     private Button btnUpgradePro;
+
+    private TreeArtworkView treeViewMini;
+    private TextView tvActiveTreeName;
+    private TextView tvActiveTreeMeta;
+    private TextView tvStatStreak;
+    private TextView tvStatDrops;
+    private TextView tvStatTrees;
 
     private Chip chipThemeSystem;
     private Chip chipThemeLight;
@@ -120,6 +132,13 @@ public class ProfileFragment extends Fragment {
         tvLastOrder = view.findViewById(R.id.tvProfileLastOrder);
         btnUpgradePro = view.findViewById(R.id.btnProfileUpgradePro);
 
+        treeViewMini = view.findViewById(R.id.treeViewProfileMini);
+        tvActiveTreeName = view.findViewById(R.id.tvProfileActiveTreeName);
+        tvActiveTreeMeta = view.findViewById(R.id.tvProfileActiveTreeMeta);
+        tvStatStreak = view.findViewById(R.id.tvProfileStatStreak);
+        tvStatDrops = view.findViewById(R.id.tvProfileStatDrops);
+        tvStatTrees = view.findViewById(R.id.tvProfileStatTrees);
+
         chipThemeSystem = view.findViewById(R.id.chipThemeSystem);
         chipThemeLight = view.findViewById(R.id.chipThemeLight);
         chipThemeDark = view.findViewById(R.id.chipThemeDark);
@@ -138,6 +157,17 @@ public class ProfileFragment extends Fragment {
         view.findViewById(R.id.btnProfileHistory).setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), HistoryActivity.class)));
         view.findViewById(R.id.rowProfileDailyLimits).setOnClickListener(v -> showDailyLimitsDialog());
+
+        View.OnClickListener openGarden = v ->
+                startActivity(new Intent(requireContext(), StudyGardenActivity.class));
+        View cardGarden = view.findViewById(R.id.cardProfileGardenShowcase);
+        if (cardGarden != null) {
+            cardGarden.setOnClickListener(openGarden);
+        }
+        View btnGarden = view.findViewById(R.id.btnProfileOpenGarden);
+        if (btnGarden != null) {
+            btnGarden.setOnClickListener(openGarden);
+        }
 
         btnLogout.setOnClickListener(v -> confirmLogout());
         btnSyncCloud.setOnClickListener(v -> syncCloudNow());
@@ -233,7 +263,26 @@ public class ProfileFragment extends Fragment {
         suppressReminderSwitch = false;
 
         tvDailyLimitValue.setText(prefsManager.getDailyNewLimit() + " / " + prefsManager.getDailyReviewLimit());
+        refreshGardenStats();
         updatePlanUi();
+    }
+
+    private void refreshGardenStats() {
+        if (!isAdded() || treeViewMini == null) {
+            return;
+        }
+        StudyGardenManager garden = StudyGardenManager.getInstance(requireContext());
+        TreeSpecies active = garden.getActiveSpecies();
+        GrowthStage stage = garden.getSpeciesStage(active);
+        treeViewMini.setAmbientAnimationEnabled(false);
+        treeViewMini.setTreeState(active, stage, false);
+        tvActiveTreeName.setText(active.getDisplayName());
+        tvActiveTreeMeta.setText(stage.getVietnameseTitle()
+                + " · " + garden.getSpeciesDrops(active) + "/" + active.getDropsToBloom()
+                + " giọt · Mở " + garden.getUnlockedSpeciesCount() + "/" + TreeSpecies.values().length + " cây");
+        tvStatStreak.setText(garden.getStreakDays() + " ngày");
+        tvStatDrops.setText(String.valueOf(garden.getTotalWaterDrops()));
+        tvStatTrees.setText(garden.getTotalBloomedTreesCount() + " cây");
     }
 
     private void showDailyLimitsDialog() {

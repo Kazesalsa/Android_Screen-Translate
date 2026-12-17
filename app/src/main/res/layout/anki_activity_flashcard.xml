@@ -6,7 +6,7 @@
     android:background="@color/surface_bg"
     android:orientation="vertical">
 
-    <!-- Minimal Top App Bar -->
+    <!-- Top App Bar with Live Dewdrop Counter & Card Tools -->
     <LinearLayout
         android:id="@+id/topBarFlashcard"
         android:layout_width="match_parent"
@@ -32,16 +32,46 @@
             android:id="@+id/tvFlashcardDeckTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
+            android:layout_marginStart="2dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
             android:text="@string/anki_session_title"
             android:textColor="@color/text_primary"
-            android:textSize="17sp"
+            android:textSize="16.5sp"
             android:textStyle="bold" />
 
-        <!-- Compact Card Tools right in Top Bar (Zero extra toolbar clutter) -->
+        <!-- Live Dewdrop Reward Pill -->
+        <LinearLayout
+            android:id="@+id/layoutFlashcardDewPill"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/bg_dew_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="9dp">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_water_drop" />
+
+            <TextView
+                android:id="@+id/tvFlashcardDewEarned"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:text="+0"
+                android:textColor="@color/dew_ink"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Compact Card Tools right in Top Bar -->
         <LinearLayout
             android:id="@+id/layoutCardTools"
             android:layout_width="wrap_content"
@@ -52,8 +82,8 @@
 
             <ImageButton
                 android:id="@+id/btnFlashcardSpeak"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/anki_btn_speak"
                 android:padding="9dp"
@@ -62,21 +92,21 @@
 
             <ImageButton
                 android:id="@+id/btnFlashcardFlag"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/anki_btn_flag"
-                android:padding="10dp"
+                android:padding="9dp"
                 android:src="@drawable/ic_flag"
                 app:tint="@color/text_secondary" />
 
             <ImageButton
                 android:id="@+id/btnFlashcardSuspend"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/anki_btn_suspend"
-                android:padding="10dp"
+                android:padding="9dp"
                 android:src="@drawable/ic_eye_off"
                 app:tint="@color/text_secondary" />
         </LinearLayout>
@@ -87,11 +117,11 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="4dp"
             android:background="@drawable/pro_badge_pill_free"
-            android:paddingHorizontal="10dp"
+            android:paddingHorizontal="9dp"
             android:paddingVertical="4dp"
             android:text="0 / 0"
             android:textColor="@color/brand_primary_dark"
-            android:textSize="12sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -99,8 +129,8 @@
         android:id="@+id/progressFlashcardSession"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="3dp"
-        android:progressTint="@color/brand_primary" />
+        android:layout_height="4dp"
+        android:progressDrawable="@drawable/progress_garden_emerald" />
 
     <!-- Main Body & Bottom Actions -->
     <LinearLayout
@@ -111,6 +141,36 @@
         android:orientation="vertical"
         android:padding="16dp">
 
+        <!-- Non-blocking Milestone Banner when Tree levels up or Species unlocks -->
+        <LinearLayout
+            android:id="@+id/layoutGardenMilestoneBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_garden_hero_card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="9dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_sparkle_star" />
+
+            <TextView
+                android:id="@+id/tvGardenMilestoneBanner"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:textColor="@color/garden_ink_primary"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
         <ProgressBar
             android:id="@+id/progressFlashcardLoading"
             android:layout_width="32dp"
@@ -118,7 +178,7 @@
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="48dp" />
 
-        <!-- 2-Sided 3D Flipping Flashcard -->
+        <!-- 2-Sided 3D Flipping Flashcard (Single-elevation craft rule: 3dp shadow, 0dp border) -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardFlashcard"
             android:layout_width="match_parent"
@@ -130,9 +190,8 @@
             android:visibility="gone"
             app:cardBackgroundColor="@color/card_bg"
             app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/border_subtle"
-            app:strokeWidth="1dp">
+            app:cardElevation="3dp"
+            app:strokeWidth="0dp">
 
             <!-- Subtle Botanical Leaves Watermark inside Flashcard Corner -->
             <ImageView
@@ -178,10 +237,10 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:background="@drawable/pro_badge_pill_free"
-                                android:paddingHorizontal="11dp"
+                                android:paddingHorizontal="12dp"
                                 android:paddingVertical="4dp"
                                 android:textColor="@color/brand_primary_dark"
-                                android:textSize="11.5sp"
+                                android:textSize="12sp"
                                 android:textStyle="bold" />
 
                             <View
@@ -203,12 +262,12 @@
 
                             <ImageButton
                                 android:id="@+id/btnFrontListeningSpeak"
-                                android:layout_width="64dp"
-                                android:layout_height="64dp"
-                                android:layout_marginBottom="12dp"
+                                android:layout_width="68dp"
+                                android:layout_height="68dp"
+                                android:layout_marginBottom="14dp"
                                 android:background="@drawable/pro_step_circle"
                                 android:contentDescription="@string/anki_btn_speak"
-                                android:padding="16dp"
+                                android:padding="17dp"
                                 android:src="@drawable/ic_volume_up"
                                 android:visibility="gone"
                                 app:tint="@color/brand_primary" />
@@ -220,17 +279,20 @@
                                 android:gravity="center"
                                 android:lineSpacingExtra="2dp"
                                 android:textColor="@color/text_primary"
-                                android:textSize="30sp"
+                                android:textSize="31sp"
                                 android:textStyle="bold" />
 
                             <TextView
                                 android:id="@+id/tvCardFrontSub"
-                                android:layout_width="match_parent"
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
+                                android:layout_marginTop="10dp"
+                                android:background="@drawable/bg_lang_pill_selector"
                                 android:gravity="center"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="4dp"
                                 android:textColor="@color/brand_primary"
-                                android:textSize="15sp"
+                                android:textSize="14.5sp"
                                 android:visibility="gone" />
                         </LinearLayout>
 
@@ -238,8 +300,11 @@
                             android:id="@+id/tvCardFlipHint"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:background="@drawable/bg_lang_pill_selector"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="4dp"
                             android:text="@string/anki_tap_card_hint"
-                            android:textColor="@color/text_muted"
+                            android:textColor="@color/text_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>
 
@@ -262,13 +327,12 @@
                                 android:id="@+id/tvCardBackFaceBadge"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:background="@drawable/bg_status_pill_success"
-                                android:letterSpacing="0.06"
-                                android:paddingHorizontal="11dp"
+                                android:background="@drawable/bg_garden_pill"
+                                android:paddingHorizontal="12dp"
                                 android:paddingVertical="4dp"
-                                android:text="MẶT SAU"
-                                android:textColor="@color/status_success"
-                                android:textSize="11sp"
+                                android:text="Đáp án"
+                                android:textColor="@color/garden_ink_primary"
+                                android:textSize="12sp"
                                 android:textStyle="bold" />
 
                             <View
@@ -288,13 +352,13 @@
                             android:orientation="vertical"
                             android:paddingVertical="16dp">
 
-                            <!-- Optional Typed Answer Comparison Box (Only shown if user typed an answer) -->
+                            <!-- Optional Typed Answer Comparison Box -->
                             <LinearLayout
                                 android:id="@+id/layoutTypedEvalBox"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginBottom="16dp"
-                                android:background="@drawable/home_lang_box_bg"
+                                android:background="@drawable/bg_lang_pill_selector"
                                 android:gravity="center_horizontal"
                                 android:orientation="vertical"
                                 android:paddingHorizontal="14dp"
@@ -336,17 +400,20 @@
                                 android:gravity="center"
                                 android:lineSpacingExtra="2dp"
                                 android:textColor="@color/text_primary"
-                                android:textSize="26sp"
+                                android:textSize="27sp"
                                 android:textStyle="bold" />
 
                             <TextView
                                 android:id="@+id/tvCardBackSub"
-                                android:layout_width="match_parent"
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="6dp"
+                                android:layout_marginTop="8dp"
+                                android:background="@drawable/bg_lang_pill_selector"
                                 android:gravity="center"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="4dp"
                                 android:textColor="@color/brand_primary"
-                                android:textSize="15sp"
+                                android:textSize="14.5sp"
                                 android:visibility="gone" />
 
                             <TextView
@@ -364,10 +431,13 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="16dp"
+                                android:background="@drawable/bg_lang_pill_selector"
                                 android:gravity="center"
                                 android:lineSpacingExtra="2dp"
+                                android:paddingHorizontal="14dp"
+                                android:paddingVertical="10dp"
                                 android:textColor="@color/text_primary"
-                                android:textSize="15sp"
+                                android:textSize="14.5sp"
                                 android:textStyle="italic"
                                 android:visibility="gone" />
 
@@ -375,7 +445,7 @@
                                 android:id="@+id/tvCardBackExampleMeaning"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
+                                android:layout_marginTop="5dp"
                                 android:gravity="center"
                                 android:textColor="@color/text_secondary"
                                 android:textSize="13.5sp"
@@ -395,18 +465,18 @@
             <!-- One-Handed Thumb Speaker Button at Card Bottom-Right -->
             <ImageButton
                 android:id="@+id/btnCardCornerSpeak"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:layout_gravity="bottom|end"
                 android:layout_margin="14dp"
                 android:background="@drawable/pro_step_circle"
                 android:contentDescription="@string/anki_btn_speak"
-                android:padding="10dp"
+                android:padding="11dp"
                 android:src="@drawable/ic_volume_up"
                 app:tint="@color/brand_primary" />
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Completed / Empty Deck View with Sprout-Owl Mascot -->
+        <!-- Completed / Empty Deck View with Growing Tree & Mascot -->
         <LinearLayout
             android:id="@+id/layoutSessionDone"
             android:layout_width="match_parent"
@@ -414,21 +484,33 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:padding="24dp"
+            android:padding="20dp"
             android:visibility="gone">
 
-            <ImageView
-                android:id="@+id/ivSessionDoneMascot"
-                android:layout_width="88dp"
-                android:layout_height="88dp"
-                android:contentDescription="@string/anki_session_done_title"
-                android:src="@drawable/ic_mascot_celebrate" />
+            <FrameLayout
+                android:layout_width="156dp"
+                android:layout_height="156dp">
+
+                <com.dack.screentranslate.feature_anki.garden.TreeArtworkView
+                    android:id="@+id/treeViewSessionDone"
+                    android:layout_width="152dp"
+                    android:layout_height="152dp"
+                    android:layout_gravity="center" />
+
+                <ImageView
+                    android:id="@+id/ivSessionDoneMascot"
+                    android:layout_width="54dp"
+                    android:layout_height="54dp"
+                    android:layout_gravity="bottom|end"
+                    android:contentDescription="@string/anki_session_done_title"
+                    android:src="@drawable/ic_mascot_celebrate" />
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/tvSessionDoneTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="12dp"
                 android:gravity="center"
                 android:text="@string/anki_session_done_title"
                 android:textColor="@color/text_primary"
@@ -446,11 +528,30 @@
                 android:textSize="14sp" />
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnPracticeAllAgain"
+                android:id="@+id/btnSessionOpenGarden"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:paddingVertical="12dp"
+                android:layout_height="48dp"
+                android:layout_marginTop="18dp"
+                android:backgroundTint="@color/garden_accent"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/garden_btn_open_from_done"
+                android:textColor="@color/brand_on_primary"
+                android:textStyle="bold"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/ic_garden_tree"
+                app:iconGravity="textStart"
+                app:iconSize="18dp"
+                app:iconTint="@color/brand_on_primary" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPracticeAllAgain"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginTop="8dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="@string/anki_btn_practice_all"
                 android:textStyle="bold"
                 app:cornerRadius="12dp" />
@@ -459,9 +560,10 @@
                 android:id="@+id/btnDoneBack"
                 style="@style/Widget.Material3.Button.OutlinedButton"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                android:layout_height="46dp"
                 android:layout_marginTop="8dp"
-                android:paddingVertical="11dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="@string/anki_btn_back_decks"
                 app:cornerRadius="12dp" />
         </LinearLayout>
@@ -484,7 +586,7 @@
                 <EditText
                     android:id="@+id/etFlashcardTypedAnswer"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
+                    android:layout_height="46dp"
                     android:layout_weight="1"
                     android:background="@drawable/bg_search_box"
                     android:hint="@string/anki_type_answer_hint"
@@ -501,7 +603,7 @@
                     android:id="@+id/btnCheckTypedAnswer"
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
+                    android:layout_height="46dp"
                     android:layout_marginStart="8dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
@@ -514,15 +616,16 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnShowAnswer"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingVertical="13dp"
+                android:layout_height="50dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:text="@string/anki_btn_show_answer"
                 android:textSize="15sp"
                 android:textStyle="bold"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="13dp" />
         </LinearLayout>
 
-        <!-- Step 2 Controls: 4 Dynamic SRS Difficulty Rating Buttons -->
+        <!-- Step 2 Controls: 4 Tactile Dynamic SRS Difficulty Rating Buttons -->
         <LinearLayout
             android:id="@+id/layoutRatingButtons"
             android:layout_width="match_parent"
@@ -533,62 +636,66 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRateAgain"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="56dp"
                 android:layout_marginEnd="4dp"
                 android:layout_weight="1"
-                android:backgroundTint="@color/status_danger"
-                android:minHeight="52dp"
+                android:backgroundTint="@color/status_danger_bg"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:paddingHorizontal="4dp"
                 android:text="@string/anki_rate_again"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
+                android:textColor="@color/status_danger"
+                android:textSize="12.5sp"
                 android:textStyle="bold"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="13dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRateHard"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="56dp"
                 android:layout_marginHorizontal="3dp"
                 android:layout_weight="1"
-                android:backgroundTint="@color/status_warning"
-                android:minHeight="52dp"
+                android:backgroundTint="@color/status_warning_bg"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:paddingHorizontal="4dp"
                 android:text="@string/anki_rate_hard"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
+                android:textColor="@color/status_warning"
+                android:textSize="12.5sp"
                 android:textStyle="bold"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="13dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRateMedium"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="56dp"
                 android:layout_marginHorizontal="3dp"
                 android:layout_weight="1"
-                android:backgroundTint="@color/brand_primary"
-                android:minHeight="52dp"
+                android:backgroundTint="@color/brand_primary_container"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:paddingHorizontal="4dp"
                 android:text="@string/anki_rate_medium"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
+                android:textColor="@color/brand_primary_dark"
+                android:textSize="12.5sp"
                 android:textStyle="bold"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="13dp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRateEasy"
                 android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                android:layout_height="56dp"
                 android:layout_marginStart="4dp"
                 android:layout_weight="1"
-                android:backgroundTint="@color/status_success"
-                android:minHeight="52dp"
+                android:backgroundTint="@color/status_success_bg"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
                 android:paddingHorizontal="4dp"
                 android:text="@string/anki_rate_easy"
-                android:textColor="#FFFFFF"
-                android:textSize="12sp"
+                android:textColor="@color/status_success"
+                android:textSize="12.5sp"
                 android:textStyle="bold"
-                app:cornerRadius="12dp" />
+                app:cornerRadius="13dp" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

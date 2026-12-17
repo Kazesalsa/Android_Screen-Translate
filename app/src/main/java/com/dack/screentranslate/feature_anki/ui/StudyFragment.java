@@ -9,7 +9,9 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
@@ -32,6 +34,11 @@ import com.dack.screentranslate.common.utils.DataCallback;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_anki.AnkiBackendFacade;
+import com.dack.screentranslate.feature_anki.garden.GrowthStage;
+import com.dack.screentranslate.feature_anki.garden.StudyGardenActivity;
+import com.dack.screentranslate.feature_anki.garden.StudyGardenManager;
+import com.dack.screentranslate.feature_anki.garden.TreeArtworkView;
+import com.dack.screentranslate.feature_anki.garden.TreeSpecies;
 import com.dack.screentranslate.feature_anki.srs.DeckStudyStats;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.data.local.dao.AppDatabase;
@@ -48,10 +55,20 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Tab Anki (TV4): danh sách cây bộ thẻ (Deck + Sub-deck) kèm 3 cột thống kê SRS
- * (Mới · Học lại · Cần ôn), tạo nhanh bộ thẻ ngay trên trang, quản lý Cờ (Flag) và hạn mức học mỗi ngày.
+ * Tab Học &amp; Trồng cây (TV4 + Khu vườn từ vựng):
+ * Kết hợp danh sách cây bộ thẻ SRS (Mới · Học lại · Cần ôn) với tính năng nuôi lớn 6 loài cây
+ * theo tiến độ ôn tập thẻ hằng ngày.
  */
 public class StudyFragment extends Fragment {
+
+    private TextView tvStreakCount;
+    private TreeArtworkView treeViewHero;
+    private TextView tvTreeName;
+    private TextView tvTreeStageBadge;
+    private TextView tvTreeProgressText;
+    private ProgressBar progressTree;
+    private TextView tvDailyGoalSub;
+    private Button btnOpenGarden;
 
     private TextView tvTotalNew;
     private TextView tvTotalRelearn;
@@ -66,6 +83,7 @@ public class StudyFragment extends Fragment {
     private View layoutEmpty;
     private DeckAdapter adapter;
 
+    private final List<Deck> currentOrderedDecks = new ArrayList<>();
     private final List<Deck> currentRootDecks = new ArrayList<>();
     private final Map<String, DeckStudyStats> deckStatsMap = new HashMap<>();
     private final Map<String, Integer> deckDepthMap = new HashMap<>();
@@ -88,6 +106,15 @@ public class StudyFragment extends Fragment {
             WindowInsetsHelper.applyTopInset(topBar);
         }
 
+        tvStreakCount = view.findViewById(R.id.tvStudyStreakCount);
+        treeViewHero = view.findViewById(R.id.treeViewStudyHero);
+        tvTreeName = view.findViewById(R.id.tvStudyTreeName);
+        tvTreeStageBadge = view.findViewById(R.id.tvStudyTreeStageBadge);
+        tvTreeProgressText = view.findViewById(R.id.tvStudyTreeProgressText);
+        progressTree = view.findViewById(R.id.progressStudyTree);
+        tvDailyGoalSub = view.findViewById(R.id.tvStudyDailyGoalSub);
+        btnOpenGarden = view.findViewById(R.id.btnStudyOpenGarden);
+
         tvTotalNew = view.findViewById(R.id.tvAnkiTotalNew);
         tvTotalRelearn = view.findViewById(R.id.tvAnkiTotalRelearn);
         tvTotalReview = view.findViewById(R.id.tvAnkiTotalReview);
@@ -105,6 +132,18 @@ public class StudyFragment extends Fragment {
         adapter = new DeckAdapter();
         rvDecks.setAdapter(adapter);
 
+        View.OnClickListener openGardenListener = v ->
+                startActivity(new Intent(requireContext(), StudyGardenActivity.class));
+        view.findViewById(R.id.cardStudyGardenHero).setOnClickListener(openGardenListener);
+        view.findViewById(R.id.layoutStudyStreakPill).setOnClickListener(openGardenListener);
+        btnOpenGarden.setOnClickListener(openGardenListener);
+        treeViewHero.setOnClickListener(v -> {
+            treeViewHero.playWaterBurst();
+            startActivity(new Intent(requireContext(), StudyGardenActivity.class));
+        });
+
+        view.findViewById(R.id.btnStudyWaterNow).setOnClickListener(v -> launchBestDueDeckSession());
+
         view.findViewById(R.id.btnAnkiNewDeck).setOnClickListener(v -> toggleInlineCreateDeck(null));
         view.findViewById(R.id.btnCancelCreateDeck).setOnClickListener(v -> {
             cardInlineCreateDeck.setVisibility(View.GONE);
@@ -114,6 +153,10 @@ public class StudyFragment extends Fragment {
 
         view.findViewById(R.id.btnAnkiFlags).setOnClickListener(v -> showFlagsManagerSheet());
         view.findViewById(R.id.btnAnkiRefresh).setOnClickListener(v -> loadDecksAndStats());
+        View limitTile = view.findViewById(R.id.layoutAnkiLimitTile);
+        if (limitTile != null) {
+            limitTile.setOnClickListener(v -> showDailyLimitsDialog());
+        }
         tvLimitPill.setOnClickListener(v -> showDailyLimitsDialog());
 
         View btnOpenDict = view.findViewById(R.id.btnAnkiEmptyOpenDict);
@@ -129,13 +172,63 @@ public class StudyFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
+        refreshGardenHeroUi();
         refreshDailyLimitPill();
         loadDecksAndStats();
     }
 
+    private void refreshGardenHeroUi() {
+        StudyGardenManager garden = StudyGardenManager.getInstance(requireContext());
+        TreeSpecies active = garden.getActiveSpecies();
+        GrowthStage stage = garden.getSpeciesStage(active);
+        int speciesDrops = garden.getSpeciesDrops(active);
+        int targetDrops = active.getDropsToBloom();
+        int pct = garden.getSpeciesProgressPercent(active);
+
+        tvStreakCount.setText(String.valueOf(garden.getStreakDays()));
+        treeViewHero.setTreeState(active, stage, false);
+        tvTreeName.setText(active.getDisplayName());
+        tvTreeStageBadge.setText(stage.getVietnameseTitle());
+        tvTreeProgressText.setText(speciesDrops + " / " + targetDrops + " giọt sương");
+        progressTree.setProgress(pct);
+        tvDailyGoalSub.setText("Hôm nay: " + garden.getTodayReviewedCards()
+                + "/" + garden.getDailyGoalCards() + " thẻ · Tổng "
+                + garden.getTotalWaterDrops() + " giọt");
+        btnOpenGarden.setText(getString(
+                R.string.garden_btn_open_collection,
+                garden.getUnlockedSpeciesCount(),
+                TreeSpecies.values().length
+        ));
+    }
+
+    private void launchBestDueDeckSession() {
+        if (currentOrderedDecks.isEmpty()) {
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).navigateToTab(R.id.nav_dictionary);
+            }
+            return;
+        }
+        Deck bestDeck = currentOrderedDecks.get(0);
+        int bestDue = -1;
+        for (Deck d : currentOrderedDecks) {
+            DeckStudyStats stats = d.getId() != null ? deckStatsMap.get(d.getId()) : null;
+            int due = stats != null
+                    ? (stats.getNewCount() + stats.getRelearningDueCount() + stats.getReviewDueCount())
+                    : 0;
+            if (due > bestDue) {
+                bestDue = due;
+                bestDeck = d;
+            }
+        }
+        Intent intent = new Intent(requireContext(), FlashcardSessionActivity.class);
+        intent.putExtra(FlashcardSessionActivity.EXTRA_DECK_ID, bestDeck.getId());
+        intent.putExtra(FlashcardSessionActivity.EXTRA_DECK_NAME, bestDeck.getName());
+        startActivity(intent);
+    }
+
     private void refreshDailyLimitPill() {
         PrefsManager prefs = PrefsManager.getInstance(requireContext());
-        tvLimitPill.setText(prefs.getDailyNewLimit() + " / " + prefs.getDailyReviewLimit());
+        tvLimitPill.setText(prefs.getDailyNewLimit() + "/" + prefs.getDailyReviewLimit());
     }
 
     @NonNull
@@ -161,7 +254,8 @@ public class StudyFragment extends Fragment {
             }
         }
         ArrayAdapter<String> parentAdapter = new ArrayAdapter<>(
-                requireContext(), android.R.layout.simple_spinner_dropdown_item, labels);
+                requireContext(), R.layout.common_item_spinner_selected, labels);
+        parentAdapter.setDropDownViewResource(R.layout.common_item_spinner_dropdown);
         spinnerParentDeck.setAdapter(parentAdapter);
         spinnerParentDeck.setSelection(selectedIdx, false);
 
@@ -319,7 +413,6 @@ public class StudyFragment extends Fragment {
             } catch (Exception ignored) {
             }
 
-            // Build parent -> children tree order and aggregate stats upward
             Map<String, Deck> byId = new LinkedHashMap<>();
             for (Deck d : allDecks) {
                 if (d != null && d.getId() != null) {
@@ -350,6 +443,8 @@ public class StudyFragment extends Fragment {
                 if (!isAdded()) {
                     return;
                 }
+                currentOrderedDecks.clear();
+                currentOrderedDecks.addAll(orderedDecks);
                 currentRootDecks.clear();
                 currentRootDecks.addAll(roots);
                 deckDepthMap.clear();
@@ -357,7 +452,6 @@ public class StudyFragment extends Fragment {
                 deckStatsMap.clear();
                 deckStatsMap.putAll(aggregatedStats);
 
-                // Nếu trực tuyến có thêm thẻ chỉ nằm trên Firestore thì bổ sung từ getStudyStatsForDecks
                 fetchRemoteStatsIfEmptyAndRender(orderedDecks, roots);
             });
         });
@@ -445,9 +539,9 @@ public class StudyFragment extends Fragment {
             }
         }
 
-        tvTotalNew.setText(sumNew + " mới");
-        tvTotalRelearn.setText(sumRelearn + " học lại");
-        tvTotalReview.setText(sumReview + " ôn");
+        tvTotalNew.setText(String.valueOf(sumNew));
+        tvTotalRelearn.setText(String.valueOf(sumRelearn));
+        tvTotalReview.setText(String.valueOf(sumReview));
 
         if (layoutEmpty != null) {
             layoutEmpty.setVisibility(orderedDecks.isEmpty() ? View.VISIBLE : View.GONE);
@@ -766,29 +860,44 @@ public class StudyFragment extends Fragment {
                     ? deckDepthMap.get(deck.getId()) : 0;
 
             float density = holder.itemView.getResources().getDisplayMetrics().density;
-            int startPad = Math.round((16f + depth * 18f) * density);
-            int endPad = Math.round(16f * density);
+            int startPad = Math.round((14f + depth * 18f) * density);
+            int endPad = Math.round(14f * density);
             int vertPad = Math.round(12f * density);
             holder.layoutInner.setPadding(startPad, vertPad, endPad, vertPad);
 
             holder.tvName.setText(depth > 0 ? "↳  " + deck.getName() : deck.getName());
 
-            String desc = deck.getDescription();
-            if (desc != null && !desc.trim().isEmpty()) {
-                holder.tvDesc.setVisibility(View.VISIBLE);
-                holder.tvDesc.setText(desc.trim());
-            } else {
-                holder.tvDesc.setVisibility(View.GONE);
-            }
-
             DeckStudyStats stats = deck.getId() != null ? deckStatsMap.get(deck.getId()) : null;
             int newCount = stats != null ? stats.getNewCount() : 0;
             int relearnCount = stats != null ? stats.getRelearningDueCount() : 0;
             int reviewCount = stats != null ? stats.getReviewDueCount() : 0;
+            int totalCards = stats != null ? stats.getTotalCount() : 0;
+            int activeTotal = stats != null ? Math.max(0, totalCards - stats.getSuspendedCount()) : 0;
+            int dueSum = newCount + relearnCount + reviewCount;
+            int learnedCards = Math.max(0, activeTotal - newCount - relearnCount);
+            int masteryPct = activeTotal > 0 ? Math.min(100, (learnedCards * 100) / activeTotal) : 0;
 
-            bindCountCell(holder.tvNew, newCount, R.color.brand_primary);
-            bindCountCell(holder.tvRelearn, relearnCount, R.color.status_warning);
-            bindCountCell(holder.tvReview, reviewCount, R.color.status_success);
+            if (activeTotal > 0 && dueSum == 0) {
+                holder.viewIconBadge.setBackgroundResource(R.drawable.bg_icon_badge_emerald);
+                holder.ivDeckIcon.setColorFilter(requireContext().getColor(R.color.garden_accent));
+            } else {
+                holder.viewIconBadge.setBackgroundResource(R.drawable.bg_icon_badge_indigo);
+                holder.ivDeckIcon.setColorFilter(requireContext().getColor(R.color.brand_primary));
+            }
+
+            String desc = deck.getDescription();
+            if (desc != null && !desc.trim().isEmpty()) {
+                holder.tvDesc.setText(desc.trim());
+            } else if (totalCards > 0) {
+                holder.tvDesc.setText(totalCards + " thẻ · Thuộc " + masteryPct + "%");
+            } else {
+                holder.tvDesc.setText("Chưa có thẻ");
+            }
+            holder.progressMastery.setProgress(masteryPct);
+
+            bindCountPill(holder.tvNew, newCount, R.drawable.pro_badge_pill_free, R.color.brand_primary_dark);
+            bindCountPill(holder.tvRelearn, relearnCount, R.drawable.bg_status_pill_warning, R.color.status_warning);
+            bindCountPill(holder.tvReview, reviewCount, R.drawable.bg_status_pill_success, R.color.status_success);
 
             View.OnClickListener openSession = v -> {
                 Intent intent = new Intent(requireContext(), FlashcardSessionActivity.class);
@@ -807,10 +916,15 @@ public class StudyFragment extends Fragment {
             holder.itemView.setOnLongClickListener(contextListener);
         }
 
-        private void bindCountCell(@NonNull TextView tv, int count, int activeColorRes) {
+        private void bindCountPill(@NonNull TextView tv, int count, int activeBgRes, int activeColorRes) {
             tv.setText(String.valueOf(count));
-            tv.setTextColor(requireContext().getColor(
-                    count > 0 ? activeColorRes : R.color.text_muted));
+            if (count > 0) {
+                tv.setBackgroundResource(activeBgRes);
+                tv.setTextColor(requireContext().getColor(activeColorRes));
+            } else {
+                tv.setBackgroundResource(R.drawable.bg_status_pill_neutral);
+                tv.setTextColor(requireContext().getColor(R.color.text_muted));
+            }
         }
 
         @Override
@@ -821,8 +935,11 @@ public class StudyFragment extends Fragment {
 
     private static final class DeckViewHolder extends RecyclerView.ViewHolder {
         final View layoutInner;
+        final View viewIconBadge;
+        final ImageView ivDeckIcon;
         final TextView tvName;
         final TextView tvDesc;
+        final ProgressBar progressMastery;
         final TextView tvNew;
         final TextView tvRelearn;
         final TextView tvReview;
@@ -830,8 +947,11 @@ public class StudyFragment extends Fragment {
         DeckViewHolder(@NonNull View itemView) {
             super(itemView);
             layoutInner = itemView.findViewById(R.id.layoutAnkiDeckRowInner);
+            viewIconBadge = itemView.findViewById(R.id.viewDeckIconBadge);
+            ivDeckIcon = itemView.findViewById(R.id.ivDeckIcon);
             tvName = itemView.findViewById(R.id.tvAnkiItemDeckName);
             tvDesc = itemView.findViewById(R.id.tvAnkiItemDeckDesc);
+            progressMastery = itemView.findViewById(R.id.progressDeckMastery);
             tvNew = itemView.findViewById(R.id.tvDeckNewCount);
             tvRelearn = itemView.findViewById(R.id.tvDeckRelearnCount);
             tvReview = itemView.findViewById(R.id.tvDeckReviewCount);

@@ -1,15 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="anki_title">Anki</string>
+    <string name="anki_title">Học &amp; Trồng cây</string>
     <string name="anki_btn_new_deck">Bộ thẻ</string>
     <string name="anki_btn_flags">Quản lý cờ</string>
     <string name="anki_btn_refresh">Làm mới</string>
-    <string name="anki_empty_decks">Chưa có bộ thẻ nào.</string>
+    <string name="anki_empty_decks">Chưa có bộ thẻ nào. Lưu từ mới để bắt đầu trồng cây!</string>
     <string name="anki_btn_open_dict">Mở Từ điển</string>
+
+    <!-- Study Garden (Khu vườn từ vựng) -->
+    <string name="garden_title">Khu vườn từ vựng</string>
+    <string name="garden_btn_water_study">Tưới cây · Ôn ngay</string>
+    <string name="garden_btn_open_collection">Vườn cây (%1$d/%2$d)</string>
+    <string name="garden_btn_harvest_replant">Thu hoạch &amp; Gieo mầm mới</string>
+    <string name="garden_collection_heading">Bộ sưu tập loài cây</string>
+    <string name="garden_stat_streak">Chuỗi ngày</string>
+    <string name="garden_stat_drops">Giọt sương</string>
+    <string name="garden_stat_trees">Cây nở rộ</string>
+    <string name="garden_btn_open_from_done">Thăm khu vườn</string>
 
     <string name="anki_session_title">Ôn tập</string>
     <string name="anki_btn_show_answer">Lật mặt sau</string>
-    <string name="anki_tap_card_hint">Chạm thẻ để lật</string>
+    <string name="anki_tap_card_hint">Chạm vào thẻ để lật</string>
     <string name="anki_type_answer_hint">Gõ đáp án (tùy chọn)…</string>
     <string name="anki_btn_check_typed">Kiểm tra</string>
     <string name="anki_btn_speak">Phát âm</string>
@@ -19,10 +30,10 @@
     <string name="anki_rate_hard">Khó\n1n</string>
     <string name="anki_rate_medium">Tốt\n3n</string>
     <string name="anki_rate_easy">Dễ\n5n</string>
-    <string name="anki_session_done_title">Đã ôn xong hôm nay</string>
+    <string name="anki_session_done_title">Đã tưới cây &amp; ôn xong hôm nay!</string>
     <string name="anki_session_done_desc">Toàn bộ thẻ đến hạn đã hoàn thành.</string>
     <string name="anki_deck_empty_title">Bộ thẻ trống</string>
-    <string name="anki_deck_empty_desc">Thêm từ ở tab Dịch hoặc Từ điển để bắt đầu.</string>
+    <string name="anki_deck_empty_desc">Thêm từ ở tab Dịch hoặc Từ điển để bắt đầu nuôi cây.</string>
     <string name="anki_btn_practice_all">Ôn lại cả bộ thẻ</string>
     <string name="anki_btn_back_decks">Về danh sách bộ thẻ</string>
 </resources>

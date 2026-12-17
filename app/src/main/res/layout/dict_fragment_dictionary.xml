@@ -6,7 +6,7 @@
     android:background="@color/surface_bg"
     android:orientation="vertical">
 
-    <!-- Minimal Top App Bar with Subtle Botanical Vine -->
+    <!-- Top App Bar with Botanical Vine -->
     <FrameLayout
         android:id="@+id/topBarDictionary"
         android:layout_width="match_parent"
@@ -43,11 +43,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/bg_status_pill_neutral"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="2dp"
+                android:background="@drawable/pro_badge_pill_free"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="2.5dp"
                 android:text="0"
-                android:textColor="@color/text_secondary"
+                android:textColor="@color/brand_primary_dark"
                 android:textSize="11.5sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
@@ -59,22 +59,22 @@
 
             <ImageButton
                 android:id="@+id/btnDictHistory"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/dict_btn_history"
-                android:padding="11dp"
+                android:padding="10dp"
                 android:src="@drawable/ic_pro_history"
                 app:tint="@color/text_secondary" />
 
             <ImageButton
                 android:id="@+id/btnDictSync"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:layout_marginEnd="4dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/dict_btn_sync"
-                android:padding="11dp"
+                android:padding="10dp"
                 android:src="@drawable/ic_pro_sync"
                 app:tint="@color/text_secondary" />
 
@@ -107,7 +107,97 @@
         android:paddingHorizontal="16dp"
         android:paddingTop="12dp">
 
-        <!-- Search + Sort + Inline Lookup -->
+        <!-- 3 Vibrant Vocabulary Mastery Stat Tiles -->
+        <LinearLayout
+            android:id="@+id/layoutDictStatsStrip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_icon_badge_indigo"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingVertical="8dp">
+
+                <TextView
+                    android:id="@+id/tvDictStatTotal"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Tổng từ"
+                    android:textColor="@color/brand_primary_dark"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_icon_badge_amber"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingVertical="8dp">
+
+                <TextView
+                    android:id="@+id/tvDictStatLearning"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0"
+                    android:textColor="@color/status_warning"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Đang học"
+                    android:textColor="@color/streak_ink"
+                    android:textSize="11sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_icon_badge_emerald"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingVertical="8dp">
+
+                <TextView
+                    android:id="@+id/tvDictStatMastered"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="0"
+                    android:textColor="@color/status_success"
+                    android:textSize="16sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Thành thạo"
+                    android:textColor="@color/garden_ink_secondary"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Search + Inline Quick Lookup -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -116,7 +206,7 @@
 
             <FrameLayout
                 android:layout_width="0dp"
-                android:layout_height="44dp"
+                android:layout_height="46dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_search_box">
 
@@ -136,7 +226,7 @@
                     android:paddingEnd="36dp"
                     android:textColor="@color/text_primary"
                     android:textColorHint="@color/text_muted"
-                    android:textSize="14sp" />
+                    android:textSize="14.5sp" />
 
                 <ImageButton
                     android:id="@+id/btnDictClearSearch"
@@ -154,20 +244,19 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDictQuickLookup"
-                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
-                android:layout_height="44dp"
+                android:layout_height="46dp"
                 android:layout_marginStart="8dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
-                android:paddingHorizontal="14dp"
+                android:paddingHorizontal="16dp"
                 android:text="@string/dict_btn_quick_lookup"
                 android:textStyle="bold"
                 app:cornerRadius="12dp" />
         </LinearLayout>
 
-        <!-- Deck Filter Chips + Sort Spinner Row -->
+        <!-- Deck Filter Chips + Styled Sort Capsule Row -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -190,10 +279,10 @@
             </HorizontalScrollView>
 
             <FrameLayout
-                android:layout_width="118dp"
-                android:layout_height="34dp"
+                android:layout_width="112dp"
+                android:layout_height="36dp"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/home_lang_box_bg"
+                android:background="@drawable/bg_lang_pill_selector"
                 android:paddingHorizontal="4dp">
 
                 <Spinner
@@ -203,7 +292,7 @@
             </FrameLayout>
         </LinearLayout>
 
-        <!-- Inline Quick Create-Deck Row (Toggled from '+ Bộ thẻ' chip, Zero Modal) -->
+        <!-- Inline Quick Create-Deck Row (Zero Modal) -->
         <LinearLayout
             android:id="@+id/layoutDictInlineCreateDeck"
             android:layout_width="match_parent"
@@ -254,7 +343,7 @@
                 app:tint="@color/text_muted" />
         </LinearLayout>
 
-        <!-- Inline Live Lookup & Save Card (Replaces Modal Pop-up Dialog) -->
+        <!-- Inline Live Lookup & Save Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardDictInlineLookup"
             android:layout_width="match_parent"
@@ -262,10 +351,9 @@
             android:layout_marginTop="8dp"
             android:visibility="gone"
             app:cardBackgroundColor="@color/card_bg"
-            app:cardCornerRadius="14dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/brand_primary"
-            app:strokeWidth="1dp">
+            app:cardCornerRadius="15dp"
+            app:cardElevation="3dp"
+            app:strokeWidth="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -331,7 +419,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:background="@drawable/home_lang_box_bg"
+                    android:background="@drawable/bg_lang_pill_selector"
                     android:hint="@string/dict_hint_meaning"
                     android:importantForAutofill="no"
                     android:inputType="textCapSentences"
@@ -352,7 +440,7 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnDictInlineLookupSave"
                         android:layout_width="wrap_content"
-                        android:layout_height="36dp"
+                        android:layout_height="38dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
@@ -360,12 +448,15 @@
                         android:text="@string/dict_quicksave_save_btn"
                         android:textSize="13sp"
                         android:textStyle="bold"
-                        app:cornerRadius="10dp" />
+                        app:cornerRadius="10dp"
+                        app:icon="@drawable/ic_water_drop"
+                        app:iconGravity="textStart"
+                        app:iconSize="15dp" />
                 </LinearLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- Inline Collapsible Manual Add-Word Card (Replaces 5-Field Modal AlertDialog) -->
+        <!-- Inline Collapsible Manual Add-Word Card -->
         <com.google.android.material.card.MaterialCardView
             android:id="@+id/cardDictInlineAdd"
             android:layout_width="match_parent"
@@ -373,10 +464,9 @@
             android:layout_marginTop="8dp"
             android:visibility="gone"
             app:cardBackgroundColor="@color/card_bg"
-            app:cardCornerRadius="14dp"
-            app:cardElevation="0dp"
-            app:strokeColor="@color/brand_primary"
-            app:strokeWidth="1dp">
+            app:cardCornerRadius="15dp"
+            app:cardElevation="3dp"
+            app:strokeWidth="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"

@@ -395,10 +395,12 @@ public class QuickSaveWordDialogView extends FrameLayout {
             @Override
             public void onSuccess(@NonNull VocabSaveContract.SaveResult result) {
                 btnConfirmSave.setEnabled(true);
+                com.dack.screentranslate.feature_anki.garden.StudyGardenManager
+                        .getInstance(getContext()).recordVocabSaved();
                 if (result.getStatus() == VocabSaveContract.SaveResult.Status.UPDATED) {
-                    showSaveStatus("Đã cập nhật từ \"" + wordToSave + "\" trong Từ điển!", true);
+                    showSaveStatus("Đã cập nhật \"" + wordToSave + "\" (+5 giọt sương)!", true);
                 } else {
-                    showSaveStatus("Đã lưu từ \"" + wordToSave + "\" vào Từ điển & tạo thẻ Anki!", true);
+                    showSaveStatus("Đã lưu \"" + wordToSave + "\" vào Anki (+5 giọt sương)!", true);
                 }
             }
 
