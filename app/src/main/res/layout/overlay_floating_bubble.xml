@@ -1,77 +1,157 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:gravity="center_vertical"
+    android:gravity="top"
     android:orientation="horizontal"
     android:padding="4dp">
 
     <!-- Nút nổi tròn kéo thả -->
     <FrameLayout
         android:id="@+id/btnBubbleMain"
-        android:layout_width="54dp"
-        android:layout_height="54dp"
+        android:layout_width="52dp"
+        android:layout_height="52dp"
         android:background="@drawable/overlay_bubble_bg"
         android:elevation="6dp">
 
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
             android:layout_gravity="center"
             android:contentDescription="@string/overlay_bubble_desc"
             android:src="@drawable/ic_translate" />
     </FrameLayout>
 
-    <!-- Thanh công cụ nổi thu gọn/mở rộng -->
+    <!-- Bảng điều khiển nổi tối giản, đồng bộ icon vector 2dp -->
     <LinearLayout
         android:id="@+id/layoutBubbleMenu"
-        android:layout_width="wrap_content"
+        android:layout_width="164dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="6dp"
-        android:background="@drawable/overlay_box_bg"
+        android:layout_marginStart="8dp"
+        android:background="@drawable/overlay_menu_panel_bg"
         android:elevation="6dp"
         android:orientation="vertical"
-        android:padding="8dp"
+        android:padding="6dp"
         android:visibility="gone">
 
         <Button
             android:id="@+id/btnOverlayFull"
-            android:layout_width="136dp"
-            android:layout_height="38dp"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:background="@drawable/overlay_menu_item_bg"
+            android:gravity="start|center_vertical"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="10dp"
             android:text="@string/overlay_action_full"
-            android:textSize="12sp" />
+            android:textColor="#F8FAFC"
+            android:textSize="12.5sp"
+            app:icon="@drawable/ic_fullscreen"
+            app:iconPadding="8dp"
+            app:iconSize="16dp"
+            app:iconTint="#C7D2FE" />
 
         <Button
             android:id="@+id/btnOverlayRegion"
-            android:layout_width="136dp"
-            android:layout_height="38dp"
-            android:layout_marginTop="4dp"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/overlay_menu_item_bg"
+            android:gravity="start|center_vertical"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="10dp"
             android:text="@string/overlay_action_region"
-            android:textSize="12sp" />
+            android:textColor="#F8FAFC"
+            android:textSize="12.5sp"
+            app:icon="@drawable/ic_crop_region"
+            app:iconPadding="8dp"
+            app:iconSize="16dp"
+            app:iconTint="#C7D2FE" />
+
+        <Button
+            android:id="@+id/btnOverlaySubtitle"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/overlay_menu_item_bg"
+            android:gravity="start|center_vertical"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="@string/overlay_action_subtitle_on"
+            android:textColor="#F8FAFC"
+            android:textSize="12.5sp"
+            app:icon="@drawable/ic_subtitles"
+            app:iconPadding="8dp"
+            app:iconSize="16dp"
+            app:iconTint="#C7D2FE" />
 
         <Button
             android:id="@+id/btnOverlayAuto"
-            android:layout_width="136dp"
-            android:layout_height="38dp"
-            android:layout_marginTop="4dp"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="3dp"
+            android:background="@drawable/overlay_menu_item_bg"
+            android:gravity="start|center_vertical"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="10dp"
             android:text="@string/overlay_action_auto_on"
-            android:textSize="12sp" />
+            android:textColor="#F8FAFC"
+            android:textSize="12.5sp"
+            app:icon="@drawable/ic_pro_bolt"
+            app:iconPadding="8dp"
+            app:iconSize="16dp"
+            app:iconTint="#C7D2FE" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="4dp"
+            android:background="#22FFFFFF" />
 
         <Button
             android:id="@+id/btnOverlayClear"
-            android:layout_width="136dp"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
             android:layout_height="38dp"
-            android:layout_marginTop="4dp"
+            android:background="@drawable/overlay_menu_item_bg"
+            android:gravity="start|center_vertical"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="10dp"
             android:text="@string/overlay_action_clear"
-            android:textSize="12sp" />
+            android:textColor="#CBD5E1"
+            android:textSize="12sp"
+            app:icon="@drawable/ic_eye_off"
+            app:iconPadding="8dp"
+            app:iconSize="15dp"
+            app:iconTint="#94A3B8" />
 
         <Button
             android:id="@+id/btnOverlayStop"
-            android:layout_width="136dp"
+            style="@style/Widget.Material3.Button.TextButton"
+            android:layout_width="match_parent"
             android:layout_height="38dp"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/overlay_menu_item_bg"
+            android:gravity="start|center_vertical"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:paddingHorizontal="10dp"
             android:text="@string/overlay_action_stop"
-            android:textSize="12sp" />
+            android:textColor="#FCA5A5"
+            android:textSize="12sp"
+            app:icon="@drawable/ic_close"
+            app:iconPadding="8dp"
+            app:iconSize="15dp"
+            app:iconTint="#FCA5A5" />
     </LinearLayout>
 
 </LinearLayout>

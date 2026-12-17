@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Đồng bộ bảng màu Royal Indigo (#4F46E5) với phân hệ Từ điển (TV3) -->
+    <!-- Bảng màu chủ đạo Royal Indigo (#4F46E5) thống nhất toàn ứng dụng (Chế độ Sáng) -->
     <color name="brand_primary">#4F46E5</color>
+    <color name="brand_on_primary">#FFFFFF</color>
     <color name="brand_primary_dark">#3730A3</color>
     <color name="brand_primary_deep">#312E81</color>
     <color name="brand_primary_soft">#EEF2FF</color>
@@ -14,9 +15,9 @@
     <color name="brand_accent_pro_bg">#FEF3C7</color>
     <color name="brand_accent_pro_border">#FCD34D</color>
 
-    <color name="status_success">#16A34A</color>
+    <color name="status_success">#15803D</color>
     <color name="status_success_bg">#DCFCE7</color>
-    <color name="status_warning">#EA580C</color>
+    <color name="status_warning">#C2410C</color>
     <color name="status_warning_bg">#FFEDD5</color>
     <color name="status_danger">#DC2626</color>
     <color name="status_danger_bg">#FEE2E2</color>
@@ -24,13 +25,13 @@
     <color name="surface_bg">#F8FAFC</color>
     <color name="surface_subtle">#F1F5F9</color>
     <color name="card_bg">#FFFFFF</color>
-    <color name="border_subtle">#E5E7EB</color>
-    <color name="divider_color">#E5E7EB</color>
+    <color name="border_subtle">#E2E8F0</color>
+    <color name="divider_color">#E2E8F0</color>
 
     <color name="text_primary">#0F172A</color>
     <color name="text_secondary">#475569</color>
-    <color name="text_muted">#94A3B8</color>
+    <color name="text_muted">#64748B</color>
 
     <color name="overlay_scrim">#99000000</color>
-    <color name="overlay_box_bg">#D9111827</color>
+    <color name="overlay_box_bg">#E60F172A</color>
 </resources>

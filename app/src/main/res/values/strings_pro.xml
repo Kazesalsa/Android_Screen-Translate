@@ -73,7 +73,13 @@
     <string name="home_hero_desc_running">Chạm nút nổi trên màn hình để dịch.</string>
     <string name="home_btn_start_overlay">Bật dịch màn hình</string>
     <string name="home_btn_stop_overlay">Tắt dịch màn hình</string>
-    <string name="home_btn_capture_now">Dịch thử</string>
+    <string name="home_btn_capture_now">Dịch ngay</string>
+    <string name="home_btn_quick_text">Dịch văn bản</string>
+    <string name="home_quick_text_title">Dịch nhanh văn bản</string>
+    <string name="home_quick_text_hint">Nhập hoặc dán câu ngoại ngữ cần dịch…</string>
+    <string name="home_quick_text_paste">Dán</string>
+    <string name="home_quick_text_translate_btn">Dịch ngay</string>
+    <string name="home_quick_text_save_vocab">Tách &amp; lưu từ Anki</string>
     <string name="home_perm_title">Quyền hệ thống</string>
     <string name="home_perm_overlay">Hiển thị trên ứng dụng khác</string>
     <string name="home_perm_notif">Thông báo nền</string>
@@ -84,6 +90,7 @@
     <string name="home_lang_target_label">Đích</string>
     <string name="home_btn_swap_lang">Đảo ngôn ngữ</string>
     <string name="home_btn_download_model">Tải gói dịch offline</string>
+    <string name="home_btn_model_ready">Gói dịch offline đã sẵn sàng</string>
     <string name="home_switch_auto_translate">Tự động dịch</string>
     <string name="home_auto_translate_hint">Tự dịch lại khi nội dung màn hình thay đổi</string>
     <string name="home_auto_interval_label">Chu kỳ quét</string>
@@ -92,6 +99,12 @@
     <string name="home_btn_upgrade_pro">Nâng cấp PRO</string>
     <string name="home_btn_upgrade_pro_sub">Nhật · Hàn · Trung</string>
     <string name="home_quick_guide_title">Hướng dẫn</string>
+    <string name="home_sub_card_title">Phụ đề trực tiếp (Video / Game)</string>
+    <string name="home_sub_card_desc">Ghim vùng phụ đề ngoại ngữ để dịch song ngữ theo thời gian thực và lưu bản ghi.</string>
+    <string name="home_sub_btn_start">Ghim vùng phụ đề</string>
+    <string name="home_sub_btn_stop">Tắt phụ đề ghim</string>
+    <string name="home_sub_btn_transcript">Bản ghi</string>
+    <string name="home_sub_count_fmt">%1$d câu</string>
 
     <!-- Profile -->
     <string name="profile_title">Hồ sơ</string>
@@ -99,10 +112,14 @@
     <string name="profile_guest_email">Chưa đăng nhập</string>
     <string name="profile_btn_logout">Đăng xuất</string>
     <string name="profile_section_settings">Cài đặt</string>
+    <string name="profile_theme_label">Giao diện hiển thị</string>
+    <string name="profile_theme_system">Theo máy</string>
+    <string name="profile_theme_light">Sáng</string>
+    <string name="profile_theme_dark">Tối</string>
     <string name="profile_switch_reminder">Nhắc ôn tập Anki hằng ngày</string>
     <string name="profile_reminder_hint">Thông báo khi có thẻ đến hạn</string>
     <string name="profile_btn_history">Lịch sử dịch màn hình</string>
     <string name="profile_btn_sync_cloud">Đồng bộ dữ liệu đám mây</string>
     <string name="profile_btn_seed_sample">Tạo dữ liệu mẫu</string>
-    <string name="profile_app_version">v1.0</string>
+    <string name="profile_app_version">Screen Translate v1.0 · On-device ML Kit</string>
 </resources>

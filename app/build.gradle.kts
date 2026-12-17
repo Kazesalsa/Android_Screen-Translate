@@ -2,7 +2,17 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("com.google.gms.google-services")
+}
+
+val hasGoogleServicesJson = file("google-services.json").exists()
+    || file("src/debug/google-services.json").exists()
+    || file("src/release/google-services.json").exists()
+    || file("src/google-services.json").exists()
+
+if (hasGoogleServicesJson) {
+    apply(plugin = "com.google.gms.google-services")
+} else {
+    logger.lifecycle("ScreenTranslate: Chua co app/google-services.json -> Build che do Offline (Firebase tu dong bat khi them file).")
 }
 
 val localProperties = Properties().apply {

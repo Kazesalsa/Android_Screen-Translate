@@ -1,12 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="overlay_bubble_desc">Nút nổi dịch màn hình</string>
-    <string name="overlay_action_full">Cả màn</string>
-    <string name="overlay_action_region">Chọn vùng</string>
-    <string name="overlay_action_auto_on">Tự động: TẮT</string>
-    <string name="overlay_action_auto_off">Tự động: BẬT</string>
-    <string name="overlay_action_clear">Ẩn dịch</string>
-    <string name="overlay_action_stop">Tắt</string>
+    <string name="overlay_action_full">Toàn màn hình</string>
+    <string name="overlay_action_region">Khoanh vùng</string>
+    <string name="overlay_action_subtitle_on">Phụ đề trực tiếp</string>
+    <string name="overlay_action_subtitle_off">Tắt phụ đề</string>
+    <string name="overlay_action_auto_on">Tự động: Tắt</string>
+    <string name="overlay_action_auto_off">Tự động: Bật</string>
+    <string name="overlay_action_clear">Ẩn bản dịch</string>
+    <string name="overlay_action_stop">Đóng nút nổi</string>
     <string name="overlay_region_hint">Kéo tay khoanh vùng chữ cần dịch (chạm nhẹ để hủy)</string>
-    <string name="overlay_tap_to_save_hint">Chạm vào khối bản dịch để lưu từ mới • ✕ Ẩn</string>
+    <string name="overlay_subtitle_region_hint">Khoanh dải phụ đề video hoặc khung thoại game (chạm nhẹ để hủy)</string>
+    <string name="overlay_tap_to_save_hint">Chạm khối bản dịch để lưu từ  ·  Chạm đây để ẩn</string>
+
+    <!-- Live Pinned Subtitle & Transcript -->
+    <string name="overlay_sub_dual_on">Song ngữ</string>
+    <string name="overlay_sub_dual_off">Chỉ bản dịch</string>
+    <string name="overlay_sub_pause">Tạm dừng</string>
+    <string name="overlay_sub_resume">Tiếp tục</string>
+    <string name="overlay_sub_repin">Vùng mới</string>
+    <string name="overlay_sub_transcript_zero">Bản ghi (0)</string>
+    <string name="overlay_sub_transcript_fmt">Bản ghi (%1$d)</string>
+    <string name="overlay_sub_waiting">Đang theo dõi phụ đề trong vùng ghim…</string>
+    <string name="overlay_sub_paused_status">Đã tạm dừng quét phụ đề</string>
+    <string name="overlay_sub_tap_word_hint">Chạm vào câu để tách từ &amp; lưu vào Anki</string>
+
+    <string name="transcript_title">Bản ghi phụ đề</string>
+    <string name="transcript_count_fmt">%1$d câu trong phiên xem</string>
+    <string name="transcript_search_hint">Tìm câu hoặc từ trong bản ghi…</string>
+    <string name="transcript_btn_copy_all">Sao chép</string>
+    <string name="transcript_btn_clear">Xóa</string>
+    <string name="transcript_btn_save_word">Lưu từ</string>
+    <string name="transcript_empty">Chưa có câu phụ đề nào trong phiên này.\nBật chế độ Phụ đề trực tiếp rồi khoanh dải phụ đề trên video hoặc game để bắt đầu.</string>
 </resources>

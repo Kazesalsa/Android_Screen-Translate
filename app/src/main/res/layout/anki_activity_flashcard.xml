@@ -4,31 +4,38 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/surface_bg"
-    android:orientation="vertical"
-    android:padding="16dp">
+    android:orientation="vertical">
 
-    <!-- Top Bar -->
+    <!-- Unified Top App Bar -->
     <LinearLayout
+        android:id="@+id/topBarFlashcard"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@color/card_bg"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="16dp"
+        android:paddingVertical="10dp">
 
-        <com.google.android.material.button.MaterialButton
+        <ImageButton
             android:id="@+id/btnFlashcardBack"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:minWidth="0dp"
-            android:text="←"
-            android:textSize="20sp" />
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/common_close"
+            android:padding="12dp"
+            android:src="@drawable/ic_pro_back"
+            app:tint="@color/text_primary" />
 
         <TextView
             android:id="@+id/tvFlashcardDeckTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="6dp"
+            android:layout_marginStart="4dp"
             android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
             android:text="@string/anki_session_title"
             android:textColor="@color/text_primary"
             android:textSize="18sp"
@@ -38,9 +45,12 @@
             android:id="@+id/tvFlashcardCounter"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:background="@drawable/pro_badge_pill_free"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="4dp"
             android:text="0 / 0"
-            android:textColor="@color/brand_primary"
-            android:textSize="14sp"
+            android:textColor="@color/brand_primary_dark"
+            android:textSize="12.5sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -48,249 +58,332 @@
         android:id="@+id/progressFlashcardSession"
         style="?android:attr/progressBarStyleHorizontal"
         android:layout_width="match_parent"
-        android:layout_height="8dp"
-        android:layout_marginTop="6dp"
-        android:layout_marginBottom="10dp" />
+        android:layout_height="3dp"
+        android:progressTint="@color/brand_primary" />
 
-    <!-- Card Actions Toolbar: Speak / Flag / Suspend -->
+    <!-- Main Body & Bottom Actions -->
     <LinearLayout
-        android:id="@+id/layoutCardTools"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="end"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnFlashcardSpeak"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/anki_btn_speak" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnFlashcardFlag"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/anki_btn_flag" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnFlashcardSuspend"
-            style="@style/Widget.Material3.Button.TextButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/anki_btn_suspend" />
-    </LinearLayout>
-
-    <ProgressBar
-        android:id="@+id/progressFlashcardLoading"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="48dp" />
-
-    <!-- Flashcard Container -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/cardFlashcard"
+        android:id="@+id/bottomBarFlashcard"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="14dp"
         android:layout_weight="1"
-        android:visibility="gone"
-        app:cardBackgroundColor="@color/card_bg"
-        app:cardCornerRadius="20dp"
-        app:cardElevation="4dp">
+        android:orientation="vertical"
+        android:padding="16dp">
 
-        <ScrollView
+        <!-- Card Actions Toolbar: Speak / Flag / Suspend -->
+        <LinearLayout
+            android:id="@+id/layoutCardTools"
             android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:fillViewport="true">
+            android:layout_height="wrap_content"
+            android:gravity="end|center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
 
-            <LinearLayout
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFlashcardSpeak"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/anki_btn_speak"
+                android:textSize="13sp"
+                app:cornerRadius="10dp"
+                app:icon="@drawable/ic_volume_up"
+                app:iconSize="16dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFlashcardFlag"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:text="@string/anki_btn_flag"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
+                app:icon="@drawable/ic_flag"
+                app:iconSize="15dp"
+                app:iconTint="@color/text_secondary" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFlashcardSuspend"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:text="@string/anki_btn_suspend"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"
+                app:icon="@drawable/ic_eye_off"
+                app:iconSize="15dp"
+                app:iconTint="@color/text_secondary" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/progressFlashcardLoading"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="48dp" />
+
+        <!-- Flashcard Container (Flat 1dp-bordered surface) -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardFlashcard"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="14dp"
+            android:layout_weight="1"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/card_bg"
+            app:cardCornerRadius="18dp"
+            app:cardElevation="0dp"
+            app:strokeColor="@color/border_subtle"
+            app:strokeWidth="1dp">
+
+            <ScrollView
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:padding="24dp">
-
-                <TextView
-                    android:id="@+id/tvCardTypeBadge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@color/brand_primary_container"
-                    android:paddingHorizontal="10dp"
-                    android:paddingVertical="4dp"
-                    android:textColor="@color/brand_primary_dark"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvCardFrontMain"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
-                    android:gravity="center"
-                    android:textColor="@color/text_primary"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvCardFrontSub"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="center"
-                    android:textColor="@color/brand_primary"
-                    android:textSize="15sp" />
-
-                <View
-                    android:id="@+id/dividerCardAnswer"
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="20dp"
-                    android:background="#E2E8F0"
-                    android:visibility="gone" />
+                android:layout_height="match_parent"
+                android:fillViewport="true">
 
                 <LinearLayout
-                    android:id="@+id/layoutCardBack"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_horizontal"
+                    android:gravity="center"
                     android:orientation="vertical"
-                    android:visibility="gone">
+                    android:padding="24dp">
 
                     <TextView
-                        android:id="@+id/tvCardBackMeaning"
-                        android:layout_width="match_parent"
+                        android:id="@+id/tvCardTypeBadge"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:textColor="@color/brand_secondary"
-                        android:textSize="22sp"
+                        android:background="@drawable/pro_badge_pill_free"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="4dp"
+                        android:textColor="@color/brand_primary_dark"
+                        android:textSize="12sp"
                         android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/tvCardBackExample"
+                        android:id="@+id/tvCardFrontMain"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="20dp"
                         android:gravity="center"
                         android:textColor="@color/text_primary"
-                        android:textSize="15sp"
-                        android:textStyle="italic" />
+                        android:textSize="28sp"
+                        android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/tvCardBackExampleMeaning"
+                        android:id="@+id/tvCardFrontSub"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="8dp"
                         android:gravity="center"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="14sp" />
+                        android:textColor="@color/brand_primary"
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:id="@+id/tvCardFlipHint"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="24dp"
+                        android:text="@string/anki_tap_card_hint"
+                        android:textColor="@color/text_muted"
+                        android:textSize="12.5sp" />
+
+                    <View
+                        android:id="@+id/dividerCardAnswer"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="20dp"
+                        android:background="@color/divider_color"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutCardBack"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <TextView
+                            android:id="@+id/tvCardBackMeaning"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center"
+                            android:lineSpacingExtra="2dp"
+                            android:textColor="@color/brand_secondary"
+                            android:textSize="22sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvCardBackExample"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="14dp"
+                            android:gravity="center"
+                            android:lineSpacingExtra="2dp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="15sp"
+                            android:textStyle="italic" />
+
+                        <TextView
+                            android:id="@+id/tvCardBackExampleMeaning"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:gravity="center"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+
                 </LinearLayout>
+            </ScrollView>
+        </com.google.android.material.card.MaterialCardView>
 
-            </LinearLayout>
-        </ScrollView>
-    </com.google.android.material.card.MaterialCardView>
-
-    <!-- Completed View -->
-    <LinearLayout
-        android:id="@+id/layoutSessionDone"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="24dp"
-        android:visibility="gone">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+        <!-- Completed / Empty Deck View -->
+        <LinearLayout
+            android:id="@+id/layoutSessionDone"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
             android:gravity="center"
-            android:text="@string/anki_session_done_title"
-            android:textColor="@color/text_primary"
-            android:textSize="22sp"
-            android:textStyle="bold" />
+            android:orientation="vertical"
+            android:padding="24dp"
+            android:visibility="gone">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:text="@string/anki_session_done_desc"
-            android:textColor="@color/text_secondary"
-            android:textSize="14sp" />
+            <ImageView
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="@drawable/pro_step_circle"
+                android:contentDescription="@string/anki_session_done_title"
+                android:padding="10dp"
+                android:src="@drawable/ic_pro_check_circle"
+                app:tint="@color/brand_primary" />
 
+            <TextView
+                android:id="@+id/tvSessionDoneTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:gravity="center"
+                android:text="@string/anki_session_done_title"
+                android:textColor="@color/text_primary"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvSessionDoneDesc"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/anki_session_done_desc"
+                android:textColor="@color/text_secondary"
+                android:textSize="14sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPracticeAllAgain"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:paddingVertical="12dp"
+                android:text="@string/anki_btn_practice_all"
+                android:textStyle="bold"
+                app:cornerRadius="12dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDoneBack"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:paddingVertical="11dp"
+                android:text="@string/anki_btn_back_decks"
+                app:cornerRadius="12dp" />
+        </LinearLayout>
+
+        <!-- Reveal Answer Button -->
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnDoneBack"
-            android:layout_width="wrap_content"
+            android:id="@+id/btnShowAnswer"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:text="@string/anki_btn_back_decks" />
+            android:paddingVertical="14dp"
+            android:text="@string/anki_btn_show_answer"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:visibility="gone"
+            app:cornerRadius="12dp" />
+
+        <!-- 4 SRS Difficulty Rating Buttons -->
+        <LinearLayout
+            android:id="@+id/layoutRatingButtons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRateAgain"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/status_danger"
+                android:minHeight="52dp"
+                android:paddingHorizontal="4dp"
+                android:text="@string/anki_rate_again"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                app:cornerRadius="12dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRateHard"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/status_warning"
+                android:minHeight="52dp"
+                android:paddingHorizontal="4dp"
+                android:text="@string/anki_rate_hard"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                app:cornerRadius="12dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRateMedium"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/brand_primary"
+                android:minHeight="52dp"
+                android:paddingHorizontal="4dp"
+                android:text="@string/anki_rate_medium"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                app:cornerRadius="12dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRateEasy"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/status_success"
+                android:minHeight="52dp"
+                android:paddingHorizontal="4dp"
+                android:text="@string/anki_rate_easy"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                app:cornerRadius="12dp" />
+        </LinearLayout>
     </LinearLayout>
-
-    <!-- Reveal Answer Button -->
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btnShowAnswer"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingVertical="14dp"
-        android:text="@string/anki_btn_show_answer"
-        android:visibility="gone" />
-
-    <!-- 4 SRS Difficulty Rating Buttons -->
-    <LinearLayout
-        android:id="@+id/layoutRatingButtons"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnRateAgain"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:backgroundTint="@color/status_danger"
-            android:paddingHorizontal="4dp"
-            android:text="@string/anki_rate_again"
-            android:textSize="12sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnRateHard"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="2dp"
-            android:layout_weight="1"
-            android:backgroundTint="@color/status_warning"
-            android:paddingHorizontal="4dp"
-            android:text="@string/anki_rate_hard"
-            android:textSize="12sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnRateMedium"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="2dp"
-            android:layout_weight="1"
-            android:backgroundTint="@color/brand_primary"
-            android:paddingHorizontal="4dp"
-            android:text="@string/anki_rate_medium"
-            android:textSize="12sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnRateEasy"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:layout_weight="1"
-            android:backgroundTint="@color/status_success"
-            android:paddingHorizontal="4dp"
-            android:text="@string/anki_rate_easy"
-            android:textSize="12sp" />
-    </LinearLayout>
-
 </LinearLayout>

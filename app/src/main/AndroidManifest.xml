@@ -10,9 +10,11 @@
 
     <application
         android:allowBackup="true"
-        android:label="Screen Translate"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Material3.DayNight.NoActionBar">
+        android:theme="@style/Theme.ScreenTranslate">
 
         <activity
             android:name=".common.main.MainActivity"
@@ -51,6 +53,11 @@
         <activity
             android:name=".feature_anki.debug_sandbox.AnkiSandboxActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".feature_overlay.subtitle.SubtitleTranscriptActivity"
+            android:exported="false"
+            android:launchMode="singleTop" />
 
         <service
             android:name=".feature_overlay.service.ScreenTranslateService"

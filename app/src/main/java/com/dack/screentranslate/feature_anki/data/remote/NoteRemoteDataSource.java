@@ -19,27 +19,49 @@ public class NoteRemoteDataSource {
 
     private static final int MAX_BATCH_OPERATIONS = 450;
 
-    private final FirebaseFirestore firestore;
+    private FirebaseFirestore firestore;
 
     public NoteRemoteDataSource() {
-        this(FirebaseConfig.getInstance().getFirestore());
+        this(resolveFirestoreOrNull());
     }
 
     public NoteRemoteDataSource(FirebaseFirestore firestore) {
         this.firestore = firestore;
     }
 
+    private static FirebaseFirestore resolveFirestoreOrNull() {
+        try {
+            return FirebaseConfig.getInstance().getFirestore();
+        } catch (RuntimeException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private <T> FirebaseFirestore requireFirestore(DataCallback<T> callback) {
+        if (firestore == null) {
+            firestore = resolveFirestoreOrNull();
+        }
+        if (firestore == null && callback != null) {
+            callback.onError(new IllegalStateException("Chưa cấu hình Firebase (google-services.json)."));
+        }
+        return firestore;
+    }
+
     public void saveNoteWithCardsBatch(Note note, List<Card> cards, DataCallback<Note> callback) {
-        DocumentReference noteRef = firestore.collection(FirestoreCollections.NOTES).document();
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        DocumentReference noteRef = db.collection(FirestoreCollections.NOTES).document();
         String noteId = noteRef.getId();
         note.setId(noteId);
 
-        WriteBatch batch = firestore.batch();
+        WriteBatch batch = db.batch();
         batch.set(noteRef, note.toMap());
 
         if (cards != null) {
             for (Card card : cards) {
-                DocumentReference cardRef = firestore.collection(FirestoreCollections.CARDS).document();
+                DocumentReference cardRef = db.collection(FirestoreCollections.CARDS).document();
                 card.setId(cardRef.getId());
                 card.setNoteId(noteId);
                 card.setDeckId(note.getDeckId());
@@ -53,7 +75,11 @@ public class NoteRemoteDataSource {
     }
 
     public void getNotesByDeck(String deckId, DataCallback<List<Note>> callback) {
-        firestore.collection(FirestoreCollections.NOTES)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.NOTES)
                 .whereEqualTo(Note.FIELD_DECK_ID, deckId)
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
@@ -70,6 +96,10 @@ public class NoteRemoteDataSource {
     }
 
     public void updateNote(Note note, DataCallback<Void> callback) {
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
         Map<String, Object> updates = new HashMap<>();
         updates.put(Note.FIELD_WORD, note.getWord());
         updates.put(Note.FIELD_PHONETIC, note.getPhonetic());
@@ -81,7 +111,7 @@ public class NoteRemoteDataSource {
         updates.put(Note.FIELD_IMAGE_URL, note.getImageUrl());
         updates.put(Note.FIELD_UPDATED_AT, note.getUpdatedAt());
 
-        firestore.collection(FirestoreCollections.NOTES)
+        db.collection(FirestoreCollections.NOTES)
                 .document(note.getId())
                 .update(updates)
                 .addOnSuccessListener(unused -> callback.onSuccess(null))
@@ -89,15 +119,19 @@ public class NoteRemoteDataSource {
     }
 
     public void deleteNoteCascade(String noteId, DataCallback<Void> callback) {
-        firestore.collection(FirestoreCollections.CARDS)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.CARDS)
                 .whereEqualTo(Card.FIELD_NOTE_ID, noteId)
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
                     List<DocumentSnapshot> cardDocs = querySnapshot.getDocuments();
-                    DocumentReference noteRef = firestore.collection(FirestoreCollections.NOTES).document(noteId);
+                    DocumentReference noteRef = db.collection(FirestoreCollections.NOTES).document(noteId);
 
                     if (cardDocs.size() <= MAX_BATCH_OPERATIONS) {
-                        WriteBatch batch = firestore.batch();
+                        WriteBatch batch = db.batch();
                         for (DocumentSnapshot cardDoc : cardDocs) {
                             batch.delete(cardDoc.getReference());
                         }

@@ -5,7 +5,9 @@ import androidx.annotation.Nullable;
 
 import com.dack.screentranslate.common.contract.WordTranslateContract;
 import com.google.mlkit.common.model.DownloadConditions;
+import com.google.mlkit.common.model.RemoteModelManager;
 import com.google.mlkit.nl.translate.TranslateLanguage;
+import com.google.mlkit.nl.translate.TranslateRemoteModel;
 import com.google.mlkit.nl.translate.Translation;
 import com.google.mlkit.nl.translate.Translator;
 import com.google.mlkit.nl.translate.TranslatorOptions;
@@ -53,6 +55,13 @@ public class MlKitTranslateManager implements WordTranslateContract {
     }
 
     /**
+     * Callback kiểm tra gói ngôn ngữ offline đã được tải sẵn trên thiết bị hay chưa.
+     */
+    public interface ModelStatusCallback {
+        void onResult(boolean downloaded);
+    }
+
+    /**
      * Chuẩn hóa mã ngôn ngữ (vd: {@code "en"}, {@code "vi-VN"}, {@code "zh_CN"})
      * sang hằng số ngôn ngữ hợp lệ của ML Kit Translate.
      *
@@ -76,6 +85,39 @@ public class MlKitTranslateManager implements WordTranslateContract {
             return TranslateLanguage.fromLanguageTag(normalized.substring(0, dashIndex));
         }
         return null;
+    }
+
+    /**
+     * Kiểm tra cả hai gói ngôn ngữ nguồn &amp; đích đã có sẵn trên máy để dịch 100% offline hay chưa.
+     */
+    public void areModelsDownloaded(@NonNull String sourceLang,
+                                    @NonNull String targetLang,
+                                    @NonNull ModelStatusCallback callback) {
+        String mlSource = resolveLanguageCode(sourceLang);
+        String mlTarget = resolveLanguageCode(targetLang);
+        if (mlSource == null || mlTarget == null) {
+            callback.onResult(false);
+            return;
+        }
+        if (mlSource.equals(mlTarget)) {
+            callback.onResult(true);
+            return;
+        }
+        RemoteModelManager manager = RemoteModelManager.getInstance();
+        TranslateRemoteModel srcModel = new TranslateRemoteModel.Builder(mlSource).build();
+        TranslateRemoteModel dstModel = new TranslateRemoteModel.Builder(mlTarget).build();
+
+        manager.isModelDownloaded(srcModel)
+                .addOnSuccessListener(srcReady -> {
+                    if (!Boolean.TRUE.equals(srcReady)) {
+                        callback.onResult(false);
+                        return;
+                    }
+                    manager.isModelDownloaded(dstModel)
+                            .addOnSuccessListener(dstReady -> callback.onResult(Boolean.TRUE.equals(dstReady)))
+                            .addOnFailureListener(e -> callback.onResult(false));
+                })
+                .addOnFailureListener(e -> callback.onResult(false));
     }
 
     /**

@@ -13,27 +13,49 @@ import java.util.List;
 
 public class UserRemoteDataSource {
 
-    private final FirebaseFirestore firestore;
+    private FirebaseFirestore firestore;
 
     public UserRemoteDataSource() {
-        this(FirebaseConfig.getInstance().getFirestore());
+        this(resolveFirestoreOrNull());
     }
 
     public UserRemoteDataSource(FirebaseFirestore firestore) {
         this.firestore = firestore;
     }
 
+    private static FirebaseFirestore resolveFirestoreOrNull() {
+        try {
+            return FirebaseConfig.getInstance().getFirestore();
+        } catch (RuntimeException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private <T> FirebaseFirestore requireFirestore(DataCallback<T> callback) {
+        if (firestore == null) {
+            firestore = resolveFirestoreOrNull();
+        }
+        if (firestore == null && callback != null) {
+            callback.onError(new IllegalStateException("Chưa cấu hình Firebase (google-services.json)."));
+        }
+        return firestore;
+    }
+
     public void saveUserWithFlagsBatch(User user, List<Flag> defaultFlags, DataCallback<User> callback) {
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
         DocumentReference userRef;
         if (user.getId() != null && !user.getId().trim().isEmpty()) {
-            userRef = firestore.collection(FirestoreCollections.USERS).document(user.getId().trim());
+            userRef = db.collection(FirestoreCollections.USERS).document(user.getId().trim());
         } else {
-            userRef = firestore.collection(FirestoreCollections.USERS).document();
+            userRef = db.collection(FirestoreCollections.USERS).document();
         }
         String resolvedUserId = userRef.getId();
         user.setId(resolvedUserId);
 
-        WriteBatch batch = firestore.batch();
+        WriteBatch batch = db.batch();
         batch.set(userRef, user.toMap());
 
         if (defaultFlags != null) {
@@ -41,9 +63,9 @@ public class UserRemoteDataSource {
                 flag.setUserId(resolvedUserId);
                 DocumentReference flagRef;
                 if (flag.getId() != null && !flag.getId().trim().isEmpty()) {
-                    flagRef = firestore.collection(FirestoreCollections.FLAGS).document(flag.getId().trim());
+                    flagRef = db.collection(FirestoreCollections.FLAGS).document(flag.getId().trim());
                 } else {
-                    flagRef = firestore.collection(FirestoreCollections.FLAGS).document();
+                    flagRef = db.collection(FirestoreCollections.FLAGS).document();
                 }
                 flag.setId(flagRef.getId());
                 batch.set(flagRef, flag.toMap());
@@ -56,7 +78,11 @@ public class UserRemoteDataSource {
     }
 
     public void getUserById(String userId, DataCallback<User> callback) {
-        firestore.collection(FirestoreCollections.USERS)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.USERS)
                 .document(userId)
                 .get()
                 .addOnSuccessListener(doc -> callback.onSuccess(User.fromDocument(doc)))

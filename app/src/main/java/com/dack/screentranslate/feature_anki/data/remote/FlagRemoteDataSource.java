@@ -19,18 +19,40 @@ public class FlagRemoteDataSource {
 
     private static final int MAX_BATCH_OPERATIONS = 450;
 
-    private final FirebaseFirestore firestore;
+    private FirebaseFirestore firestore;
 
     public FlagRemoteDataSource() {
-        this(FirebaseConfig.getInstance().getFirestore());
+        this(resolveFirestoreOrNull());
     }
 
     public FlagRemoteDataSource(FirebaseFirestore firestore) {
         this.firestore = firestore;
     }
 
+    private static FirebaseFirestore resolveFirestoreOrNull() {
+        try {
+            return FirebaseConfig.getInstance().getFirestore();
+        } catch (RuntimeException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private <T> FirebaseFirestore requireFirestore(DataCallback<T> callback) {
+        if (firestore == null) {
+            firestore = resolveFirestoreOrNull();
+        }
+        if (firestore == null && callback != null) {
+            callback.onError(new IllegalStateException("Chưa cấu hình Firebase (google-services.json)."));
+        }
+        return firestore;
+    }
+
     public void getFlagsByUser(String userId, DataCallback<List<Flag>> callback) {
-        firestore.collection(FirestoreCollections.FLAGS)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.FLAGS)
                 .whereEqualTo(Flag.FIELD_USER_ID, userId)
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
@@ -47,7 +69,11 @@ public class FlagRemoteDataSource {
     }
 
     public void createFlag(Flag flag, DataCallback<Flag> callback) {
-        DocumentReference docRef = firestore.collection(FirestoreCollections.FLAGS).document();
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        DocumentReference docRef = db.collection(FirestoreCollections.FLAGS).document();
         flag.setId(docRef.getId());
         docRef.set(flag.toMap())
                 .addOnSuccessListener(unused -> callback.onSuccess(flag))
@@ -55,12 +81,16 @@ public class FlagRemoteDataSource {
     }
 
     public void updateFlag(Flag flag, DataCallback<Void> callback) {
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
         Map<String, Object> updates = new HashMap<>();
         updates.put(Flag.FIELD_NAME, flag.getName());
         updates.put(Flag.FIELD_COLOR_CODE, flag.getColorCode());
         updates.put(Flag.FIELD_DESCRIPTION, flag.getDescription());
 
-        firestore.collection(FirestoreCollections.FLAGS)
+        db.collection(FirestoreCollections.FLAGS)
                 .document(flag.getId())
                 .update(updates)
                 .addOnSuccessListener(unused -> callback.onSuccess(null))
@@ -68,15 +98,19 @@ public class FlagRemoteDataSource {
     }
 
     public void deleteFlag(String flagId, DataCallback<Void> callback) {
-        firestore.collection(FirestoreCollections.CARDS)
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        db.collection(FirestoreCollections.CARDS)
                 .whereEqualTo(Card.FIELD_FLAG_ID, flagId)
                 .get()
                 .addOnSuccessListener(querySnapshot -> {
                     List<DocumentSnapshot> cardDocs = querySnapshot.getDocuments();
-                    DocumentReference flagRef = firestore.collection(FirestoreCollections.FLAGS).document(flagId);
+                    DocumentReference flagRef = db.collection(FirestoreCollections.FLAGS).document(flagId);
 
                     if (cardDocs.size() <= MAX_BATCH_OPERATIONS) {
-                        WriteBatch batch = firestore.batch();
+                        WriteBatch batch = db.batch();
                         for (DocumentSnapshot cardDoc : cardDocs) {
                             batch.update(cardDoc.getReference(), Card.FIELD_FLAG_ID, null);
                         }

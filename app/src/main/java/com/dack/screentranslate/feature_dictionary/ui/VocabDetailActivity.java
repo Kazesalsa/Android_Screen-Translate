@@ -17,6 +17,9 @@ import androidx.lifecycle.ViewModelProvider;
 
 import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.model.enums.CardType;
+import com.dack.screentranslate.common.utils.PrefsManager;
+import com.dack.screentranslate.common.utils.TtsLocaleHelper;
+import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.data.local.entity.CardEntity;
 import com.dack.screentranslate.feature_dictionary.data.local.entity.NoteEntity;
@@ -24,13 +27,13 @@ import com.dack.screentranslate.feature_dictionary.data.local.model.DeckWithNote
 import com.dack.screentranslate.feature_dictionary.data.local.model.NoteWithCards;
 import com.dack.screentranslate.feature_dictionary.data.repository.VocabRepository;
 import com.dack.screentranslate.feature_dictionary.viewmodel.VocabDetailViewModel;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputEditText;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -70,6 +73,11 @@ public class VocabDetailActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.dict_activity_vocab_detail);
+        WindowInsetsHelper.setupActivityEdgeToEdge(
+                this,
+                findViewById(R.id.topBarVocabDetail),
+                findViewById(R.id.scrollVocabDetail)
+        );
 
         noteId = getIntent().getStringExtra(EXTRA_NOTE_ID);
         if (noteId == null || noteId.trim().isEmpty()) {
@@ -152,8 +160,7 @@ public class VocabDetailActivity extends AppCompatActivity {
 
     private void initTts() {
         textToSpeech = new TextToSpeech(getApplicationContext(), status -> {
-            if (status == TextToSpeech.SUCCESS && textToSpeech != null) {
-                textToSpeech.setLanguage(Locale.US);
+            if (status == TextToSpeech.SUCCESS) {
                 ttsReady = true;
             }
         });
@@ -287,7 +294,7 @@ public class VocabDetailActivity extends AppCompatActivity {
     }
 
     private void confirmDelete() {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle("Xóa từ vựng này?")
                 .setMessage("Toàn bộ thẻ Flashcard gắn với từ này cũng sẽ bị xóa.")
                 .setPositiveButton(R.string.common_delete, (d, w) -> {
@@ -300,8 +307,9 @@ public class VocabDetailActivity extends AppCompatActivity {
 
     private void speakCurrentWord() {
         String word = textOf(etWord);
-        if (ttsReady && textToSpeech != null && !word.isEmpty()) {
-            textToSpeech.speak(word, TextToSpeech.QUEUE_FLUSH, null, "detail_tts");
+        if (!word.isEmpty() && !TtsLocaleHelper.speak(
+                textToSpeech, ttsReady, word, PrefsManager.getInstance(this).getSourceLang(), "detail_tts")) {
+            Toast.makeText(this, "Trình phát âm đang khởi tạo…", Toast.LENGTH_SHORT).show();
         }
     }
 

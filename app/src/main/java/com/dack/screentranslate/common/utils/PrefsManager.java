@@ -4,10 +4,11 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatDelegate;
 
 /**
  * Tiện ích lưu trữ các tùy chọn cấu hình cục bộ bằng {@link SharedPreferences}:
- * cặp ngôn ngữ nguồn/đích, chế độ Auto-Translate và trạng thái nhắc ôn tập Anki.
+ * cặp ngôn ngữ nguồn/đích, chế độ Auto-Translate, nhắc ôn tập Anki và giao diện Sáng/Tối.
  */
 public final class PrefsManager {
 
@@ -17,6 +18,7 @@ public final class PrefsManager {
     private static final String KEY_AUTO_TRANSLATE = "auto_translate";
     private static final String KEY_AUTO_INTERVAL_MS = "auto_interval_ms";
     private static final String KEY_DAILY_REMINDER = "daily_reminder";
+    private static final String KEY_THEME_MODE = "theme_mode";
 
     public static final String DEFAULT_SOURCE_LANG = "en";
     public static final String DEFAULT_TARGET_LANG = "vi";
@@ -82,5 +84,18 @@ public final class PrefsManager {
 
     public void setDailyReminderEnabled(boolean enabled) {
         prefs.edit().putBoolean(KEY_DAILY_REMINDER, enabled).apply();
+    }
+
+    public int getThemeMode() {
+        return prefs.getInt(KEY_THEME_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
+    }
+
+    public void setThemeMode(int mode) {
+        prefs.edit().putInt(KEY_THEME_MODE, mode).apply();
+        AppCompatDelegate.setDefaultNightMode(mode);
+    }
+
+    public void applySavedTheme() {
+        AppCompatDelegate.setDefaultNightMode(getThemeMode());
     }
 }

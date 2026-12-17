@@ -29,11 +29,17 @@ import androidx.core.content.IntentCompat;
 
 import android.view.WindowManager;
 
+import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.contract.VocabSaveContract;
+import com.dack.screentranslate.common.contract.WordTranslateContract;
 import com.dack.screentranslate.common.main.MainActivity;
 import com.dack.screentranslate.common.utils.PermissionHelper;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
 import com.dack.screentranslate.feature_dictionary.quicksave.QuickSaveWordDialogView;
+import com.dack.screentranslate.feature_overlay.subtitle.PinnedRegionFrameOverlayView;
+import com.dack.screentranslate.feature_overlay.subtitle.SubtitleBarOverlayView;
+import com.dack.screentranslate.feature_overlay.subtitle.SubtitleSessionManager;
+import com.dack.screentranslate.feature_overlay.subtitle.SubtitleTranscriptActivity;
 import com.dack.screentranslate.feature_overlay.view.FloatingBubbleController;
 import com.dack.screentranslate.feature_overlay.view.RegionSelectOverlayView;
 import com.dack.screentranslate.feature_overlay.view.TranslationOverlayView;
@@ -71,6 +77,12 @@ public class ScreenTranslateService extends Service {
             "com.dack.screentranslate.overlay.ACTION_START_AUTO_TRANSLATE";
     public static final String ACTION_STOP_AUTO_TRANSLATE =
             "com.dack.screentranslate.overlay.ACTION_STOP_AUTO_TRANSLATE";
+    public static final String ACTION_OPEN_SUBTITLE_SELECTOR =
+            "com.dack.screentranslate.overlay.ACTION_OPEN_SUBTITLE_SELECTOR";
+    public static final String ACTION_START_SUBTITLE_MODE =
+            "com.dack.screentranslate.overlay.ACTION_START_SUBTITLE_MODE";
+    public static final String ACTION_STOP_SUBTITLE_MODE =
+            "com.dack.screentranslate.overlay.ACTION_STOP_SUBTITLE_MODE";
     public static final String ACTION_UPDATE_LANGUAGES =
             "com.dack.screentranslate.overlay.ACTION_UPDATE_LANGUAGES";
 
@@ -80,11 +92,13 @@ public class ScreenTranslateService extends Service {
     public static final String EXTRA_TARGET_LANG = "extra_target_lang";
     public static final String EXTRA_CROP_RECT = "extra_crop_rect";
     public static final String EXTRA_AUTO_INTERVAL_MS = "extra_auto_interval_ms";
+    public static final String EXTRA_OPEN_SUBTITLE_ON_START = "extra_open_subtitle_on_start";
 
     public static final String DEFAULT_SOURCE_LANG = "en";
     public static final String DEFAULT_TARGET_LANG = "vi";
     public static final long DEFAULT_AUTO_INTERVAL_MS = 1_500L;
     public static final long MIN_AUTO_INTERVAL_MS = 500L;
+    public static final long SUBTITLE_POLL_INTERVAL_MS = 750L;
 
     // Dùng ID riêng biệt với TV4 (anki_study_reminder_channel / 4001) để không đụng thông báo
     private static final String CHANNEL_ID = "overlay_screen_translate_channel";
@@ -193,6 +207,9 @@ public class ScreenTranslateService extends Service {
     public interface ServiceListener {
         void onServiceStateChanged(boolean projectionActive, boolean autoTranslating);
 
+        default void onSubtitleModeStateChanged(boolean subtitleActive, boolean subtitlePaused) {
+        }
+
         void onTranslationResult(@NonNull TranslationResult result);
 
         void onFrameSkippedUnchanged(float diffRatio);
@@ -218,6 +235,8 @@ public class ScreenTranslateService extends Service {
     private ExecutorService diffExecutor;
     private ScreenCaptureManager screenCaptureManager;
     private FrameDiffDetector frameDiffDetector;
+    private FrameDiffDetector subtitleFrameDiffDetector;
+    private SubtitleSessionManager subtitleSessionManager;
     private MlKitOcrManager ocrManager;
     private MlKitTranslateManager translateManager;
 
@@ -225,6 +244,10 @@ public class ScreenTranslateService extends Service {
     private FloatingBubbleController floatingBubbleController;
     @Nullable
     private TranslationOverlayView translationOverlayView;
+    @Nullable
+    private PinnedRegionFrameOverlayView pinnedRegionFrameView;
+    @Nullable
+    private SubtitleBarOverlayView subtitleBarOverlayView;
     @Nullable
     private RegionSelectOverlayView activeRegionOverlay;
     @Nullable
@@ -238,7 +261,13 @@ public class ScreenTranslateService extends Service {
 
     @Nullable
     private Rect autoCropRect;
+    @Nullable
+    private Rect pinnedSubtitleRect;
     private volatile boolean isAutoTranslating = false;
+    private volatile boolean isSubtitleModeActive = false;
+    private volatile boolean isSubtitlePaused = false;
+    private volatile boolean pausedForQuickSave = false;
+    private int consecutiveEmptySubtitleFrames = 0;
     private volatile boolean isDestroyed = false;
 
     private final Runnable autoTranslateRunnable = new Runnable() {
@@ -252,6 +281,19 @@ public class ScreenTranslateService extends Service {
         }
     };
 
+    private final Runnable subtitlePollRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isSubtitleModeActive || isDestroyed || !isProjectionActive()) {
+                return;
+            }
+            if (!isSubtitlePaused && !pausedForQuickSave && pinnedSubtitleRect != null) {
+                captureAndTranslateSubtitleTick();
+            }
+            mainHandler.postDelayed(this, SUBTITLE_POLL_INTERVAL_MS);
+        }
+    };
+
     // --- Các hàm tiện ích tạo Intent khởi chạy / điều khiển Service ---
 
     @NonNull
@@ -260,10 +302,21 @@ public class ScreenTranslateService extends Service {
                                            @NonNull Intent resultData,
                                            @Nullable String sourceLang,
                                            @Nullable String targetLang) {
+        return createStartIntent(context, resultCode, resultData, sourceLang, targetLang, false);
+    }
+
+    @NonNull
+    public static Intent createStartIntent(@NonNull Context context,
+                                           int resultCode,
+                                           @NonNull Intent resultData,
+                                           @Nullable String sourceLang,
+                                           @Nullable String targetLang,
+                                           boolean openSubtitleSelectorOnStart) {
         Intent intent = new Intent(context, ScreenTranslateService.class);
         intent.setAction(ACTION_START);
         intent.putExtra(EXTRA_RESULT_CODE, resultCode);
         intent.putExtra(EXTRA_RESULT_DATA, resultData);
+        intent.putExtra(EXTRA_OPEN_SUBTITLE_ON_START, openSubtitleSelectorOnStart);
         if (sourceLang != null) {
             intent.putExtra(EXTRA_SOURCE_LANG, sourceLang);
         }
@@ -311,6 +364,28 @@ public class ScreenTranslateService extends Service {
     }
 
     @NonNull
+    public static Intent createOpenSubtitleSelectorIntent(@NonNull Context context) {
+        Intent intent = new Intent(context, ScreenTranslateService.class);
+        intent.setAction(ACTION_OPEN_SUBTITLE_SELECTOR);
+        return intent;
+    }
+
+    @NonNull
+    public static Intent createStartSubtitleModeIntent(@NonNull Context context, @NonNull Rect pinnedRect) {
+        Intent intent = new Intent(context, ScreenTranslateService.class);
+        intent.setAction(ACTION_START_SUBTITLE_MODE);
+        intent.putExtra(EXTRA_CROP_RECT, new Rect(pinnedRect));
+        return intent;
+    }
+
+    @NonNull
+    public static Intent createStopSubtitleModeIntent(@NonNull Context context) {
+        Intent intent = new Intent(context, ScreenTranslateService.class);
+        intent.setAction(ACTION_STOP_SUBTITLE_MODE);
+        return intent;
+    }
+
+    @NonNull
     public static Intent createUpdateLanguagesIntent(@NonNull Context context,
                                                      @NonNull String sourceLang,
                                                      @NonNull String targetLang) {
@@ -330,7 +405,17 @@ public class ScreenTranslateService extends Service {
                                               @NonNull Intent resultData,
                                               @Nullable String sourceLang,
                                               @Nullable String targetLang) {
-        Intent intent = createStartIntent(context, resultCode, resultData, sourceLang, targetLang);
+        startProjectionService(context, resultCode, resultData, sourceLang, targetLang, false);
+    }
+
+    public static void startProjectionService(@NonNull Context context,
+                                              int resultCode,
+                                              @NonNull Intent resultData,
+                                              @Nullable String sourceLang,
+                                              @Nullable String targetLang,
+                                              boolean openSubtitleSelectorOnStart) {
+        Intent intent = createStartIntent(
+                context, resultCode, resultData, sourceLang, targetLang, openSubtitleSelectorOnStart);
         ContextCompat.startForegroundService(context, intent);
     }
 
@@ -343,12 +428,16 @@ public class ScreenTranslateService extends Service {
 
         diffExecutor = Executors.newSingleThreadExecutor();
         frameDiffDetector = new FrameDiffDetector();
+        // Lưới rộng 64x32 + độ nhạy 1.6% tối ưu riêng cho dải phụ đề nằm ngang trên video/game
+        subtitleFrameDiffDetector = new FrameDiffDetector(64, 32, 18, 0.016f);
+        subtitleSessionManager = SubtitleSessionManager.getInstance();
         ocrManager = new MlKitOcrManager();
         translateManager = new MlKitTranslateManager();
 
         screenCaptureManager = new ScreenCaptureManager(this);
         screenCaptureManager.setProjectionStateListener(() -> {
             stopAutoTranslate();
+            stopSubtitleMode();
             ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE);
             notifyStateChanged();
             stopSelf();
@@ -386,6 +475,20 @@ public class ScreenTranslateService extends Service {
                 break;
             case ACTION_STOP_AUTO_TRANSLATE:
                 stopAutoTranslate();
+                break;
+            case ACTION_OPEN_SUBTITLE_SELECTOR:
+                openSubtitleRegionSelector();
+                break;
+            case ACTION_START_SUBTITLE_MODE:
+                Rect subRect = IntentCompat.getParcelableExtra(intent, EXTRA_CROP_RECT, Rect.class);
+                if (subRect != null) {
+                    startSubtitleMode(subRect);
+                } else {
+                    openSubtitleRegionSelector();
+                }
+                break;
+            case ACTION_STOP_SUBTITLE_MODE:
+                stopSubtitleMode();
                 break;
             case ACTION_UPDATE_LANGUAGES:
                 updateLanguages(
@@ -425,6 +528,8 @@ public class ScreenTranslateService extends Service {
             return;
         }
 
+        boolean openSubtitleSelector = intent.getBooleanExtra(EXTRA_OPEN_SUBTITLE_ON_START, false);
+
         // Bước 2: Khởi tạo MediaProjection và bắt đầu phiên chụp màn hình
         try {
             MediaProjectionManager projectionManager =
@@ -439,10 +544,19 @@ public class ScreenTranslateService extends Service {
             }
 
             frameDiffDetector.reset();
+            subtitleFrameDiffDetector.reset();
             screenCaptureManager.start(projection);
             ensureOverlayViewsVisible();
             updateForegroundNotification(buildStatusText());
             notifyStateChanged();
+
+            if (openSubtitleSelector) {
+                mainHandler.postDelayed(() -> {
+                    if (!isDestroyed && isProjectionActive()) {
+                        openSubtitleRegionSelector();
+                    }
+                }, 260L);
+            }
         } catch (Exception e) {
             notifyError(e);
             stopServiceGracefully();
@@ -453,7 +567,10 @@ public class ScreenTranslateService extends Service {
 
     public void addListener(@NonNull ServiceListener listener) {
         listeners.add(listener);
-        mainHandler.post(() -> listener.onServiceStateChanged(isProjectionActive(), isAutoTranslating));
+        mainHandler.post(() -> {
+            listener.onServiceStateChanged(isProjectionActive(), isAutoTranslating);
+            listener.onSubtitleModeStateChanged(isSubtitleModeActive, isSubtitlePaused);
+        });
     }
 
     public void removeListener(@NonNull ServiceListener listener) {
@@ -466,6 +583,14 @@ public class ScreenTranslateService extends Service {
 
     public boolean isAutoTranslating() {
         return isAutoTranslating;
+    }
+
+    public boolean isSubtitleModeActive() {
+        return isSubtitleModeActive;
+    }
+
+    public boolean isSubtitlePaused() {
+        return isSubtitlePaused;
     }
 
     @NonNull
@@ -498,10 +623,21 @@ public class ScreenTranslateService extends Service {
             }
         }
         if (changed) {
-            // Reset khung hình tham chiếu để Auto-Translate dịch lại ngay với ngôn ngữ mới
+            // Reset khung hình tham chiếu để Auto-Translate / Phụ đề trực tiếp dịch lại ngay với ngôn ngữ mới
             if (frameDiffDetector != null) {
                 frameDiffDetector.reset();
             }
+            if (subtitleFrameDiffDetector != null) {
+                subtitleFrameDiffDetector.reset();
+            }
+            if (subtitleSessionManager != null) {
+                subtitleSessionManager.resetCurrentLiveLine();
+            }
+            mainHandler.post(() -> {
+                if (subtitleBarOverlayView != null) {
+                    subtitleBarOverlayView.updateLanguagePair(currentSourceLang, currentTargetLang);
+                }
+            });
             if (isProjectionActive()) {
                 updateForegroundNotification(buildStatusText());
             }
@@ -529,6 +665,9 @@ public class ScreenTranslateService extends Service {
             notifyError(new IllegalStateException(
                     "Chưa có phiên MediaProjection đang chạy để bật Auto-Translate."));
             return;
+        }
+        if (isSubtitleModeActive) {
+            stopSubtitleMode();
         }
 
         this.autoCropRect = cropRect != null ? new Rect(cropRect) : null;
@@ -563,10 +702,97 @@ public class ScreenTranslateService extends Service {
     }
 
     /**
+     * Bật chế độ dịch Phụ đề trực tiếp (Live Pinned Subtitle) trên vùng {@code pinnedRect} đã khoanh.
+     */
+    public void startSubtitleMode(@NonNull Rect pinnedRect) {
+        if (!isProjectionActive()) {
+            notifyError(new IllegalStateException(
+                    "Chưa có phiên MediaProjection đang chạy để bật Phụ đề trực tiếp."));
+            return;
+        }
+        if (isAutoTranslating) {
+            stopAutoTranslate();
+        }
+
+        this.pinnedSubtitleRect = new Rect(pinnedRect);
+        this.isSubtitleModeActive = true;
+        this.isSubtitlePaused = false;
+        this.pausedForQuickSave = false;
+        this.consecutiveEmptySubtitleFrames = 0;
+
+        subtitleFrameDiffDetector.reset();
+        subtitleSessionManager.beginOrResumeLiveSession(System.currentTimeMillis());
+
+        mainHandler.post(() -> {
+            if (isDestroyed) {
+                return;
+            }
+            if (translationOverlayView != null) {
+                translationOverlayView.dismiss();
+            }
+            ensureSubtitleOverlaysAttached(new Rect(pinnedRect));
+        });
+
+        mainHandler.removeCallbacks(subtitlePollRunnable);
+        mainHandler.post(subtitlePollRunnable);
+
+        updateForegroundNotification(buildStatusText());
+        notifyStateChanged();
+    }
+
+    /**
+     * Tạm dừng hoặc tiếp tục quét vùng phụ đề đang ghim mà không mất khung đã chọn.
+     */
+    public void toggleSubtitlePauseResume() {
+        if (!isSubtitleModeActive) {
+            return;
+        }
+        isSubtitlePaused = !isSubtitlePaused;
+        if (!isSubtitlePaused) {
+            subtitleFrameDiffDetector.reset();
+            subtitleSessionManager.resetCurrentLiveLine();
+        }
+        mainHandler.post(() -> {
+            if (subtitleBarOverlayView != null) {
+                subtitleBarOverlayView.updatePausedState(isSubtitlePaused);
+            }
+            if (pinnedRegionFrameView != null) {
+                pinnedRegionFrameView.setPaused(isSubtitlePaused);
+            }
+        });
+        updateForegroundNotification(buildStatusText());
+        notifyStateChanged();
+    }
+
+    /**
+     * Dừng chế độ Phụ đề trực tiếp, gỡ khung ghim và thanh phụ đề nhưng vẫn giữ bản ghi Transcript của phiên.
+     */
+    public void stopSubtitleMode() {
+        boolean wasActive = isSubtitleModeActive;
+        isSubtitleModeActive = false;
+        isSubtitlePaused = false;
+        pausedForQuickSave = false;
+        pinnedSubtitleRect = null;
+        consecutiveEmptySubtitleFrames = 0;
+        mainHandler.removeCallbacks(subtitlePollRunnable);
+        if (subtitleFrameDiffDetector != null) {
+            subtitleFrameDiffDetector.reset();
+        }
+        mainHandler.post(this::dismissSubtitleOverlays);
+        if (wasActive) {
+            if (isProjectionActive()) {
+                updateForegroundNotification(buildStatusText());
+            }
+            notifyStateChanged();
+        }
+    }
+
+    /**
      * Dừng hoàn toàn dịch vụ và thu hồi {@link MediaProjection}.
      */
     public void stopServiceGracefully() {
         stopAutoTranslate();
+        stopSubtitleMode();
         dismissAllOverlayViews();
         if (screenCaptureManager != null) {
             screenCaptureManager.release();
@@ -875,13 +1101,221 @@ public class ScreenTranslateService extends Service {
     @NonNull
     private String buildStatusText() {
         String langPair = currentSourceLang + " -> " + currentTargetLang;
+        if (isSubtitleModeActive) {
+            return (isSubtitlePaused ? "Tạm dừng phụ đề (" : "Đang dịch phụ đề trực tiếp (")
+                    + langPair + ")";
+        }
         if (isAutoTranslating) {
             return "Đang tự động dịch (" + langPair + ")";
         }
         return "Sẵn sàng dịch màn hình (" + langPair + ")";
     }
 
-    // --- Điều phối giao diện Overlay (FloatingBubble, RegionSelect, TranslationOverlay, QuickSave) ---
+    // --- Luồng xử lý Phụ đề trực tiếp (0 nhấp nháy + Gộp dòng đọc + Khử nhiễu/trùng lặp + Cache LRU) ---
+
+    private void captureAndTranslateSubtitleTick() {
+        Rect rectSnapshot = pinnedSubtitleRect != null ? new Rect(pinnedSubtitleRect) : null;
+        if (isDestroyed || !isSubtitleModeActive || rectSnapshot == null || !isProjectionActive()) {
+            return;
+        }
+        if (!isProcessing.compareAndSet(false, true)) {
+            return;
+        }
+
+        final String srcLang = currentSourceLang;
+        final String tgtLang = currentTargetLang;
+
+        boolean hideBubble = floatingBubbleController != null
+                && floatingBubbleController.intersectsRegion(rectSnapshot);
+        boolean hideSubBar = subtitleBarOverlayView != null
+                && subtitleBarOverlayView.intersectsRegion(rectSnapshot);
+
+        if (!hideBubble && !hideSubBar) {
+            // Nhánh 0 nhấp nháy: cả nút nổi lẫn thanh phụ đề đều nằm ngoài vùng ghim -> chụp tức thì 0ms!
+            executeSubtitleCapture(rectSnapshot, srcLang, tgtLang, false, false);
+        } else {
+            if (hideBubble && floatingBubbleController != null) {
+                floatingBubbleController.setTemporarilyHidden(true);
+            }
+            if (hideSubBar && subtitleBarOverlayView != null) {
+                subtitleBarOverlayView.setTemporarilyHidden(true);
+            }
+            mainHandler.postDelayed(() -> {
+                if (isDestroyed || !isSubtitleModeActive || !isProjectionActive()) {
+                    restoreOverlappingSubtitleViews(hideBubble, hideSubBar);
+                    isProcessing.set(false);
+                    return;
+                }
+                executeSubtitleCapture(rectSnapshot, srcLang, tgtLang, hideBubble, hideSubBar);
+            }, 60L);
+        }
+    }
+
+    private void executeSubtitleCapture(@NonNull Rect rectSnapshot,
+                                        @NonNull String srcLang,
+                                        @NonNull String tgtLang,
+                                        boolean hiddenBubble,
+                                        boolean hiddenSubBar) {
+        screenCaptureManager.captureRegion(rectSnapshot, new ScreenCaptureManager.CaptureCallback() {
+            @Override
+            public void onCaptured(@NonNull Bitmap bitmap, @NonNull Rect appliedRect) {
+                restoreOverlappingSubtitleViews(hiddenBubble, hiddenSubBar);
+                if (isDestroyed || !isSubtitleModeActive) {
+                    recycleSafely(bitmap);
+                    isProcessing.set(false);
+                    return;
+                }
+                if (diffExecutor == null || diffExecutor.isShutdown()) {
+                    recycleSafely(bitmap);
+                    isProcessing.set(false);
+                    return;
+                }
+                diffExecutor.execute(() -> {
+                    if (isDestroyed || !isSubtitleModeActive) {
+                        recycleSafely(bitmap);
+                        isProcessing.set(false);
+                        return;
+                    }
+                    if (!subtitleFrameDiffDetector.hasFrameChanged(bitmap)) {
+                        recycleSafely(bitmap);
+                        isProcessing.set(false);
+                        return;
+                    }
+                    mainHandler.post(() -> {
+                        if (isDestroyed || !isSubtitleModeActive) {
+                            recycleSafely(bitmap);
+                            isProcessing.set(false);
+                            return;
+                        }
+                        processSubtitleBitmapWithOcr(bitmap, srcLang, tgtLang);
+                    });
+                });
+            }
+
+            @Override
+            public void onError(@NonNull Exception e) {
+                restoreOverlappingSubtitleViews(hiddenBubble, hiddenSubBar);
+                isProcessing.set(false);
+            }
+        });
+    }
+
+    private void restoreOverlappingSubtitleViews(boolean hiddenBubble, boolean hiddenSubBar) {
+        if (!hiddenBubble && !hiddenSubBar) {
+            return;
+        }
+        mainHandler.post(() -> {
+            if (hiddenBubble && floatingBubbleController != null) {
+                floatingBubbleController.setTemporarilyHidden(false);
+            }
+            if (hiddenSubBar && subtitleBarOverlayView != null) {
+                subtitleBarOverlayView.setTemporarilyHidden(false);
+            }
+        });
+    }
+
+    private void processSubtitleBitmapWithOcr(@NonNull Bitmap bitmap,
+                                              @NonNull String srcLang,
+                                              @NonNull String tgtLang) {
+        ocrManager.recognizeText(bitmap, srcLang, new MlKitOcrManager.OcrCallback() {
+            @Override
+            public void onSuccess(@NonNull List<MlKitOcrManager.OcrBlock> blocks,
+                                  @NonNull String fullText) {
+                recycleSafely(bitmap);
+                if (isDestroyed || !isSubtitleModeActive) {
+                    isProcessing.set(false);
+                    return;
+                }
+
+                String mergedSentence = SubtitleSessionManager.mergeBlocksIntoSubtitleSentence(blocks, srcLang);
+                if (SubtitleSessionManager.isNoiseOnly(mergedSentence)) {
+                    consecutiveEmptySubtitleFrames++;
+                    if (consecutiveEmptySubtitleFrames >= 2) {
+                        subtitleSessionManager.resetCurrentLiveLine();
+                    }
+                    isProcessing.set(false);
+                    return;
+                }
+
+                consecutiveEmptySubtitleFrames = 0;
+                if (!subtitleSessionManager.shouldTranslateCandidate(mergedSentence)) {
+                    // Hình nền video chuyển động nhưng câu phụ đề chưa đổi -> bỏ qua không dịch lặp
+                    isProcessing.set(false);
+                    return;
+                }
+
+                subtitleSessionManager.markLiveOriginal(mergedSentence);
+
+                String cachedTranslation = subtitleSessionManager.getCachedTranslation(
+                        srcLang, tgtLang, mergedSentence);
+                if (cachedTranslation != null) {
+                    isProcessing.set(false);
+                    deliverLiveSubtitleLine(mergedSentence, cachedTranslation, srcLang, tgtLang);
+                    return;
+                }
+
+                translateManager.translateText(
+                        mergedSentence,
+                        srcLang,
+                        tgtLang,
+                        new WordTranslateContract.TranslateCallback() {
+                            @Override
+                            public void onSuccess(@NonNull String translatedText) {
+                                isProcessing.set(false);
+                                if (isDestroyed || !isSubtitleModeActive) {
+                                    return;
+                                }
+                                subtitleSessionManager.putCachedTranslation(
+                                        srcLang, tgtLang, mergedSentence, translatedText);
+                                deliverLiveSubtitleLine(mergedSentence, translatedText, srcLang, tgtLang);
+                            }
+
+                            @Override
+                            public void onError(@NonNull Exception e) {
+                                isProcessing.set(false);
+                                notifyError(e);
+                            }
+                        }
+                );
+            }
+
+            @Override
+            public void onError(@NonNull Exception e) {
+                recycleSafely(bitmap);
+                isProcessing.set(false);
+            }
+        });
+    }
+
+    private void deliverLiveSubtitleLine(@NonNull String originalText,
+                                         @NonNull String translatedText,
+                                         @NonNull String srcLang,
+                                         @NonNull String tgtLang) {
+        boolean isNewTranscriptRow = subtitleSessionManager.recordSubtitle(
+                originalText,
+                translatedText,
+                srcLang,
+                tgtLang,
+                System.currentTimeMillis()
+        );
+        int totalEntries = subtitleSessionManager.getEntryCount();
+
+        if (isNewTranscriptRow) {
+            logSingleSentenceToHistory(originalText, translatedText, srcLang, tgtLang);
+        }
+
+        mainHandler.post(() -> {
+            if (isDestroyed || !isSubtitleModeActive) {
+                return;
+            }
+            if (subtitleBarOverlayView != null) {
+                subtitleBarOverlayView.updateSubtitle(originalText, translatedText);
+                subtitleBarOverlayView.updateTranscriptCount(totalEntries);
+            }
+        });
+    }
+
+    // --- Điều phối giao diện Overlay (FloatingBubble, RegionSelect, TranslationOverlay, SubtitleBar, QuickSave) ---
 
     private void ensureOverlayViewsVisible() {
         if (!PermissionHelper.hasOverlayPermission(this)) {
@@ -913,12 +1347,27 @@ public class ScreenTranslateService extends Service {
                         new FloatingBubbleController.BubbleActionListener() {
                             @Override
                             public void onCaptureFullScreen() {
+                                if (isSubtitleModeActive) {
+                                    stopSubtitleMode();
+                                }
                                 captureAndTranslate(null);
                             }
 
                             @Override
                             public void onStartRegionSelect() {
+                                if (isSubtitleModeActive) {
+                                    stopSubtitleMode();
+                                }
                                 openRegionSelector();
+                            }
+
+                            @Override
+                            public void onToggleSubtitleMode() {
+                                if (isSubtitleModeActive) {
+                                    stopSubtitleMode();
+                                } else {
+                                    openSubtitleRegionSelector();
+                                }
                             }
 
                             @Override
@@ -946,7 +1395,158 @@ public class ScreenTranslateService extends Service {
             }
             floatingBubbleController.show();
             floatingBubbleController.updateAutoState(isAutoTranslating);
+            floatingBubbleController.updateSubtitleState(isSubtitleModeActive);
         });
+    }
+
+    public void openSubtitleRegionSelector() {
+        if (!PermissionHelper.hasOverlayPermission(this) || !isProjectionActive()) {
+            return;
+        }
+        mainHandler.post(() -> {
+            if (isDestroyed || activeRegionOverlay != null) {
+                return;
+            }
+            // Tạm dừng vòng lặp phụ đề cũ (nếu đang chọn lại vùng mới)
+            boolean wasSubtitleRunning = isSubtitleModeActive;
+            if (wasSubtitleRunning) {
+                pausedForQuickSave = true;
+            }
+            if (translationOverlayView != null) {
+                translationOverlayView.dismiss();
+            }
+            if (floatingBubbleController != null) {
+                floatingBubbleController.setTemporarilyHidden(true);
+            }
+            if (subtitleBarOverlayView != null) {
+                subtitleBarOverlayView.setTemporarilyHidden(true);
+            }
+            if (pinnedRegionFrameView != null) {
+                pinnedRegionFrameView.dismiss();
+            }
+
+            activeRegionOverlay = RegionSelectOverlayView.show(
+                    this,
+                    R.string.overlay_subtitle_region_hint,
+                    new RegionSelectOverlayView.OnRegionSelectedListener() {
+                        @Override
+                        public void onRegionSelected(@NonNull Rect screenRect) {
+                            activeRegionOverlay = null;
+                            pausedForQuickSave = false;
+                            restoreBubbleVisibility();
+                            if (subtitleBarOverlayView != null) {
+                                subtitleBarOverlayView.setTemporarilyHidden(false);
+                            }
+                            startSubtitleMode(screenRect);
+                        }
+
+                        @Override
+                        public void onCancelled() {
+                            activeRegionOverlay = null;
+                            pausedForQuickSave = false;
+                            restoreBubbleVisibility();
+                            if (wasSubtitleRunning && pinnedSubtitleRect != null) {
+                                if (pinnedRegionFrameView != null) {
+                                    pinnedRegionFrameView.showOrUpdate(pinnedSubtitleRect, isSubtitlePaused);
+                                }
+                                if (subtitleBarOverlayView != null) {
+                                    subtitleBarOverlayView.setTemporarilyHidden(false);
+                                }
+                            }
+                        }
+                    }
+            );
+        });
+    }
+
+    private void ensureSubtitleOverlaysAttached(@NonNull Rect pinnedRect) {
+        if (!PermissionHelper.hasOverlayPermission(this)) {
+            return;
+        }
+        if (pinnedRegionFrameView == null) {
+            pinnedRegionFrameView = new PinnedRegionFrameOverlayView(this);
+        }
+        pinnedRegionFrameView.showOrUpdate(pinnedRect, isSubtitlePaused);
+
+        if (subtitleBarOverlayView == null) {
+            subtitleBarOverlayView = new SubtitleBarOverlayView(
+                    this,
+                    new SubtitleBarOverlayView.ActionListener() {
+                        @Override
+                        public void onTogglePauseResume() {
+                            toggleSubtitlePauseResume();
+                        }
+
+                        @Override
+                        public void onRequestRepinRegion() {
+                            openSubtitleRegionSelector();
+                        }
+
+                        @Override
+                        public void onOpenTranscript() {
+                            openTranscriptScreenFromOverlay();
+                        }
+
+                        @Override
+                        public void onSubtitleClicked(@NonNull String originalText) {
+                            openQuickSaveForLiveSubtitle(originalText);
+                        }
+
+                        @Override
+                        public void onCloseSubtitleMode() {
+                            stopSubtitleMode();
+                        }
+                    }
+            );
+        }
+        subtitleBarOverlayView.showNearRegion(
+                pinnedRect,
+                currentSourceLang,
+                currentTargetLang,
+                subtitleSessionManager.getEntryCount()
+        );
+    }
+
+    private void dismissSubtitleOverlays() {
+        if (pinnedRegionFrameView != null) {
+            pinnedRegionFrameView.dismiss();
+            pinnedRegionFrameView = null;
+        }
+        if (subtitleBarOverlayView != null) {
+            subtitleBarOverlayView.dismiss();
+            subtitleBarOverlayView = null;
+        }
+    }
+
+    private void openTranscriptScreenFromOverlay() {
+        // Tự tạm dừng quét khi người dùng chuyển sang đọc bảng Transcript để không quét nhầm chính màn hình app
+        if (isSubtitleModeActive && !isSubtitlePaused) {
+            toggleSubtitlePauseResume();
+        }
+        Intent intent = new Intent(this, SubtitleTranscriptActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        startActivity(intent);
+    }
+
+    private void openQuickSaveForLiveSubtitle(@NonNull String originalSentence) {
+        if (!PermissionHelper.hasOverlayPermission(this)) {
+            return;
+        }
+        if (activeQuickSaveDialog != null) {
+            activeQuickSaveDialog.dismiss();
+            activeQuickSaveDialog = null;
+        }
+        pausedForQuickSave = true;
+        activeQuickSaveDialog = QuickSaveWordDialogView.showAsOverlay(
+                this,
+                originalSentence,
+                currentSourceLang,
+                currentTargetLang,
+                () -> {
+                    activeQuickSaveDialog = null;
+                    pausedForQuickSave = false;
+                }
+        );
     }
 
     private void openRegionSelector() {
@@ -1027,6 +1627,7 @@ public class ScreenTranslateService extends Service {
                 RegionSelectOverlayView.detachSafely(wm, activeRegionOverlay);
                 activeRegionOverlay = null;
             }
+            dismissSubtitleOverlays();
             if (translationOverlayView != null) {
                 translationOverlayView.dismiss();
                 translationOverlayView = null;
@@ -1053,13 +1654,25 @@ public class ScreenTranslateService extends Service {
             srcBuilder.append(block.getOriginalText());
             dstBuilder.append(block.getTranslatedText());
         }
+        logSingleSentenceToHistory(
+                srcBuilder.toString(),
+                dstBuilder.toString(),
+                result.getSourceLang(),
+                result.getTargetLang()
+        );
+    }
+
+    private void logSingleSentenceToHistory(@NonNull String sourceText,
+                                            @NonNull String translatedText,
+                                            @NonNull String sourceLang,
+                                            @NonNull String targetLang) {
         try {
             VocabSaveContract contract = DictionaryModule.getInstance(this).getVocabSaveContract();
             contract.logTranslationHistory(new VocabSaveContract.TranslationLogRequest(
-                    srcBuilder.toString(),
-                    dstBuilder.toString(),
-                    result.getSourceLang(),
-                    result.getTargetLang()
+                    sourceText,
+                    translatedText,
+                    sourceLang,
+                    targetLang
             ));
         } catch (Exception ignored) {
             // Không làm gián đoạn luồng hiển thị bản dịch nếu ghi lịch sử gặp lỗi
@@ -1069,12 +1682,16 @@ public class ScreenTranslateService extends Service {
     private void notifyStateChanged() {
         boolean projectionActive = isProjectionActive();
         boolean autoActive = isAutoTranslating;
+        boolean subActive = isSubtitleModeActive;
+        boolean subPaused = isSubtitlePaused;
         mainHandler.post(() -> {
             if (floatingBubbleController != null) {
                 floatingBubbleController.updateAutoState(autoActive);
+                floatingBubbleController.updateSubtitleState(subActive);
             }
             for (ServiceListener listener : listeners) {
                 listener.onServiceStateChanged(projectionActive, autoActive);
+                listener.onSubtitleModeStateChanged(subActive, subPaused);
             }
         });
     }
@@ -1124,6 +1741,7 @@ public class ScreenTranslateService extends Service {
     public void onDestroy() {
         isDestroyed = true;
         isAutoTranslating = false;
+        isSubtitleModeActive = false;
         dismissAllOverlayViews();
         mainHandler.removeCallbacksAndMessages(null);
 
@@ -1132,6 +1750,9 @@ public class ScreenTranslateService extends Service {
         }
         if (frameDiffDetector != null) {
             frameDiffDetector.reset();
+        }
+        if (subtitleFrameDiffDetector != null) {
+            subtitleFrameDiffDetector.reset();
         }
         if (ocrManager != null) {
             ocrManager.close();
