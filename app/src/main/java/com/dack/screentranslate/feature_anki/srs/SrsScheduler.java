@@ -93,16 +93,14 @@ public class SrsScheduler {
         card.setLastReviewedAt(now);
         card.setInterval(newInterval);
 
-        if (newInterval == 0) {
+        if (newInterval == 0 || previousStatus == CardStatus.NEW) {
             card.setStatus(CardStatus.RELEARNING);
             card.setDueDate(now);
             return card;
         }
 
         CardStatus nextStatus;
-        if (previousStatus == CardStatus.NEW) {
-            nextStatus = CardStatus.RELEARNING;
-        } else if (tier == ErrorSeverityTier.PERFECT || tier == ErrorSeverityTier.SLIGHT) {
+        if (tier == ErrorSeverityTier.PERFECT || tier == ErrorSeverityTier.SLIGHT) {
             nextStatus = CardStatus.REVIEW;
         } else {
             nextStatus = CardStatus.RELEARNING;

@@ -169,10 +169,13 @@ public class CardRepository {
                 continue;
             }
             if (isReviewedSince(card, startOfTodayMillis)) {
-                boolean isImmediateRetry = card.getStatus() == CardStatus.RELEARNING
-                        && card.getInterval() == 0
+                boolean isImmediateLearning = card.getStatus() == CardStatus.RELEARNING
                         && isDue(card, now);
-                if (!isImmediateRetry) {
+                if (isImmediateLearning) {
+                    if (card.getInterval() > 0) {
+                        newStartedTodayCount++;
+                    }
+                } else {
                     reviewedTodayCount++;
                     if (card.getStatus() == CardStatus.RELEARNING && card.getInterval() > 0) {
                         newStartedTodayCount++;
@@ -185,7 +188,7 @@ public class CardRepository {
 
             CardStatus status = card.getStatus();
             if (status == CardStatus.RELEARNING && isDue(card, now)) {
-                if (card.getInterval() == 0) {
+                if (card.getInterval() == 0 || isReviewedSince(card, startOfTodayMillis)) {
                     immediateRelearning.add(card);
                 } else {
                     scheduledRelearningDue.add(card);

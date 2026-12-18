@@ -97,6 +97,11 @@ public class TypedAnswerSrsTest {
         assertEquals(CardStatus.RELEARNING, newCard.getStatus());
         assertEquals(Difficulty.MEDIUM, newCard.getDifficulty());
         assertEquals(3, newCard.getInterval());
+        assertEquals(newCard.getLastReviewedAt(), newCard.getDueDate());
+
+        scheduler.applyCombinedReview(newCard, skipped, Difficulty.MEDIUM);
+        assertEquals(CardStatus.REVIEW, newCard.getStatus());
+        assertTrue(newCard.getDueDate().compareTo(newCard.getLastReviewedAt()) > 0);
     }
 
     @Test

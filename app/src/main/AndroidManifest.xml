@@ -51,6 +51,22 @@
             android:exported="false" />
 
         <activity
+            android:name=".feature_anki.ui.deck.AnkiDecksActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".feature_anki.ui.card_manage.AnkiCardsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".feature_anki.ui.flag.AnkiFlagsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".feature_anki.ui.study.AnkiSettingsActivity"
+            android:exported="false" />
+
+        <activity
             android:name=".feature_overlay.subtitle.SubtitleTranscriptActivity"
             android:exported="false"
             android:launchMode="singleTop" />
