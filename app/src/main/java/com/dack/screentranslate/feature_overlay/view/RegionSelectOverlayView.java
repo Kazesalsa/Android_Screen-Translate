@@ -71,6 +71,9 @@ public class RegionSelectOverlayView extends View {
         textPaint.setTextSize(13.5f * scaledDensity);
         textPaint.setFakeBoldText(true);
         textPaint.setTextAlign(Paint.Align.CENTER);
+
+        setFocusable(true);
+        setFocusableInTouchMode(true);
     }
 
     /**
@@ -91,14 +94,24 @@ public class RegionSelectOverlayView extends View {
         view.hintStringResId = customHintResId;
 
         view.listener = new OnRegionSelectedListener() {
+            private boolean finished = false;
+
             @Override
             public void onRegionSelected(@NonNull Rect screenRect) {
+                if (finished) {
+                    return;
+                }
+                finished = true;
                 detachSafely(wm, view);
                 listener.onRegionSelected(screenRect);
             }
 
             @Override
             public void onCancelled() {
+                if (finished) {
+                    return;
+                }
+                finished = true;
                 detachSafely(wm, view);
                 listener.onCancelled();
             }
@@ -109,14 +122,48 @@ public class RegionSelectOverlayView extends View {
                     WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
                     PixelFormat.TRANSLUCENT
             );
             params.gravity = Gravity.TOP | Gravity.START;
-            wm.addView(view, params);
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+                params.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS;
+            } else if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+                params.layoutInDisplayCutoutMode =
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            }
+            try {
+                wm.addView(view, params);
+                view.requestFocus();
+            } catch (RuntimeException ignored) {
+            }
         }
 
         return view;
+    }
+
+    /**
+     * Chủ động hủy chọn vùng và kích hoạt callback {@link OnRegionSelectedListener#onCancelled()}
+     * để khôi phục trạng thái nút nổi / thanh phụ đề.
+     */
+    public void cancel() {
+        isDragging = false;
+        if (listener != null) {
+            listener.onCancelled();
+        }
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(android.view.KeyEvent event) {
+        if (event != null && event.getKeyCode() == android.view.KeyEvent.KEYCODE_BACK) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                cancel();
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     public static void detachSafely(@Nullable WindowManager wm, @Nullable View view) {
@@ -173,15 +220,31 @@ public class RegionSelectOverlayView extends View {
 
     private void drawHintBanner(@NonNull Canvas canvas, int width) {
         float density = getResources().getDisplayMetrics().density;
+        float scaledDensity = getResources().getDisplayMetrics().scaledDensity;
         String hint = getContext().getString(hintStringResId);
-        float marginH = 16f * density;
+        float marginH = 14f * density;
         float bannerTop = 52f * density;
         float bannerHeight = 44f * density;
         float radius = 12f * density;
+        float maxTextWidth = Math.max(80f * density, width - marginH * 2f - 20f * density);
+
+        float textSizePx = 13.5f * scaledDensity;
+        textPaint.setTextSize(textSizePx);
+        while (textPaint.measureText(hint) > maxTextWidth && textSizePx > 10.5f * scaledDensity) {
+            textSizePx -= 0.5f * scaledDensity;
+            textPaint.setTextSize(textSizePx);
+        }
+        CharSequence fitted = android.text.TextUtils.ellipsize(
+                hint,
+                new android.text.TextPaint(textPaint),
+                maxTextWidth,
+                android.text.TextUtils.TruncateAt.END
+        );
+
         canvas.drawRoundRect(marginH, bannerTop, width - marginH, bannerTop + bannerHeight, radius, radius, hintBgPaint);
         Paint.FontMetrics fm = textPaint.getFontMetrics();
         float textCenterY = bannerTop + bannerHeight / 2f - (fm.ascent + fm.descent) / 2f;
-        canvas.drawText(hint, width / 2f, textCenterY, textPaint);
+        canvas.drawText(fitted.toString(), width / 2f, textCenterY, textPaint);
     }
 
     @Override

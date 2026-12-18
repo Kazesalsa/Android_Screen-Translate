@@ -134,6 +134,11 @@ public final class PermissionHelper {
         if (manager == null) {
             return null;
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            return manager.createScreenCaptureIntent(
+                    android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay()
+            );
+        }
         return manager.createScreenCaptureIntent();
     }
 

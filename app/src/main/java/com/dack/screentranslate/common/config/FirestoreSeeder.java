@@ -33,9 +33,20 @@ public final class FirestoreSeeder {
     }
 
     public static void seedSampleData(@Nullable SeedCallback callback) {
-        FirebaseConfig config = FirebaseConfig.getInstance();
-        FirebaseFirestore db = config.getFirestore();
-        WriteBatch batch = db.batch();
+        final FirebaseConfig config;
+        final FirebaseFirestore db;
+        final WriteBatch batch;
+        try {
+            config = FirebaseConfig.getInstance();
+            db = config.getFirestore();
+            batch = db.batch();
+        } catch (Exception e) {
+            Log.w(TAG, "Firebase is not configured; skipping sample seed.", e);
+            if (callback != null) {
+                callback.onError(e);
+            }
+            return;
+        }
         Timestamp now = Timestamp.now();
 
         String userId = "demo_user_001";

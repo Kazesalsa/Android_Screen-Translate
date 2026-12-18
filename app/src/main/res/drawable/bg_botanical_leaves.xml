@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="170dp"
+    android:height="130dp"
+    android:viewportWidth="170"
+    android:viewportHeight="130">
+
+    <!-- Nhánh lá cây lớn mềm mại ở góc dưới bên phải (cây xanh ẩn) -->
+    <path
+        android:fillColor="@color/botanical_watermark"
+        android:pathData="M168,128 C132,126 102,102 92,66 C126,64 156,88 168,128 Z" />
+
+    <!-- Gân lá mảnh tinh tế -->
+    <path
+        android:pathData="M96,70 C122,86 144,104 164,126"
+        android:strokeColor="@color/botanical_watermark_deep"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.5" />
+
+    <!-- Nhánh lá thứ hai vươn nhẹ lên phía trên -->
+    <path
+        android:fillColor="@color/botanical_watermark_deep"
+        android:pathData="M166,92 C142,84 128,62 132,34 C154,44 168,66 166,92 Z" />
+
+    <!-- Chiếc lá non nhỏ vươn sang ngang -->
+    <path
+        android:fillColor="@color/botanical_watermark"
+        android:pathData="M126,126 C100,128 76,116 62,96 C88,92 112,104 126,126 Z" />
+
+    <!-- Hai mầm lá tròn nhỏ tạo chiều sâu tự nhiên -->
+    <path
+        android:fillColor="@color/botanical_watermark"
+        android:pathData="M112,46 C104,42 100,32 104,24 C112,28 116,38 112,46 Z" />
+    <path
+        android:fillColor="@color/botanical_watermark_deep"
+        android:pathData="M78,76 C70,74 64,66 66,58 C74,60 80,68 78,76 Z" />
+</vector>

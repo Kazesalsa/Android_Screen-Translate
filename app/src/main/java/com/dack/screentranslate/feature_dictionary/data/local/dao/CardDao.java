@@ -41,16 +41,24 @@ public interface CardDao {
     @Query("SELECT * FROM cards WHERE note_id = :noteId AND card_type = :cardType AND sync_status != 2 LIMIT 1")
     CardEntity findByNoteIdAndCardTypeSync(@NonNull String noteId, @NonNull String cardType);
 
-    @Query("UPDATE cards SET deck_id = :newDeckId, sync_status = :syncStatus WHERE note_id = :noteId AND sync_status != 2")
+    @Query("UPDATE cards SET deck_id = :newDeckId, "
+            + "sync_status = CASE WHEN sync_status = 3 THEN 3 ELSE :syncStatus END "
+            + "WHERE note_id = :noteId AND sync_status != 2")
     void updateDeckIdByNoteId(@NonNull String noteId, @NonNull String newDeckId, int syncStatus);
 
-    @Query("UPDATE cards SET deck_id = :newDeckId, sync_status = :syncStatus WHERE note_id IN (:noteIds) AND sync_status != 2")
+    @Query("UPDATE cards SET deck_id = :newDeckId, "
+            + "sync_status = CASE WHEN sync_status = 3 THEN 3 ELSE :syncStatus END "
+            + "WHERE note_id IN (:noteIds) AND sync_status != 2")
     void updateDeckIdByNoteIds(@NonNull List<String> noteIds, @NonNull String newDeckId, int syncStatus);
 
-    @Query("UPDATE cards SET flag_id = :flagId, sync_status = :syncStatus WHERE note_id = :noteId AND sync_status != 2")
+    @Query("UPDATE cards SET flag_id = :flagId, "
+            + "sync_status = CASE WHEN sync_status = 3 THEN 3 ELSE :syncStatus END "
+            + "WHERE note_id = :noteId AND sync_status != 2")
     void updateFlagByNoteId(@NonNull String noteId, @Nullable String flagId, int syncStatus);
 
-    @Query("UPDATE cards SET is_suspended = :isSuspended, sync_status = :syncStatus WHERE note_id = :noteId AND sync_status != 2")
+    @Query("UPDATE cards SET is_suspended = :isSuspended, "
+            + "sync_status = CASE WHEN sync_status = 3 THEN 3 ELSE :syncStatus END "
+            + "WHERE note_id = :noteId AND sync_status != 2")
     void updateSuspendedByNoteId(@NonNull String noteId, boolean isSuspended, int syncStatus);
 
     @Query("UPDATE cards SET sync_status = 2 WHERE id = :cardId")

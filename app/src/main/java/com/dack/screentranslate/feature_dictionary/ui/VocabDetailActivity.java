@@ -145,7 +145,7 @@ public class VocabDetailActivity extends AppCompatActivity {
                 }
                 if (position >= 0 && position < decks.size() && decks.get(position).getDeck() != null) {
                     String targetDeckId = decks.get(position).getDeck().getId();
-                    if (!targetDeckId.equals(currentDetail.getNote().getDeckId())) {
+                    if (targetDeckId != null && !targetDeckId.equals(currentDetail.getNote().getDeckId())) {
                         viewModel.moveToDeck(targetDeckId);
                     }
                 }
@@ -185,8 +185,10 @@ public class VocabDetailActivity extends AppCompatActivity {
                 }
             }
             suppressUiCallbacks = true;
-            spinnerDeck.setAdapter(new ArrayAdapter<>(
-                    this, android.R.layout.simple_spinner_dropdown_item, names));
+            ArrayAdapter<String> deckAdapter = new ArrayAdapter<>(
+                    this, R.layout.common_item_spinner_selected, names);
+            deckAdapter.setDropDownViewResource(R.layout.common_item_spinner_dropdown);
+            spinnerDeck.setAdapter(deckAdapter);
             syncSelectedDeckSpinner();
             suppressUiCallbacks = false;
         });

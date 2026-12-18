@@ -2,11 +2,9 @@ package com.dack.screentranslate.feature_anki.worker;
 
 import android.content.Context;
 
-import androidx.work.Constraints;
 import androidx.work.Data;
 import androidx.work.ExistingPeriodicWorkPolicy;
 import androidx.work.ExistingWorkPolicy;
-import androidx.work.NetworkType;
 import androidx.work.OneTimeWorkRequest;
 import androidx.work.PeriodicWorkRequest;
 import androidx.work.WorkManager;
@@ -14,6 +12,10 @@ import androidx.work.WorkManager;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
+/**
+ * Lập lịch nhắc ôn tập Anki định kỳ hỗ trợ cả Offline (Room DB) lẫn Online (Firestore),
+ * không ép buộc kết nối mạng để người dùng chế độ Offline vẫn nhận đủ thông báo nhắc học.
+ */
 public class StudyReminderScheduler {
 
     public static final String UNIQUE_PERIODIC_WORK_NAME = "anki_periodic_study_reminder";
@@ -30,16 +32,11 @@ public class StudyReminderScheduler {
     public UUID schedulePeriodicReminder(Context context, String userId, long repeatIntervalHours) {
         long safeIntervalHours = Math.max(1L, repeatIntervalHours);
 
-        Constraints constraints = new Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build();
-
         PeriodicWorkRequest request = new PeriodicWorkRequest.Builder(
                 StudyReminderWorker.class,
                 safeIntervalHours,
                 TimeUnit.HOURS
         )
-                .setConstraints(constraints)
                 .setInputData(buildInputData(userId))
                 .build();
 

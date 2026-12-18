@@ -14,6 +14,9 @@ public final class SyncStatus {
     /** Bản ghi đã đánh dấu xóa cục bộ, đang chờ xóa trên Cloud Firestore. */
     public static final int PENDING_DELETE = 2;
 
+    /** Thẻ Anki vừa được ôn tập SRS khi Offline, cần đẩy đầy đủ các trường SRS lên Cloud Firestore. */
+    public static final int PENDING_SRS_REVIEW = 3;
+
     private SyncStatus() {
         // Ngăn khởi tạo instance
     }

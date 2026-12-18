@@ -52,6 +52,29 @@ public class SubscriptionManagerTest {
     }
 
     @Test
+    public void computeNextExpiresAtMillis_preservesLifetimeAndStacksActiveTimedPlans() {
+        long now = 1_700_000_000_000L;
+        long thirtyDaysMs = 30L * 24L * 60L * 60L * 1000L;
+
+        // Free user purchasing 30-day plan -> now + 30 days
+        assertEquals(now + thirtyDaysMs,
+                SubscriptionManager.computeNextExpiresAtMillis(false, 0L, now, 30));
+
+        // Active timed Pro user renewing 30 days -> stacks onto existing future expiry
+        long futureExpiry = now + 10_000_000L;
+        assertEquals(futureExpiry + thirtyDaysMs,
+                SubscriptionManager.computeNextExpiresAtMillis(true, futureExpiry, now, 30));
+
+        // Active lifetime Pro user (expiresAt == 0L) purchasing/testing 30-day plan -> stays 0L (lifetime)!
+        assertEquals(0L,
+                SubscriptionManager.computeNextExpiresAtMillis(true, 0L, now, 30));
+
+        // Purchasing lifetime plan (durationDays <= 0) -> 0L
+        assertEquals(0L,
+                SubscriptionManager.computeNextExpiresAtMillis(false, 0L, now, 0));
+    }
+
+    @Test
     public void payOsSignature_matchesStandardHmacSha256() throws Exception {
         String signature = PayOsPaymentService.createSignature(
                 2000,

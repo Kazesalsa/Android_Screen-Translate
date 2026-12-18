@@ -20,7 +20,11 @@ public class UiHelpersTest {
         assertEquals(Locale.CHINESE, TtsLocaleHelper.resolveBestLocale("你好世界", "zh"));
         assertEquals(Locale.JAPANESE, TtsLocaleHelper.resolveBestLocale("勉強", "ja"));
         assertEquals("vi", TtsLocaleHelper.resolveBestLocale("Xin chào tiếng Việt", "en").getLanguage());
+        assertEquals("vi", TtsLocaleHelper.resolveBestLocale("Học từ vựng mỗi ngày", "fr").getLanguage());
         assertEquals(Locale.FRENCH, TtsLocaleHelper.resolveBestLocale("Bonjour", "fr"));
+        assertEquals(Locale.FRENCH, TtsLocaleHelper.resolveBestLocale("Bonjour à tous, café résumé", "fr"));
+        assertEquals("es", TtsLocaleHelper.resolveBestLocale("Hola, ¿cómo estás?", "es").getLanguage());
+        assertEquals(Locale.GERMAN, TtsLocaleHelper.resolveBestLocale("Schöne Grüße für dich", "de"));
         assertEquals(Locale.US, TtsLocaleHelper.resolveBestLocale("Resilience", "en"));
     }
 

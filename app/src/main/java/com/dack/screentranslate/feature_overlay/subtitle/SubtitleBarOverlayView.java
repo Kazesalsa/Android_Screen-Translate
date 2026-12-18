@@ -254,8 +254,30 @@ public class SubtitleBarOverlayView {
         attachDragHandler(rootView.findViewById(R.id.layoutSubHeaderDrag));
 
         if (windowManager != null) {
-            windowManager.addView(rootView, layoutParams);
-            isShowing = true;
+            try {
+                windowManager.addView(rootView, layoutParams);
+                isShowing = true;
+            } catch (RuntimeException ignored) {
+            }
+        }
+    }
+
+    public void clampToCurrentDisplay() {
+        if (!isShowing || rootView == null || layoutParams == null || windowManager == null) {
+            return;
+        }
+        DisplayMetrics dm = themedContext.getResources().getDisplayMetrics();
+        int marginH = dpToPx(dm, 14);
+        layoutParams.width = Math.min(dpToPx(dm, 560), Math.max(dpToPx(dm, 260), dm.widthPixels - marginH * 2));
+        int maxX = Math.max(0, dm.widthPixels - layoutParams.width);
+        int maxY = Math.max(dpToPx(dm, 24), dm.heightPixels - Math.max(dpToPx(dm, 96), rootView.getHeight()));
+        layoutParams.x = Math.max(0, Math.min(maxX, layoutParams.x));
+        layoutParams.y = Math.max(dpToPx(dm, 24), Math.min(maxY, layoutParams.y));
+        if (rootView.isAttachedToWindow()) {
+            try {
+                windowManager.updateViewLayout(rootView, layoutParams);
+            } catch (RuntimeException ignored) {
+            }
         }
     }
 

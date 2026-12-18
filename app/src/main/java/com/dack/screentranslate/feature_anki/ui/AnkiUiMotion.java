@@ -183,9 +183,7 @@ public final class AnkiUiMotion {
     }
 
     public static void animateCelebration(@Nullable View icon,
-                                          @Nullable View title,
-                                          @Nullable View desc,
-                                          @Nullable View button) {
+                                          @Nullable View... children) {
         if (icon != null) {
             icon.animate().cancel();
             icon.setScaleX(0.5f);
@@ -199,7 +197,7 @@ public final class AnkiUiMotion {
                     .setInterpolator(OVERSHOOT)
                     .start();
         }
-        animateStaggeredEntrance(title, desc, button);
+        animateStaggeredEntrance(children);
     }
 
     public static void enableSmoothLayoutTransition(@NonNull ViewGroup container) {

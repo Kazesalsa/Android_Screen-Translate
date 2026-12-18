@@ -31,5 +31,6 @@
 
     <string name="dict_quicksave_title">Tra &amp; lưu từ</string>
     <string name="dict_quicksave_tap_hint">Chọn từ:</string>
+    <string name="dict_label_select_deck">Lưu vào bộ thẻ:</string>
     <string name="dict_quicksave_save_btn">Lưu vào Anki</string>
 </resources>

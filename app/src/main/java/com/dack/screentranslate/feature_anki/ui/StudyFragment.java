@@ -26,6 +26,11 @@ import com.dack.screentranslate.common.utils.DataCallback;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.WindowInsetsHelper;
 import com.dack.screentranslate.feature_anki.AnkiBackendFacade;
+import com.dack.screentranslate.feature_anki.garden.GrowthStage;
+import com.dack.screentranslate.feature_anki.garden.StudyGardenActivity;
+import com.dack.screentranslate.feature_anki.garden.StudyGardenManager;
+import com.dack.screentranslate.feature_anki.garden.TreeArtworkView;
+import com.dack.screentranslate.feature_anki.garden.TreeSpecies;
 import com.dack.screentranslate.feature_anki.srs.DeckStudyStats;
 import com.dack.screentranslate.feature_anki.ui.card_manage.AnkiCardsActivity;
 import com.dack.screentranslate.feature_anki.ui.card_manage.AnkiNoteEditorDialog;
@@ -44,6 +49,13 @@ import java.util.Map;
 import java.util.Set;
 
 public class StudyFragment extends Fragment {
+
+    private TextView tvStreakCount;
+    private TreeArtworkView treeViewHero;
+    private TextView tvTreeName;
+    private TextView tvTreeStageBadge;
+    private ProgressBar progressTree;
+    private TextView tvTreeProgressText;
 
     private TextView tvNewCount;
     private TextView tvRelearnCount;
@@ -85,6 +97,13 @@ public class StudyFragment extends Fragment {
             WindowInsetsHelper.applyTopInset(topBar);
         }
 
+        tvStreakCount = view.findViewById(R.id.tvStudyStreakCount);
+        treeViewHero = view.findViewById(R.id.treeViewStudyHero);
+        tvTreeName = view.findViewById(R.id.tvStudyTreeName);
+        tvTreeStageBadge = view.findViewById(R.id.tvStudyTreeStageBadge);
+        progressTree = view.findViewById(R.id.progressStudyTree);
+        tvTreeProgressText = view.findViewById(R.id.tvStudyTreeProgressText);
+
         tvNewCount = view.findViewById(R.id.tvAnkiHubNewCount);
         tvRelearnCount = view.findViewById(R.id.tvAnkiHubRelearnCount);
         tvReviewCount = view.findViewById(R.id.tvAnkiHubReviewCount);
@@ -101,9 +120,20 @@ public class StudyFragment extends Fragment {
         tvTileFlagsBadge = view.findViewById(R.id.tvTileFlagsBadge);
         tvTileSettingsBadge = view.findViewById(R.id.tvTileSettingsBadge);
 
+        View.OnClickListener openGardenListener = v ->
+                startActivity(new Intent(requireContext(), StudyGardenActivity.class));
+        View cardGarden = view.findViewById(R.id.cardStudyGardenHero);
+        view.findViewById(R.id.layoutStudyStreakPill).setOnClickListener(openGardenListener);
+        cardGarden.setOnClickListener(openGardenListener);
+        treeViewHero.setOnClickListener(v -> {
+            treeViewHero.playWaterBurst();
+            startActivity(new Intent(requireContext(), StudyGardenActivity.class));
+        });
+
         View btnRefresh = view.findViewById(R.id.btnAnkiHubRefresh);
         btnRefresh.setOnClickListener(v -> {
             AnkiUiMotion.animateRefreshSpin(btnRefresh);
+            refreshGardenHeroUi();
             loadHubData();
         });
         view.findViewById(R.id.btnAnkiHubRetry).setOnClickListener(v -> loadHubData());
@@ -125,12 +155,14 @@ public class StudyFragment extends Fragment {
         btnQuickContinue.setOnClickListener(v -> launchQuickStudyAll());
 
         AnkiUiMotion.attachPressBounce(
-                btnQuickContinue, tileStudy, tileDecks, tileCards, tileQuickAdd, tileFlags, tileSettings
+                btnQuickContinue, cardGarden,
+                tileStudy, tileDecks, tileCards, tileQuickAdd, tileFlags, tileSettings
         );
         if (!hasAnimatedEntrance) {
             hasAnimatedEntrance = true;
             AnkiUiMotion.animateStaggeredEntrance(
                     view.findViewById(R.id.cardAnkiOverview),
+                    cardGarden,
                     view.findViewById(R.id.rowAnkiTiles1),
                     view.findViewById(R.id.rowAnkiTiles2),
                     view.findViewById(R.id.rowAnkiTiles3)
@@ -142,6 +174,7 @@ public class StudyFragment extends Fragment {
     public void onResume() {
         super.onResume();
         if (!isHidden()) {
+            refreshGardenHeroUi();
             loadHubData();
         }
     }
@@ -149,9 +182,31 @@ public class StudyFragment extends Fragment {
     @Override
     public void onHiddenChanged(boolean hidden) {
         super.onHiddenChanged(hidden);
-        if (!hidden && isAdded()) {
+        if (!hidden && isAdded() && getView() != null) {
+            refreshGardenHeroUi();
             loadHubData();
         }
+    }
+
+    private void refreshGardenHeroUi() {
+        if (!isAdded()) {
+            return;
+        }
+        StudyGardenManager garden = StudyGardenManager.getInstance(requireContext());
+        TreeSpecies active = garden.getActiveSpecies();
+        GrowthStage stage = garden.getSpeciesStage(active);
+        int speciesDrops = garden.getSpeciesDrops(active);
+        int targetDrops = active.getDropsToBloom();
+        int pct = garden.getSpeciesProgressPercent(active);
+
+        tvStreakCount.setText(String.valueOf(garden.getStreakDays()));
+        treeViewHero.setTreeState(active, stage, false);
+        tvTreeName.setText(active.getDisplayName());
+        tvTreeStageBadge.setText(stage.getVietnameseTitle());
+        progressTree.setProgress(pct);
+        tvTreeProgressText.setText(speciesDrops + " / " + targetDrops
+                + " giọt sương · Mở vườn cây (" + garden.getUnlockedSpeciesCount()
+                + "/" + TreeSpecies.values().length + ")");
     }
 
     private void loadHubData() {

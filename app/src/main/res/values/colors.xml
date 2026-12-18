@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Bảng màu chủ đạo Royal Indigo (#4F46E5) thống nhất toàn ứng dụng (Chế độ Sáng) -->
+    <!-- Bảng màu chủ đạo Royal Indigo (#4F46E5) & Emerald Botanical (Chế độ Sáng) -->
     <color name="brand_primary">#4F46E5</color>
     <color name="brand_on_primary">#FFFFFF</color>
     <color name="brand_primary_dark">#3730A3</color>
@@ -11,7 +11,7 @@
     <color name="brand_secondary_dark">#0F766E</color>
 
     <color name="brand_accent_pro">#D97706</color>
-    <color name="brand_accent_pro_dark">#B45309</color>
+    <color name="brand_accent_pro_dark">#92400E</color>
     <color name="brand_accent_pro_bg">#FEF3C7</color>
     <color name="brand_accent_pro_border">#FCD34D</color>
 
@@ -22,11 +22,12 @@
     <color name="status_danger">#DC2626</color>
     <color name="status_danger_bg">#FEE2E2</color>
 
-    <color name="surface_bg">#F8FAFC</color>
-    <color name="surface_subtle">#F1F5F9</color>
+    <color name="surface_bg">#F4F7FB</color>
+    <color name="surface_subtle">#EEF2F8</color>
     <color name="card_bg">#FFFFFF</color>
     <color name="border_subtle">#E2E8F0</color>
     <color name="divider_color">#E2E8F0</color>
+    <color name="translator_output_surface">#F3F5FF</color>
 
     <color name="text_primary">#0F172A</color>
     <color name="text_secondary">#475569</color>
@@ -34,4 +35,33 @@
 
     <color name="overlay_scrim">#99000000</color>
     <color name="overlay_box_bg">#E60F172A</color>
+
+    <!-- Khu vườn từ vựng (Study-to-Grow Botanical Gamification - Light Mode) -->
+    <color name="garden_hero_start">#ECFDF5</color>
+    <color name="garden_hero_end">#D1FAE5</color>
+    <color name="garden_ink_primary">#064E3B</color>
+    <color name="garden_ink_secondary">#047857</color>
+    <color name="garden_accent">#059669</color>
+    <color name="garden_accent_bright">#10B981</color>
+    <color name="garden_surface_soft">#ECFDF5</color>
+    <color name="garden_progress_track">#A7F3D0</color>
+
+    <!-- Chuỗi ngày học (Streak) & Giọt sương (Dew EXP) -->
+    <color name="streak_accent">#EA580C</color>
+    <color name="streak_ink">#9A3412</color>
+    <color name="streak_surface_soft">#FFF7ED</color>
+
+    <color name="dew_accent">#0284C7</color>
+    <color name="dew_ink">#075985</color>
+    <color name="dew_surface_soft">#E0F2FE</color>
+
+    <!-- Họa tiết lá cây ẩn & Linh vật Cú Mầm (Koto Owl-Sprout) -->
+    <color name="botanical_watermark">#1810B981</color>
+    <color name="botanical_watermark_deep">#220D9488</color>
+    <color name="botanical_leaf_bright">#10B981</color>
+    <color name="botanical_leaf_stem">#059669</color>
+    <color name="mascot_body">#4F46E5</color>
+    <color name="mascot_wing">#3730A3</color>
+    <color name="mascot_belly">#EEF2FF</color>
+    <color name="mascot_beak">#F59E0B</color>
 </resources>

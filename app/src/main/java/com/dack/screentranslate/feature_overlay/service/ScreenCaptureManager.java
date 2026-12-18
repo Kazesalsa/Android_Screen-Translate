@@ -264,6 +264,28 @@ public class ScreenCaptureManager {
     }
 
     /**
+     * Đồng bộ lại kích thước {@link VirtualDisplay} và {@link ImageReader} khi thiết bị xoay màn hình
+     * (đặc biệt cần thiết trên Android 8–13 nơi {@code onCapturedContentResize} chưa tự kích hoạt).
+     */
+    public void onDisplayChanged() {
+        synchronized (frameLock) {
+            if (!isRunning) {
+                return;
+            }
+            int oldW = captureWidth;
+            int oldH = captureHeight;
+            resolveScreenMetrics();
+            int newW = captureWidth;
+            int newH = captureHeight;
+            captureWidth = oldW;
+            captureHeight = oldH;
+            if (newW > 0 && newH > 0 && (newW != oldW || newH != oldH)) {
+                reconfigureCaptureSizeLocked(newW, newH);
+            }
+        }
+    }
+
+    /**
      * Chụp toàn bộ khung hình màn hình hiện tại thành {@link Bitmap}.
      */
     public void captureFullScreen(@NonNull CaptureCallback callback) {

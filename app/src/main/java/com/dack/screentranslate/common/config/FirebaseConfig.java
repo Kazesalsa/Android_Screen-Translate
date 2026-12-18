@@ -1,9 +1,12 @@
 package com.dack.screentranslate.common.config;
 
+import android.content.Context;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
+import com.google.firebase.FirebaseApp;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.FirebaseFirestore;
@@ -13,7 +16,7 @@ import com.google.firebase.firestore.PersistentCacheSettings;
 /**
  * Lớp cấu hình kết nối Firebase (Singleton).
  * Cung cấp instance của FirebaseFirestore (đã bật offline persistence / local cache)
- * và FirebaseAuth, cùng các phương thức truy cập nhanh tới 5 Collection chính.
+ * và FirebaseAuth, cùng các phương thức kiểm tra khả dụng an toàn khi build Offline không có google-services.json.
  */
 public final class FirebaseConfig {
 
@@ -31,6 +34,33 @@ public final class FirebaseConfig {
     }
 
     /**
+     * Kiểm tra nhanh Firebase đã được cấu hình (có google-services.json) hay chưa mà không ném ngoại lệ.
+     */
+    public static boolean isAvailable(@Nullable Context context) {
+        try {
+            if (context != null) {
+                return !FirebaseApp.getApps(context.getApplicationContext()).isEmpty();
+            }
+            FirebaseApp.getInstance();
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    @Nullable
+    public static FirebaseConfig getInstanceOrNull(@Nullable Context context) {
+        if (!isAvailable(context)) {
+            return null;
+        }
+        try {
+            return getInstance();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /**
      * Lấy Singleton instance (thread-safe double-checked locking).
      */
     @NonNull
@@ -45,10 +75,6 @@ public final class FirebaseConfig {
         return instance;
     }
 
-    /**
-     * Bật cơ chế lưu trữ offline (local persistent cache) cho Cloud Firestore.
-     * Bắt IllegalStateException đề phòng trường hợp Firestore đã được sử dụng trước khi setSettings.
-     */
     private void configureFirestoreOfflineCache(@NonNull FirebaseFirestore db) {
         try {
             PersistentCacheSettings cacheSettings = PersistentCacheSettings.newBuilder()

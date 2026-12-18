@@ -15,7 +15,8 @@ import com.google.mlkit.nl.translate.TranslatorOptions;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -25,48 +26,32 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * Quản lý dịch văn bản trực tiếp trên thiết bị (on-device) bằng Google ML Kit Translate.
  * <p>
- * Cài đặt {@link WordTranslateContract} để kết nối trực tiếp với phân hệ Từ điển (TV3),
- * đồng thời cung cấp {@link #translateBatch} cho phân hệ Overlay (TV1) dịch cùng lúc nhiều khối chữ.
+ * Hỗ trợ LRU cache giới hạn số lượng native {@link Translator} mở đồng thời và bảo vệ an toàn đa luồng
+ * chống truy cập sau khi {@link #close()}.
  */
 public class MlKitTranslateManager implements WordTranslateContract {
 
-    /**
-     * Cache các đối tượng Translator theo cặp ngôn ngữ (ví dụ: {@code "en->vi"})
-     * để tái sử dụng và giải phóng gọn gàng khi đóng app/service.
-     */
-    private final Map<String, Translator> translatorCache = new HashMap<>();
+    private static final int MAX_CACHED_TRANSLATORS = 4;
 
-    /**
-     * Callback trả kết quả khi dịch hàng loạt nhiều khối văn bản (giữ đúng thứ tự đầu vào).
-     */
+    private final Map<String, Translator> translatorCache = new LinkedHashMap<>(8, 0.75f, true);
+    private boolean closed = false;
+
     public interface BatchTranslateCallback {
         void onSuccess(@NonNull List<String> translatedTexts);
 
         void onError(@NonNull Exception e);
     }
 
-    /**
-     * Callback thông báo trạng thái tải gói ngôn ngữ về máy.
-     */
     public interface ModelDownloadCallback {
         void onReady();
 
         void onError(@NonNull Exception e);
     }
 
-    /**
-     * Callback kiểm tra gói ngôn ngữ offline đã được tải sẵn trên thiết bị hay chưa.
-     */
     public interface ModelStatusCallback {
         void onResult(boolean downloaded);
     }
 
-    /**
-     * Chuẩn hóa mã ngôn ngữ (vd: {@code "en"}, {@code "vi-VN"}, {@code "zh_CN"})
-     * sang hằng số ngôn ngữ hợp lệ của ML Kit Translate.
-     *
-     * @return Mã ngôn ngữ ML Kit, hoặc {@code null} nếu ngôn ngữ không được hỗ trợ.
-     */
     @Nullable
     public static String resolveLanguageCode(@Nullable String langCode) {
         if (langCode == null || langCode.trim().isEmpty()) {
@@ -79,12 +64,15 @@ public class MlKitTranslateManager implements WordTranslateContract {
             return matched;
         }
 
-        // Thử rút gọn về mã 2 ký tự (ví dụ "vi-vn" -> "vi")
         int dashIndex = normalized.indexOf('-');
         if (dashIndex > 0) {
             return TranslateLanguage.fromLanguageTag(normalized.substring(0, dashIndex));
         }
         return null;
+    }
+
+    public synchronized boolean isClosed() {
+        return closed;
     }
 
     /**
@@ -99,12 +87,14 @@ public class MlKitTranslateManager implements WordTranslateContract {
             callback.onResult(false);
             return;
         }
-        if (mlSource.equals(mlTarget)) {
-            callback.onResult(true);
-            return;
-        }
         RemoteModelManager manager = RemoteModelManager.getInstance();
         TranslateRemoteModel srcModel = new TranslateRemoteModel.Builder(mlSource).build();
+        if (mlSource.equals(mlTarget)) {
+            manager.isModelDownloaded(srcModel)
+                    .addOnSuccessListener(srcReady -> callback.onResult(Boolean.TRUE.equals(srcReady)))
+                    .addOnFailureListener(e -> callback.onResult(false));
+            return;
+        }
         TranslateRemoteModel dstModel = new TranslateRemoteModel.Builder(mlTarget).build();
 
         manager.isModelDownloaded(srcModel)
@@ -121,8 +111,7 @@ public class MlKitTranslateManager implements WordTranslateContract {
     }
 
     /**
-     * Tải trước gói ngôn ngữ về máy (gọi khi người dùng chọn cặp ngôn ngữ trên màn hình chính).
-     * Sau khi tải xong 1 lần, các lần dịch sau sẽ chạy hoàn toàn offline.
+     * Tải trước gói ngôn ngữ về máy.
      */
     public void prepareModel(@NonNull String sourceLang,
                              @NonNull String targetLang,
@@ -135,13 +124,22 @@ public class MlKitTranslateManager implements WordTranslateContract {
                     "Ngôn ngữ không được ML Kit hỗ trợ: " + sourceLang + " -> " + targetLang));
             return;
         }
+        if (mlSource.equals(mlTarget)) {
+            callback.onReady();
+            return;
+        }
+
+        Translator translator = getOrCreateTranslator(mlSource, mlTarget);
+        if (translator == null) {
+            callback.onError(new IllegalStateException("Trình dịch đã đóng."));
+            return;
+        }
 
         DownloadConditions.Builder conditionsBuilder = new DownloadConditions.Builder();
         if (requireWifi) {
             conditionsBuilder.requireWifi();
         }
 
-        Translator translator = getOrCreateTranslator(mlSource, mlTarget);
         translator.downloadModelIfNeeded(conditionsBuilder.build())
                 .addOnSuccessListener(unused -> callback.onReady())
                 .addOnFailureListener(callback::onError);
@@ -173,15 +171,22 @@ public class MlKitTranslateManager implements WordTranslateContract {
         }
 
         Translator translator = getOrCreateTranslator(mlSource, mlTarget);
+        if (translator == null) {
+            callback.onError(new IllegalStateException("Trình dịch đã đóng."));
+            return;
+        }
         DownloadConditions conditions = new DownloadConditions.Builder().build();
 
-        // Bước 1: Đảm bảo model đã có trên máy
         translator.downloadModelIfNeeded(conditions)
-                .addOnSuccessListener(unused ->
-                        // Bước 2: Dịch chuỗi văn bản trên thiết bị
-                        translator.translate(text)
-                                .addOnSuccessListener(callback::onSuccess)
-                                .addOnFailureListener(callback::onError))
+                .addOnSuccessListener(unused -> {
+                    if (!isTranslatorActive(translator)) {
+                        callback.onError(new IllegalStateException("Trình dịch đã giải phóng."));
+                        return;
+                    }
+                    translator.translate(text)
+                            .addOnSuccessListener(callback::onSuccess)
+                            .addOnFailureListener(callback::onError);
+                })
                 .addOnFailureListener(callback::onError);
     }
 
@@ -201,10 +206,6 @@ public class MlKitTranslateManager implements WordTranslateContract {
         translateText(sentence, sourceLang, targetLang, callback);
     }
 
-    /**
-     * Dịch danh sách nhiều đoạn văn bản cùng lúc (dùng cho TV1 sau khi OCR ra danh sách OcrBlock).
-     * Thứ tự phần tử trả về khớp đúng với thứ tự danh sách đầu vào.
-     */
     public void translateBatch(@NonNull List<String> texts,
                                @NonNull String sourceLang,
                                @NonNull String targetLang,
@@ -228,17 +229,23 @@ public class MlKitTranslateManager implements WordTranslateContract {
         }
 
         Translator translator = getOrCreateTranslator(mlSource, mlTarget);
+        if (translator == null) {
+            callback.onError(new IllegalStateException("Trình dịch đã đóng."));
+            return;
+        }
         DownloadConditions conditions = new DownloadConditions.Builder().build();
 
-        // Kiểm tra/tải model 1 lần rồi mới dịch từng khối chữ
         translator.downloadModelIfNeeded(conditions)
-                .addOnSuccessListener(unused -> runBatchTranslation(translator, texts, callback))
+                .addOnSuccessListener(unused -> {
+                    if (!isTranslatorActive(translator)) {
+                        callback.onError(new IllegalStateException("Trình dịch đã giải phóng."));
+                        return;
+                    }
+                    runBatchTranslation(translator, texts, callback);
+                })
                 .addOnFailureListener(callback::onError);
     }
 
-    /**
-     * Dịch song song các đoạn văn bản và gom kết quả đúng theo chỉ số ban đầu.
-     */
     private void runBatchTranslation(@NonNull Translator translator,
                                      @NonNull List<String> texts,
                                      @NonNull BatchTranslateCallback callback) {
@@ -274,16 +281,32 @@ public class MlKitTranslateManager implements WordTranslateContract {
         }
     }
 
-    /**
-     * Lấy Translator từ cache hoặc khởi tạo mới theo cặp ngôn ngữ nguồn -> đích.
-     */
-    @NonNull
+    private synchronized boolean isTranslatorActive(@NonNull Translator translator) {
+        return !closed && translatorCache.containsValue(translator);
+    }
+
+    @Nullable
     private synchronized Translator getOrCreateTranslator(@NonNull String mlSource,
                                                           @NonNull String mlTarget) {
+        if (closed) {
+            return null;
+        }
         String cacheKey = mlSource + "->" + mlTarget;
         Translator cached = translatorCache.get(cacheKey);
         if (cached != null) {
             return cached;
+        }
+
+        if (translatorCache.size() >= MAX_CACHED_TRANSLATORS) {
+            Iterator<Map.Entry<String, Translator>> it = translatorCache.entrySet().iterator();
+            if (it.hasNext()) {
+                Translator evicted = it.next().getValue();
+                it.remove();
+                try {
+                    evicted.close();
+                } catch (Exception ignored) {
+                }
+            }
         }
 
         TranslatorOptions options = new TranslatorOptions.Builder()
@@ -295,12 +318,13 @@ public class MlKitTranslateManager implements WordTranslateContract {
         return created;
     }
 
-    /**
-     * Giải phóng toàn bộ Translator khi tắt Service/Activity để tránh rò rỉ bộ nhớ.
-     */
     public synchronized void close() {
+        closed = true;
         for (Translator translator : translatorCache.values()) {
-            translator.close();
+            try {
+                translator.close();
+            } catch (Exception ignored) {
+            }
         }
         translatorCache.clear();
     }

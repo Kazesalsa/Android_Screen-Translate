@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="140dp"
+    android:height="56dp"
+    android:viewportWidth="140"
+    android:viewportHeight="56">
+
+    <!-- Cành dây leo mảnh ẩn nhẹ ở thanh tiêu đề -->
+    <path
+        android:pathData="M142,4 C116,12 92,24 64,20 C44,17 26,6 8,2"
+        android:strokeColor="@color/botanical_watermark_deep"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.4" />
+
+    <path
+        android:fillColor="@color/botanical_watermark"
+        android:pathData="M116,13 C108,24 96,28 86,24 C92,14 104,10 116,13 Z" />
+
+    <path
+        android:fillColor="@color/botanical_watermark_deep"
+        android:pathData="M84,21 C76,32 62,36 52,30 C60,20 72,17 84,21 Z" />
+
+    <path
+        android:fillColor="@color/botanical_watermark"
+        android:pathData="M54,18 C48,8 36,4 28,8 C34,18 46,21 54,18 Z" />
+</vector>

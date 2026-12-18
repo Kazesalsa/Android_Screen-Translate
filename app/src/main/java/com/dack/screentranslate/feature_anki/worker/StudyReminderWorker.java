@@ -7,6 +7,7 @@ import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.os.Build;
 
 import androidx.annotation.NonNull;
@@ -23,9 +24,11 @@ import com.dack.screentranslate.common.main.MainActivity;
 import com.dack.screentranslate.common.model.Card;
 import com.dack.screentranslate.common.model.Deck;
 import com.dack.screentranslate.common.model.enums.CardStatus;
+import com.dack.screentranslate.common.utils.PrefsManager;
+import com.dack.screentranslate.feature_dictionary.DictionaryModule;
+import com.dack.screentranslate.feature_dictionary.data.local.dao.AppDatabase;
 import com.google.android.gms.tasks.Tasks;
 import com.google.firebase.Timestamp;
-import com.google.firebase.auth.FirebaseUser;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.QuerySnapshot;
@@ -33,7 +36,14 @@ import com.google.firebase.firestore.QuerySnapshot;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
+/**
+ * Worker nhắc học Anki Offline-First:
+ * Đếm thẻ đến hạn trực tiếp từ Room DB của phiên người dùng hiện tại trước (chạy 100% offline),
+ * chỉ fallback sang Firestore có giới hạn timeout khi Room trống và Firebase khả dụng.
+ */
 public class StudyReminderWorker extends Worker {
 
     public static final String KEY_USER_ID = "key_user_id";
@@ -43,6 +53,7 @@ public class StudyReminderWorker extends Worker {
     private static final String CHANNEL_NAME = "Study Reminders";
     private static final int NOTIFICATION_ID = 4001;
     private static final int WHERE_IN_LIMIT = 10;
+    private static final long FIRESTORE_TIMEOUT_SECONDS = 15L;
 
     public StudyReminderWorker(@NonNull Context context, @NonNull WorkerParameters workerParams) {
         super(context, workerParams);
@@ -51,12 +62,22 @@ public class StudyReminderWorker extends Worker {
     @NonNull
     @Override
     public Result doWork() {
+        Context appContext = getApplicationContext();
+        if (!PrefsManager.getInstance(appContext).isDailyReminderEnabled()) {
+            return Result.success(buildOutputData(0));
+        }
+
         try {
-            String userId = resolveUserId();
-            if (userId == null || userId.trim().isEmpty()) {
+            String userId = resolveActiveUserId(appContext);
+            if (userId.isEmpty()) {
                 return Result.success(buildOutputData(0));
             }
-            int dueCount = countDueCardsForUser(userId.trim());
+
+            int dueCount = countDueCardsFromLocalRoom(appContext, userId);
+            if (dueCount == 0 && !hasAnyLocalDecks(appContext, userId) && FirebaseConfig.isAvailable(appContext)) {
+                dueCount = countDueCardsFromFirestore(userId);
+            }
+
             if (dueCount > 0) {
                 showReminderNotification(dueCount);
             }
@@ -64,31 +85,75 @@ public class StudyReminderWorker extends Worker {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Result.retry();
-        } catch (ExecutionException e) {
+        } catch (ExecutionException | TimeoutException e) {
             return Result.retry();
-        } catch (IllegalStateException e) {
-            // Firebase chưa được cấu hình (chưa có google-services.json) -> kết thúc êm ở chế độ Offline
-            return Result.success(buildOutputData(0));
         } catch (Exception e) {
-            return Result.failure();
+            return Result.success(buildOutputData(0));
         }
     }
 
-    private String resolveUserId() {
+    @NonNull
+    private String resolveActiveUserId(@NonNull Context appContext) {
+        String dynamicId = DictionaryModule.getInstance(appContext)
+                .getUserSessionProvider()
+                .getCurrentUserId();
+        if (!dynamicId.trim().isEmpty()) {
+            return dynamicId.trim();
+        }
         String inputUserId = getInputData().getString(KEY_USER_ID);
-        if (inputUserId != null && !inputUserId.trim().isEmpty()) {
-            return inputUserId.trim();
-        }
-        FirebaseUser currentUser = FirebaseConfig.getInstance().getAuth().getCurrentUser();
-        return currentUser != null ? currentUser.getUid() : null;
+        return inputUserId != null ? inputUserId.trim() : "";
     }
 
-    private int countDueCardsForUser(String userId) throws ExecutionException, InterruptedException {
-        FirebaseFirestore firestore = FirebaseConfig.getInstance().getFirestore();
+    private static boolean hasAnyLocalDecks(@NonNull Context appContext, @NonNull String userId) {
+        try {
+            AppDatabase db = AppDatabase.getInstance(appContext);
+            try (Cursor c = db.query(
+                    "SELECT 1 FROM decks WHERE user_id = ? AND sync_status != 2 LIMIT 1",
+                    new Object[]{userId}
+            )) {
+                return c.moveToFirst();
+            }
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static int countDueCardsFromLocalRoom(@NonNull Context appContext, @NonNull String userId) {
+        long nowMillis = System.currentTimeMillis();
+        try {
+            AppDatabase db = AppDatabase.getInstance(appContext);
+            try (Cursor c = db.query(
+                    "SELECT COUNT(c.id) FROM cards c "
+                            + "INNER JOIN notes n ON n.id = c.note_id "
+                            + "INNER JOIN decks d ON d.id = n.deck_id "
+                            + "WHERE d.user_id = ? AND d.sync_status != 2 "
+                            + "AND n.sync_status != 2 AND c.sync_status != 2 "
+                            + "AND c.is_suspended = 0 "
+                            + "AND (c.status = 'NEW' OR c.due_date <= ?)",
+                    new Object[]{userId, nowMillis}
+            )) {
+                if (c.moveToFirst()) {
+                    return Math.max(0, c.getInt(0));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return 0;
+    }
+
+    private int countDueCardsFromFirestore(@NonNull String userId)
+            throws ExecutionException, InterruptedException, TimeoutException {
+        FirebaseConfig config = FirebaseConfig.getInstanceOrNull(getApplicationContext());
+        if (config == null) {
+            return 0;
+        }
+        FirebaseFirestore firestore = config.getFirestore();
         QuerySnapshot deckSnapshot = Tasks.await(
                 firestore.collection(FirestoreCollections.DECKS)
                         .whereEqualTo(Deck.FIELD_USER_ID, userId)
-                        .get()
+                        .get(),
+                FIRESTORE_TIMEOUT_SECONDS,
+                TimeUnit.SECONDS
         );
 
         List<String> deckIds = new ArrayList<>();
@@ -109,7 +174,10 @@ public class StudyReminderWorker extends Worker {
             QuerySnapshot cardSnapshot = Tasks.await(
                     firestore.collection(FirestoreCollections.CARDS)
                             .whereIn(Card.FIELD_DECK_ID, chunk)
-                            .get()
+                            .whereEqualTo(Card.FIELD_IS_SUSPENDED, false)
+                            .get(),
+                    FIRESTORE_TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS
             );
 
             for (DocumentSnapshot doc : cardSnapshot.getDocuments()) {
@@ -158,11 +226,11 @@ public class StudyReminderWorker extends Worker {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        String contentText = "Bạn có " + dueCount + " thẻ từ vựng cần ôn hôm nay.";
+        String contentText = "Bạn có " + dueCount + " thẻ từ vựng cần ôn để tưới cây hôm nay.";
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(com.dack.screentranslate.R.drawable.ic_translate)
-                .setContentTitle("Nhắc ôn tập Anki")
+                .setContentTitle("Nhắc ôn tập & Tưới cây")
                 .setContentText(contentText)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setContentIntent(pendingIntent)

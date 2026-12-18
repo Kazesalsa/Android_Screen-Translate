@@ -6,7 +6,7 @@
     android:background="@color/surface_bg"
     android:orientation="vertical">
 
-    <!-- Sleek Top App Bar -->
+    <!-- Sleek Top App Bar with Live Dewdrop Pill -->
     <LinearLayout
         android:id="@+id/topBarFlashcard"
         android:layout_width="match_parent"
@@ -38,7 +38,7 @@
             android:maxLines="1"
             android:text="@string/anki_session_title"
             android:textColor="@color/text_primary"
-            android:textSize="18sp"
+            android:textSize="17.5sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -51,14 +51,43 @@
 
             <ImageButton
                 android:id="@+id/btnFlashcardSuspend"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 android:layout_marginEnd="6dp"
                 android:background="@drawable/anki_bg_refresh_chip"
                 android:contentDescription="@string/anki_btn_suspend"
-                android:padding="9dp"
+                android:padding="8dp"
                 android:src="@drawable/ic_eye_off"
                 app:tint="@color/text_secondary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/layoutFlashcardDewPill"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_dew_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="9dp">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_water_drop" />
+
+            <TextView
+                android:id="@+id/tvFlashcardDewEarned"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:text="+0"
+                android:textColor="@color/dew_ink"
+                android:textSize="12sp"
+                android:textStyle="bold" />
         </LinearLayout>
 
         <TextView
@@ -66,7 +95,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:background="@drawable/pro_badge_pill_free"
-            android:paddingHorizontal="11dp"
+            android:paddingHorizontal="10dp"
             android:paddingVertical="5dp"
             android:text="0 / 0"
             android:textColor="@color/brand_primary_dark"
@@ -154,8 +183,38 @@
         android:layout_weight="1"
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
-        android:paddingTop="16dp"
+        android:paddingTop="14dp"
         android:paddingBottom="14dp">
+
+        <!-- Non-blocking Garden Milestone Banner -->
+        <LinearLayout
+            android:id="@+id/layoutGardenMilestoneBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_garden_hero_card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="9dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_sparkle_star" />
+
+            <TextView
+                android:id="@+id/tvGardenMilestoneBanner"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:textColor="@color/garden_ink_primary"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
 
         <ProgressBar
             android:id="@+id/progressFlashcardLoading"
@@ -205,7 +264,6 @@
                         android:gravity="center_horizontal"
                         android:orientation="vertical">
 
-                        <!-- Front Top Header: Badges Left + "Đặt cờ" Top-Right -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -338,7 +396,6 @@
                                 android:textSize="16sp"
                                 android:visibility="gone" />
 
-                            <!-- Centered Pulsing Speaker Button -->
                             <ImageButton
                                 android:id="@+id/btnFrontSpeakCenter"
                                 android:layout_width="56dp"
@@ -372,7 +429,6 @@
                         android:orientation="vertical"
                         android:visibility="gone">
 
-                        <!-- Back Top Header: MẶT SAU Left + "Đặt cờ" Top-Right -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -440,7 +496,6 @@
                             android:orientation="vertical"
                             android:paddingVertical="14dp">
 
-                            <!-- Typed Answer Comparison Card -->
                             <LinearLayout
                                 android:id="@+id/layoutTypedEvalBox"
                                 android:layout_width="match_parent"
@@ -523,7 +578,6 @@
                                 android:textSize="16sp"
                                 android:visibility="gone" />
 
-                            <!-- Centered Pulsing Speaker Button on Back Face -->
                             <ImageButton
                                 android:id="@+id/btnBackSpeakCenter"
                                 android:layout_width="52dp"
@@ -535,7 +589,6 @@
                                 android:src="@drawable/ic_volume_up"
                                 app:tint="@color/brand_primary" />
 
-                            <!-- Styled Example Quote Box -->
                             <LinearLayout
                                 android:id="@+id/layoutCardBackExampleBox"
                                 android:layout_width="match_parent"
@@ -609,16 +662,24 @@
 
             <FrameLayout
                 android:id="@+id/viewSessionDoneIcon"
-                android:layout_width="92dp"
-                android:layout_height="92dp"
+                android:layout_width="116dp"
+                android:layout_height="116dp"
                 android:background="@drawable/anki_bg_celebration_glow">
 
+                <com.dack.screentranslate.feature_anki.garden.TreeArtworkView
+                    android:id="@+id/treeViewSessionDone"
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:layout_gravity="center" />
+
                 <ImageView
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    android:id="@+id/ivSessionDoneMascot"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
                     android:layout_gravity="center"
                     android:contentDescription="@string/anki_session_done_title"
                     android:src="@drawable/ic_pro_check_circle"
+                    android:visibility="gone"
                     app:tint="@color/brand_primary" />
             </FrameLayout>
 
@@ -655,6 +716,21 @@
                 android:textSize="15sp"
                 android:textStyle="bold"
                 app:cornerRadius="16dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSessionOpenGarden"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/garden_btn_open_from_done"
+                android:textColor="@color/garden_ink_primary"
+                android:textSize="14.5sp"
+                android:textStyle="bold"
+                app:cornerRadius="16dp"
+                app:strokeColor="@color/garden_accent" />
         </LinearLayout>
 
         <!-- Step 1 Controls: Rounded Typed Input + Check + Skip -->

@@ -355,9 +355,11 @@ public class FirestoreSyncManager implements RemoteSyncGateway {
                 List<CardEntity> cardsToUpsert = new ArrayList<>();
                 List<String> standaloneCardsToDelete = new ArrayList<>();
                 for (CardEntity card : pendingCards) {
-                    if (card.getSyncStatus() == SyncStatus.PENDING_UPSERT && !deletingNoteSet.contains(card.getNoteId())) {
+                    int st = card.getSyncStatus();
+                    if ((st == SyncStatus.PENDING_UPSERT || st == SyncStatus.PENDING_SRS_REVIEW)
+                            && !deletingNoteSet.contains(card.getNoteId())) {
                         cardsToUpsert.add(card);
-                    } else if (card.getSyncStatus() == SyncStatus.PENDING_DELETE
+                    } else if (st == SyncStatus.PENDING_DELETE
                             && !deletingNoteSet.contains(card.getNoteId())) {
                         standaloneCardsToDelete.add(card.getId());
                     }
@@ -411,14 +413,15 @@ public class FirestoreSyncManager implements RemoteSyncGateway {
                     });
                 }
 
-                // Bước 3: Đẩy Cards PENDING_UPSERT (SRS-SAFE: thử partial update trước, chỉ .set() nếu NOT_FOUND)
+                // Bước 3: Đẩy Cards PENDING_UPSERT / PENDING_SRS_REVIEW
                 for (CardEntity cardEntity : cardsToUpsert) {
                     Card cardModel = DictionaryEntityMapper.toModel(cardEntity);
+                    final boolean includeSrsFields = cardEntity.getSyncStatus() == SyncStatus.PENDING_SRS_REVIEW;
                     chain = chain.continueWithTask(executors.networkIO(), prev -> {
                         if (!prev.isSuccessful()) {
                             return propagateFailure(prev);
                         }
-                        return pushPendingCardUpsertSrsSafeTask(cardModel)
+                        return pushPendingCardUpsertSrsSafeTask(cardModel, includeSrsFields)
                                 .continueWithTask(executors.diskIO(), writeTask -> {
                                     if (!writeTask.isSuccessful()) {
                                         return propagateFailure(writeTask);
@@ -510,18 +513,27 @@ public class FirestoreSyncManager implements RemoteSyncGateway {
     }
 
     /**
-     * Đẩy Card PENDING_UPSERT lên Firestore theo nguyên tắc bảo vệ SRS:
-     * ưu tiên partial {@code update(deck_id, flag_id, is_suspended)} để không bao giờ ghi đè
-     * {@code status}/{@code difficulty}/{@code interval}/{@code last_reviewed_at}/{@code due_date};
-     * chỉ dùng {@code set(card.toMap())} nếu thẻ mới tạo offline chưa tồn tại trên Firestore ({@code NOT_FOUND}).
+     * Đẩy Card chờ đồng bộ lên Firestore:
+     * - Nếu {@code includeSrsFields == false} ({@link SyncStatus#PENDING_UPSERT} từ chỉnh sửa Từ điển):
+     *   chỉ cập nhật {@code deck_id, flag_id, is_suspended} để không đè tiến độ SRS trên đám mây.
+     * - Nếu {@code includeSrsFields == true} ({@link SyncStatus#PENDING_SRS_REVIEW} từ phiên ôn thẻ Offline):
+     *   đẩy đầy đủ cả 5 trường SRS ({@code status, difficulty, interval, last_reviewed_at, due_date}).
      */
     @NonNull
-    private Task<Void> pushPendingCardUpsertSrsSafeTask(@NonNull Card card) {
+    private Task<Void> pushPendingCardUpsertSrsSafeTask(@NonNull Card card, boolean includeSrsFields) {
         DocumentReference docRef = cardsCollection().document(card.getId());
         Map<String, Object> safeUpdates = new HashMap<>();
         safeUpdates.put(Card.FIELD_DECK_ID, card.getDeckId() != null ? card.getDeckId() : "");
         safeUpdates.put(Card.FIELD_FLAG_ID, card.getFlagId());
         safeUpdates.put(Card.FIELD_IS_SUSPENDED, card.isSuspended());
+        if (includeSrsFields) {
+            Map<String, Object> fullMap = card.toMap();
+            safeUpdates.put(Card.FIELD_STATUS, fullMap.get(Card.FIELD_STATUS));
+            safeUpdates.put(Card.FIELD_DIFFICULTY, fullMap.get(Card.FIELD_DIFFICULTY));
+            safeUpdates.put(Card.FIELD_INTERVAL, fullMap.get(Card.FIELD_INTERVAL));
+            safeUpdates.put(Card.FIELD_LAST_REVIEWED_AT, fullMap.get(Card.FIELD_LAST_REVIEWED_AT));
+            safeUpdates.put(Card.FIELD_DUE_DATE, fullMap.get(Card.FIELD_DUE_DATE));
+        }
 
         return docRef.update(safeUpdates).continueWithTask(executors.networkIO(), task -> {
             if (task.isSuccessful()) {

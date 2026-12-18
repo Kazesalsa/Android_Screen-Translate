@@ -23,6 +23,17 @@
     <string name="anki_empty_cards">Chưa có từ vựng nào phù hợp bộ lọc.</string>
     <string name="anki_empty_flags">Chưa có cờ nào. Nhấn + để tạo cờ mới.</string>
 
+    <!-- Study Garden (Khu vườn từ vựng) -->
+    <string name="garden_title">Khu vườn từ vựng</string>
+    <string name="garden_btn_water_study">Tưới cây · Ôn ngay</string>
+    <string name="garden_btn_open_collection">Vườn cây (%1$d/%2$d)</string>
+    <string name="garden_btn_harvest_replant">Thu hoạch &amp; Gieo mầm mới</string>
+    <string name="garden_collection_heading">Bộ sưu tập loài cây</string>
+    <string name="garden_stat_streak">Chuỗi ngày</string>
+    <string name="garden_stat_drops">Giọt sương</string>
+    <string name="garden_stat_trees">Cây nở rộ</string>
+    <string name="garden_btn_open_from_done">Thăm khu vườn</string>
+
     <string name="anki_session_title">Ôn tập</string>
     <string name="anki_btn_show_answer">Bỏ qua (Skip)</string>
     <string name="anki_tap_card_hint">Nhập đáp án hoặc chạm thẻ để lật</string>
@@ -32,7 +43,7 @@
     <string name="anki_btn_speak">Phát âm</string>
     <string name="anki_btn_flag">Cờ</string>
     <string name="anki_btn_suspend">Ẩn</string>
-    <string name="anki_rate_again">Quên\n0 ngày</string>
+    <string name="anki_rate_again">Quên\nLặp lại</string>
     <string name="anki_rate_hard">Khó\n1 ngày</string>
     <string name="anki_rate_medium">Tốt\n3 ngày</string>
     <string name="anki_rate_easy">Dễ\n5 ngày</string>

@@ -53,6 +53,7 @@
         android:background="@color/border_subtle" />
 
     <LinearLayout
+        android:id="@+id/layoutHistoryBody"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
@@ -102,13 +103,15 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center"
+                android:drawablePadding="12dp"
                 android:gravity="center"
                 android:lineSpacingExtra="3dp"
                 android:paddingHorizontal="24dp"
                 android:text="@string/dict_history_empty"
                 android:textColor="@color/text_secondary"
                 android:textSize="14sp"
-                android:visibility="gone" />
+                android:visibility="gone"
+                app:drawableTopCompat="@drawable/ic_mascot_sprout" />
         </FrameLayout>
     </LinearLayout>
 </LinearLayout>
