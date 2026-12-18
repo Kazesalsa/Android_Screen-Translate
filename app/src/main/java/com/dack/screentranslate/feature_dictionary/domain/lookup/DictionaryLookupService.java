@@ -148,6 +148,45 @@ public class DictionaryLookupService {
     }
 
     /**
+     * Dịch định nghĩa và ví dụ của một nghĩa cụ thể được chọn trong kết quả tra cứu.
+     * Các nghĩa khác, phiên âm, âm thanh và thông tin từ đã lưu vẫn lấy từ kết quả ban đầu.
+     */
+    public void translateMeaning(@NonNull LookupResponse original,
+                                 @NonNull DictionaryEntryDto.MeaningDto selected,
+                                 @NonNull ResultCallback<LookupResponse> callback) {
+        executors.networkIO().execute(() -> {
+            try {
+                if (!original.getMeanings().contains(selected)) {
+                    throw new IllegalArgumentException("Meaning does not belong to the lookup result");
+                }
+                String source = original.getSourceLang();
+                String target = original.getTargetLang();
+                WordTranslateContract translator = wordTranslator;
+                String definition = selected.getDefinition();
+                String example = selected.getExample();
+                String translatedDefinition = source.equals(target)
+                        ? definition : translateWithTimeout(translator, definition, source, target, true);
+                String translatedExample = null;
+                if (example != null) {
+                    translatedExample = source.equals(target)
+                            ? example : translateWithTimeout(translator, example, source, target, true);
+                }
+                LookupResponse result = original.toBuilder()
+                        .partOfSpeech(selected.getPartOfSpeech())
+                        .englishDefinition(definition)
+                        .vietnameseMeaning(translatedDefinition)
+                        .exampleSentence(example)
+                        .exampleMeaning(translatedExample)
+                        .translationFound(translatedDefinition != null)
+                        .build();
+                executors.mainThread().execute(() -> callback.onSuccess(result));
+            } catch (Exception e) {
+                executors.mainThread().execute(() -> callback.onError(e));
+            }
+        });
+    }
+
+    /**
      * Thực thi đồng bộ pipeline tra cứu 4 tầng (nên chạy trên luồng nền {@code networkIO}).
      */
     @NonNull

@@ -6,7 +6,7 @@
     android:background="@color/surface_bg"
     android:orientation="vertical">
 
-    <!-- Top App Bar pinned above ScrollView so scrolling never bleeds under Status Bar -->
+    <!-- Top App Bar: Brand Identity + Garden Streak Pill + Tier Badge -->
     <FrameLayout
         android:id="@+id/topBarHome"
         android:layout_width="match_parent"
@@ -15,7 +15,7 @@
 
         <ImageView
             android:layout_width="136dp"
-            android:layout_height="52dp"
+            android:layout_height="56dp"
             android:layout_gravity="top|end"
             android:importantForAccessibility="no"
             android:scaleType="fitEnd"
@@ -26,40 +26,56 @@
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="14dp"
             android:paddingVertical="10dp">
 
             <ImageView
-                android:layout_width="32dp"
-                android:layout_height="32dp"
+                android:layout_width="34dp"
+                android:layout_height="34dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_mascot_sprout" />
 
-            <TextView
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
+                android:layout_marginStart="10dp"
                 android:layout_weight="1"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/home_title"
-                android:textColor="@color/text_primary"
-                android:textSize="19sp"
-                android:textStyle="bold" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/home_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="17.5sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvHomeHeaderSubtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="@string/home_subtitle_ready"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
 
             <!-- Tappable Streak & Garden Mini-Pill -->
             <LinearLayout
                 android:id="@+id/layoutHomeGardenPill"
                 android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:layout_marginEnd="3dp"
+                android:layout_height="32dp"
+                android:layout_marginEnd="6dp"
                 android:background="@drawable/bg_garden_pill"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="8dp">
+                android:paddingHorizontal="9dp">
 
                 <ImageView
                     android:layout_width="13dp"
@@ -95,17 +111,6 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
-            <ImageButton
-                android:id="@+id/btnHomeHistory"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:layout_marginEnd="3dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/dict_history_title"
-                android:padding="9dp"
-                android:src="@drawable/ic_pro_history"
-                app:tint="@color/text_secondary" />
-
             <TextView
                 android:id="@+id/tvHomeTierBadge"
                 android:layout_width="wrap_content"
@@ -113,8 +118,8 @@
                 android:background="@drawable/pro_badge_pill_free"
                 android:clickable="true"
                 android:focusable="true"
-                android:paddingHorizontal="9dp"
-                android:paddingVertical="4dp"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="5dp"
                 android:text="FREE"
                 android:textColor="@color/brand_primary_dark"
                 android:textSize="11sp"
@@ -128,27 +133,138 @@
         android:background="@color/border_subtle" />
 
     <ScrollView
+        android:id="@+id/scrollHomeRoot"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
         android:fillViewport="true"
-        android:keyboardNavigationCluster="false">
+        android:keyboardNavigationCluster="false"
+        android:overScrollMode="ifContentScrolls"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:animateLayoutChanges="true"
             android:orientation="vertical"
             android:paddingHorizontal="16dp"
             android:paddingTop="14dp"
-            android:paddingBottom="22dp">
+            android:paddingBottom="24dp">
 
-            <!-- Tactile Language Pill Switcher Bar -->
+            <!-- 1. Contextual Pre-flight Permission Card (ONLY visible when a permission is missing) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardMissingPermissions"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="12dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/card_bg"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/status_warning"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="12dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/home_perm_title"
+                            android:textColor="@color/text_primary"
+                            android:textSize="13.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvHomePermProgress"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:textColor="@color/status_warning"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/rowPermOverlay"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:background="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingVertical="6dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/home_perm_overlay"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvPermOverlayBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_status_pill_warning"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="@string/home_perm_missing"
+                            android:textColor="@color/status_warning"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/rowPermNotif"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackground"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingVertical="6dp">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/home_perm_notif"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvPermNotifBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_status_pill_warning"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="4dp"
+                            android:text="@string/home_perm_missing"
+                            android:textColor="@color/status_warning"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 2. Shared Language Pair Bar + Compact Offline Readiness Indicator -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 app:cardBackgroundColor="@color/card_bg"
-                app:cardCornerRadius="15dp"
+                app:cardCornerRadius="16dp"
                 app:cardElevation="0dp"
                 app:strokeColor="@color/border_subtle"
                 app:strokeWidth="1dp">
@@ -197,7 +313,33 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Conditional Offline Model Prompt (Auto-hides once downloaded) -->
+            <!-- Compact Offline Ready Strip (Shown when models are ready) -->
+            <LinearLayout
+                android:id="@+id/layoutOfflineReadyStrip"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="7dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="4dp"
+                android:visibility="gone">
+
+                <View
+                    android:layout_width="7dp"
+                    android:layout_height="7dp"
+                    android:background="@drawable/pro_status_dot_active" />
+
+                <TextView
+                    android:id="@+id/tvOfflineReadyStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:textColor="@color/status_success"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <!-- Conditional Offline Model Download Prompt (Visible when model missing) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/layoutOfflineModelBanner"
                 android:layout_width="match_parent"
@@ -205,9 +347,9 @@
                 android:layout_marginTop="8dp"
                 android:visibility="gone"
                 app:cardBackgroundColor="@color/card_bg"
-                app:cardCornerRadius="12dp"
+                app:cardCornerRadius="14dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/border_subtle"
+                app:strokeColor="@color/brand_primary_container"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -215,7 +357,7 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:paddingHorizontal="12dp"
-                    android:paddingVertical="8dp">
+                    android:paddingVertical="9dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -258,24 +400,408 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Primary Workspace: Elevated Dual-Zone Inline Translator Card (3dp shadow, 0dp border) -->
+            <!-- 3. PRIMARY HERO CARD: Screen Translate Floating Bubble -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardScreenTranslateHero"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                app:cardBackgroundColor="@android:color/transparent"
+                app:cardCornerRadius="22dp"
+                app:cardElevation="5dp"
+                app:strokeWidth="0dp">
+
+                <LinearLayout
+                    android:id="@+id/layoutHeroSurface"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/home_bg_hero_idle"
+                    android:orientation="vertical"
+                    android:padding="18dp">
+
+                    <!-- Header row inside Hero -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <FrameLayout
+                            android:layout_width="44dp"
+                            android:layout_height="44dp"
+                            android:background="@drawable/anki_bg_hero_stat_glass">
+
+                            <ImageView
+                                android:layout_width="22dp"
+                                android:layout_height="22dp"
+                                android:layout_gravity="center"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_fullscreen"
+                                app:tint="#FFFFFF" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_overlay_row_title"
+                                android:textColor="#FFFFFF"
+                                android:textSize="17.5sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvHomeHeroDesc"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:lineSpacingExtra="2dp"
+                                android:text="@string/home_overlay_hero_desc_idle"
+                                android:textColor="#E0E7FF"
+                                android:textSize="12.5sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:background="@drawable/anki_bg_hero_stat_glass"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="5dp">
+
+                            <View
+                                android:id="@+id/viewHomeStatusDot"
+                                android:layout_width="7dp"
+                                android:layout_height="7dp"
+                                android:background="@drawable/pro_status_dot_idle" />
+
+                            <TextView
+                                android:id="@+id/tvHomeOverlayStatus"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="5dp"
+                                android:text="@string/home_status_stopped"
+                                android:textColor="#FFFFFF"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Mode & Speed Controls inside Hero -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:background="@drawable/anki_bg_hero_stat_glass"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="12dp"
+                        android:paddingVertical="6dp">
+
+                        <com.google.android.material.materialswitch.MaterialSwitch
+                            android:id="@+id/switchAutoTranslate"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="40dp"
+                            android:text="@string/home_switch_auto_translate"
+                            android:textColor="#FFFFFF"
+                            android:textSize="13sp"
+                            app:thumbTint="#FFFFFF"
+                            app:trackTint="#55FFFFFF" />
+
+                        <com.google.android.material.chip.ChipGroup
+                            android:id="@+id/chipGroupAutoSpeed"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="4dp"
+                            android:visibility="gone"
+                            app:selectionRequired="true"
+                            app:singleSelection="true">
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipSpeedFast"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="true"
+                                android:text="Nhanh · 1s"
+                                android:textColor="@color/home_hero_chip_text"
+                                android:textSize="12sp"
+                                app:checkedIconEnabled="false"
+                                app:chipBackgroundColor="@color/home_hero_chip_bg"
+                                app:chipMinHeight="32dp"
+                                app:chipStrokeColor="@color/home_hero_chip_stroke"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipSpeedBalanced"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="true"
+                                android:checked="true"
+                                android:text="Cân bằng · 1.5s"
+                                android:textColor="@color/home_hero_chip_text"
+                                android:textSize="12sp"
+                                app:checkedIconEnabled="false"
+                                app:chipBackgroundColor="@color/home_hero_chip_bg"
+                                app:chipMinHeight="32dp"
+                                app:chipStrokeColor="@color/home_hero_chip_stroke"
+                                app:chipStrokeWidth="1dp" />
+
+                            <com.google.android.material.chip.Chip
+                                android:id="@+id/chipSpeedEco"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:checkable="true"
+                                android:text="Tiết kiệm · 3s"
+                                android:textColor="@color/home_hero_chip_text"
+                                android:textSize="12sp"
+                                app:checkedIconEnabled="false"
+                                app:chipBackgroundColor="@color/home_hero_chip_bg"
+                                app:chipMinHeight="32dp"
+                                app:chipStrokeColor="@color/home_hero_chip_stroke"
+                                app:chipStrokeWidth="1dp" />
+                        </com.google.android.material.chip.ChipGroup>
+                    </LinearLayout>
+
+                    <!-- Primary Action Row inside Hero -->
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnHomeCaptureNow"
+                            android:layout_width="0dp"
+                            android:layout_height="46dp"
+                            android:layout_marginEnd="8dp"
+                            android:layout_weight="1"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="@string/home_btn_capture_now"
+                            android:textColor="#064E3B"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            android:visibility="gone"
+                            app:backgroundTint="#FFFFFF"
+                            app:cornerRadius="14dp"
+                            app:icon="@drawable/ic_fullscreen"
+                            app:iconSize="18dp"
+                            app:iconTint="#064E3B" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnToggleOverlay"
+                            android:layout_width="match_parent"
+                            android:layout_height="46dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            android:text="@string/home_btn_start_overlay"
+                            android:textColor="#312E81"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold"
+                            app:backgroundTint="#FFFFFF"
+                            app:cornerRadius="14dp"
+                            app:icon="@drawable/ic_fullscreen"
+                            app:iconSize="19dp"
+                            app:iconTint="#312E81" />
+                    </LinearLayout>
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 4. Secondary Core Card: Live Pinned Subtitle (Video / Game) -->
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                app:cardBackgroundColor="@color/card_bg"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/border_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="13dp">
+
+                    <FrameLayout
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
+                        android:background="@drawable/bg_icon_badge_emerald">
+
+                        <ImageView
+                            android:layout_width="21dp"
+                            android:layout_height="21dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_subtitles"
+                            app:tint="@color/garden_accent" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/home_sub_card_title"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:text="@string/home_sub_card_desc"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnHomeOpenTranscript"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:layout_marginEnd="4dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="10dp"
+                        android:text="@string/home_sub_btn_transcript"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnHomeStartSubtitle"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="38dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="13dp"
+                        android:text="@string/home_sub_btn_start"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="11dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 5. Collapsible Quick Text Translate Trigger (Visible by default) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardQuickTranslateTrigger"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardBackgroundColor="@color/card_bg"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/border_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="12dp">
+
+                    <FrameLayout
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_icon_badge_indigo">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_text_translate"
+                            app:tint="@color/brand_primary" />
+                    </FrameLayout>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="@string/home_inline_title"
+                            android:textColor="@color/text_primary"
+                            android:textSize="14.5sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvHomeQuickTriggerSubtitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:text="@string/home_inline_collapsed_hint"
+                            android:textColor="@color/text_muted"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnHomeQuickPaste"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:layout_marginStart="8dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="12dp"
+                        android:text="@string/home_btn_paste_short"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="10dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- Expanded Quick Text Translator Workspace (Hidden until tapped or pasted) -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardInlineTranslator"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
+                android:visibility="gone"
                 app:cardBackgroundColor="@color/card_bg"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="3dp"
-                app:strokeWidth="0dp">
+                app:cardCornerRadius="18dp"
+                app:cardElevation="2dp"
+                app:strokeColor="@color/brand_primary_container"
+                app:strokeWidth="1dp">
 
                 <FrameLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content">
 
                     <ImageView
-                        android:layout_width="148dp"
-                        android:layout_height="112dp"
+                        android:layout_width="136dp"
+                        android:layout_height="96dp"
                         android:layout_gravity="bottom|end"
                         android:importantForAccessibility="no"
                         android:scaleType="fitEnd"
@@ -286,7 +812,38 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
-                        <!-- Top Zone: Source Input Canvas -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="16dp"
+                            android:paddingTop="12dp"
+                            android:paddingEnd="8dp">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/home_inline_title"
+                                android:textColor="@color/brand_primary_dark"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnInlineCollapse"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="34dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="10dp"
+                                android:text="@string/home_btn_collapse"
+                                android:textColor="@color/text_muted"
+                                android:textSize="12sp" />
+                        </LinearLayout>
+
                         <EditText
                             android:id="@+id/etHomeInlineInput"
                             android:layout_width="match_parent"
@@ -300,13 +857,12 @@
                             android:maxLines="6"
                             android:minLines="3"
                             android:paddingHorizontal="16dp"
-                            android:paddingTop="16dp"
+                            android:paddingTop="6dp"
                             android:paddingBottom="8dp"
                             android:textColor="@color/text_primary"
                             android:textColorHint="@color/text_muted"
-                            android:textSize="16.5sp" />
+                            android:textSize="16sp" />
 
-                        <!-- Input Utility Toolbar -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -380,7 +936,6 @@
                                 app:cornerRadius="10dp" />
                         </LinearLayout>
 
-                        <!-- Bottom Zone: Tinted Output & Word Chips Section (Same Card, No Modal) -->
                         <LinearLayout
                             android:id="@+id/layoutInlineResult"
                             android:layout_width="match_parent"
@@ -417,7 +972,7 @@
                                         android:paddingTop="3dp"
                                         android:textColor="@color/brand_primary"
                                         android:textIsSelectable="true"
-                                        android:textSize="17.5sp"
+                                        android:textSize="17sp"
                                         android:textStyle="bold" />
 
                                     <ImageButton
@@ -442,12 +997,40 @@
                                         app:tint="@color/text_secondary" />
                                 </LinearLayout>
 
-                                <!-- Inline Clickable Word Tokens -->
+                                <!-- Deep Dictionary Handoff for Single-Word Query -->
+                                <com.google.android.material.button.MaterialButton
+                                    android:id="@+id/btnHomeDeepLookup"
+                                    style="@style/Widget.Material3.Button.TextButton"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="34dp"
+                                    android:layout_marginTop="4dp"
+                                    android:insetTop="0dp"
+                                    android:insetBottom="0dp"
+                                    android:minWidth="0dp"
+                                    android:paddingHorizontal="6dp"
+                                    android:text="@string/home_btn_deep_lookup"
+                                    android:textSize="12.5sp"
+                                    android:textStyle="bold"
+                                    android:visibility="gone"
+                                    app:icon="@drawable/ic_nav_dictionary"
+                                    app:iconSize="16dp" />
+
+                                <!-- Clickable Word Tokens -> Opens Full DictionaryWordSheet -->
+                                <TextView
+                                    android:id="@+id/tvInlineWordTapHint"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="8dp"
+                                    android:text="@string/home_inline_word_hint"
+                                    android:textColor="@color/text_muted"
+                                    android:textSize="11.5sp"
+                                    android:visibility="gone" />
+
                                 <HorizontalScrollView
                                     android:id="@+id/scrollInlineWords"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_marginTop="8dp"
+                                    android:layout_marginTop="4dp"
                                     android:scrollbars="none"
                                     android:visibility="gone">
 
@@ -455,324 +1038,24 @@
                                         android:id="@+id/chipGroupInlineWords"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        app:singleLine="true"
-                                        app:singleSelection="true" />
+                                        app:singleLine="true" />
                                 </HorizontalScrollView>
-
-                                <!-- Inline Selected Word Definition & 1-Tap Save Strip -->
-                                <LinearLayout
-                                    android:id="@+id/layoutInlineWordCard"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="8dp"
-                                    android:background="@drawable/home_lang_box_bg"
-                                    android:gravity="center_vertical"
-                                    android:orientation="horizontal"
-                                    android:paddingHorizontal="12dp"
-                                    android:paddingVertical="10dp"
-                                    android:visibility="gone">
-
-                                    <LinearLayout
-                                        android:layout_width="0dp"
-                                        android:layout_height="wrap_content"
-                                        android:layout_weight="1"
-                                        android:orientation="vertical">
-
-                                        <TextView
-                                            android:id="@+id/tvInlineWordTitle"
-                                            android:layout_width="match_parent"
-                                            android:layout_height="wrap_content"
-                                            android:textColor="@color/text_primary"
-                                            android:textSize="13.5sp"
-                                            android:textStyle="bold" />
-
-                                        <TextView
-                                            android:id="@+id/tvInlineWordMeaning"
-                                            android:layout_width="match_parent"
-                                            android:layout_height="wrap_content"
-                                            android:layout_marginTop="2dp"
-                                            android:textColor="@color/text_secondary"
-                                            android:textSize="13sp" />
-                                    </LinearLayout>
-
-                                    <ProgressBar
-                                        android:id="@+id/progressInlineWordLookup"
-                                        android:layout_width="18dp"
-                                        android:layout_height="18dp"
-                                        android:layout_marginHorizontal="8dp"
-                                        android:visibility="gone" />
-
-                                    <com.google.android.material.button.MaterialButton
-                                        android:id="@+id/btnInlineSaveWord"
-                                        style="@style/Widget.Material3.Button.TonalButton"
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="34dp"
-                                        android:layout_marginStart="8dp"
-                                        android:insetTop="0dp"
-                                        android:insetBottom="0dp"
-                                        android:minWidth="0dp"
-                                        android:paddingHorizontal="12dp"
-                                        android:text="@string/home_btn_save_anki"
-                                        android:textSize="12sp"
-                                        android:textStyle="bold"
-                                        app:cornerRadius="10dp" />
-                                </LinearLayout>
                             </LinearLayout>
                         </LinearLayout>
                     </LinearLayout>
                 </FrameLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Weighted Section Heading (No Uppercase Kicker!) -->
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:layout_marginBottom="10dp"
-                android:paddingHorizontal="2dp"
-                android:text="Dịch trên màn hình"
-                android:textColor="@color/text_primary"
-                android:textSize="16.5sp"
-                android:textStyle="bold" />
-
-            <!-- Conditional Permission Banner: ONLY visible if a required permission is missing -->
+            <!-- 6A. Today's Learning & Garden Loop Card -->
             <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardMissingPermissions"
+                android:id="@+id/cardHomeTodayStudy"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:visibility="gone"
-                app:cardBackgroundColor="@color/card_bg"
-                app:cardCornerRadius="14dp"
+                android:layout_marginTop="16dp"
+                app:cardBackgroundColor="@color/garden_surface_soft"
+                app:cardCornerRadius="18dp"
                 app:cardElevation="0dp"
-                app:strokeColor="@color/status_warning"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="14dp"
-                    android:paddingVertical="10dp">
-
-                    <LinearLayout
-                        android:id="@+id/rowPermOverlay"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingVertical="6dp">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/home_perm_overlay"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13.5sp" />
-
-                        <TextView
-                            android:id="@+id/tvPermOverlayBadge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/bg_status_pill_warning"
-                            android:paddingHorizontal="10dp"
-                            android:paddingVertical="4dp"
-                            android:text="@string/home_perm_missing"
-                            android:textColor="@color/status_warning"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/rowPermNotif"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:background="?attr/selectableItemBackground"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal"
-                        android:paddingVertical="6dp">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text="@string/home_perm_notif"
-                            android:textColor="@color/text_primary"
-                            android:textSize="13.5sp" />
-
-                        <TextView
-                            android:id="@+id/tvPermNotifBadge"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/bg_status_pill_warning"
-                            android:paddingHorizontal="10dp"
-                            android:paddingVertical="4dp"
-                            android:text="@string/home_perm_missing"
-                            android:textColor="@color/status_warning"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Feature Card 1: Floating Screen Translate Bubble -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                app:cardBackgroundColor="@color/card_bg"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/border_subtle"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="15dp"
-                    android:paddingVertical="14dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <FrameLayout
-                            android:layout_width="44dp"
-                            android:layout_height="44dp"
-                            android:background="@drawable/bg_icon_badge_indigo">
-
-                            <ImageView
-                                android:layout_width="22dp"
-                                android:layout_height="22dp"
-                                android:layout_gravity="center"
-                                android:importantForAccessibility="no"
-                                android:src="@drawable/ic_fullscreen"
-                                app:tint="@color/brand_primary" />
-                        </FrameLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="12dp"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/home_overlay_row_title"
-                                android:textColor="@color/text_primary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
-
-                            <LinearLayout
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal">
-
-                                <View
-                                    android:id="@+id/viewHomeStatusDot"
-                                    android:layout_width="7dp"
-                                    android:layout_height="7dp"
-                                    android:background="@drawable/pro_status_dot_idle" />
-
-                                <TextView
-                                    android:id="@+id/tvHomeOverlayStatus"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="6dp"
-                                    android:text="@string/home_status_stopped"
-                                    android:textColor="@color/text_secondary"
-                                    android:textSize="12.5sp" />
-                            </LinearLayout>
-                        </LinearLayout>
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnHomeCaptureNow"
-                            style="@style/Widget.Material3.Button.OutlinedButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="38dp"
-                            android:layout_marginEnd="6dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:paddingHorizontal="12dp"
-                            android:text="@string/home_btn_capture_now"
-                            android:textSize="13sp"
-                            android:visibility="gone"
-                            app:cornerRadius="10dp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnToggleOverlay"
-                            android:layout_width="wrap_content"
-                            android:layout_height="38dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="74dp"
-                            android:paddingHorizontal="15dp"
-                            android:text="@string/home_btn_start_overlay"
-                            android:textSize="13.5sp"
-                            android:textStyle="bold"
-                            app:cornerRadius="10dp" />
-                    </LinearLayout>
-
-                    <com.google.android.material.materialswitch.MaterialSwitch
-                        android:id="@+id/switchAutoTranslate"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:text="@string/home_switch_auto_translate"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="13.5sp" />
-
-                    <com.google.android.material.chip.ChipGroup
-                        android:id="@+id/chipGroupAutoSpeed"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:visibility="gone"
-                        app:selectionRequired="true"
-                        app:singleSelection="true">
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipSpeedFast"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checkable="true"
-                            android:text="1s" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipSpeedBalanced"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checkable="true"
-                            android:checked="true"
-                            android:text="1.5s" />
-
-                        <com.google.android.material.chip.Chip
-                            android:id="@+id/chipSpeedEco"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:checkable="true"
-                            android:text="3s" />
-                    </com.google.android.material.chip.ChipGroup>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Feature Card 2: Live Pinned Subtitle (Video / Game) -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                app:cardBackgroundColor="@color/card_bg"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:strokeColor="@color/border_subtle"
+                app:strokeColor="@color/garden_progress_track"
                 app:strokeWidth="1dp">
 
                 <LinearLayout
@@ -780,22 +1063,13 @@
                     android:layout_height="wrap_content"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
-                    android:paddingHorizontal="15dp"
-                    android:paddingVertical="14dp">
+                    android:paddingHorizontal="14dp"
+                    android:paddingVertical="13dp">
 
-                    <FrameLayout
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
-                        android:background="@drawable/bg_icon_badge_emerald">
-
-                        <ImageView
-                            android:layout_width="22dp"
-                            android:layout_height="22dp"
-                            android:layout_gravity="center"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_subtitles"
-                            app:tint="@color/garden_accent" />
-                    </FrameLayout>
+                    <com.dack.screentranslate.feature_anki.garden.TreeArtworkView
+                        android:id="@+id/treeViewHomeToday"
+                        android:layout_width="50dp"
+                        android:layout_height="50dp" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -804,50 +1078,159 @@
                         android:layout_weight="1"
                         android:orientation="vertical">
 
-                        <TextView
-                            android:layout_width="wrap_content"
+                        <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="@string/home_sub_card_title"
-                            android:textColor="@color/text_primary"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_today_title"
+                                android:textColor="@color/garden_ink_primary"
+                                android:textSize="14.5sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvHomeTodayGardenBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:textColor="@color/garden_ink_secondary"
+                                android:textSize="11.5sp"
+                                android:textStyle="bold" />
+                        </LinearLayout>
 
                         <TextView
-                            android:layout_width="wrap_content"
+                            android:id="@+id/tvHomeTodaySubtitle"
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Ghim khung dịch tự động theo phụ đề"
-                            android:textColor="@color/text_secondary"
+                            android:lineSpacingExtra="2dp"
+                            android:text="@string/home_today_empty"
+                            android:textColor="@color/garden_ink_secondary"
                             android:textSize="12.5sp" />
                     </LinearLayout>
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnHomeOpenTranscript"
-                        style="@style/Widget.Material3.Button.TextButton"
+                        android:id="@+id/btnHomeTodayAction"
                         android:layout_width="wrap_content"
                         android:layout_height="38dp"
-                        android:layout_marginEnd="4dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="10dp"
-                        android:text="@string/home_sub_btn_transcript"
-                        android:textSize="12.5sp"
-                        android:visibility="gone" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnHomeStartSubtitle"
-                        style="@style/Widget.Material3.Button.TonalButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
+                        android:layout_marginStart="8dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
                         android:paddingHorizontal="14dp"
-                        android:text="@string/home_sub_btn_start"
-                        android:textSize="13sp"
+                        android:text="@string/home_today_btn_study"
+                        android:textColor="#FFFFFF"
+                        android:textSize="12.5sp"
                         android:textStyle="bold"
-                        app:cornerRadius="10dp" />
+                        app:backgroundTint="@color/garden_accent"
+                        app:cornerRadius="11dp" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <!-- 6B. Recent Translations Preview (Shown when user has history) -->
+            <LinearLayout
+                android:id="@+id/layoutHomeRecentSection"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="8dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="2dp">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/home_recent_title"
+                        android:textColor="@color/text_primary"
+                        android:textSize="15.5sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnHomeSeeAllHistory"
+                        style="@style/Widget.Material3.Button.TextButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="8dp"
+                        android:text="@string/home_recent_see_all"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/containerHomeRecentItems"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+
+            <!-- 6C. Smart New-User 3-Step Onboarding (Auto-hides once history exists) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardHomeOnboarding"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:visibility="gone"
+                app:cardBackgroundColor="@color/card_bg"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeColor="@color/border_subtle"
+                app:strokeWidth="1dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="15dp">
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="@string/home_onboarding_title"
+                        android:textColor="@color/text_primary"
+                        android:textSize="14.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/home_onboarding_step1"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/home_onboarding_step2"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp" />
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="5dp"
+                        android:lineSpacingExtra="2dp"
+                        android:text="@string/home_onboarding_step3"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="12.5sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>

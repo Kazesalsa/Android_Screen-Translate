@@ -8,6 +8,7 @@ import com.dack.screentranslate.common.contract.WordTranslateContract;
 import com.dack.screentranslate.common.utils.AppExecutors;
 import com.dack.screentranslate.feature_dictionary.data.local.dao.DictionaryCacheDao;
 import com.dack.screentranslate.feature_dictionary.data.local.entity.DictionaryCacheEntity;
+import com.dack.screentranslate.feature_dictionary.data.remote.DictionaryEntryDto;
 import com.dack.screentranslate.feature_dictionary.domain.lookup.DictionaryLookupService;
 import com.dack.screentranslate.feature_dictionary.domain.lookup.LookupResponse;
 import com.dack.screentranslate.feature_dictionary.viewmodel.ResultCallback;
@@ -78,6 +79,12 @@ public class DictionaryLookupRepository {
                                       @NonNull String targetLang,
                                       @NonNull ResultCallback<LookupResponse> callback) {
         lookupService.lookup(word, contextSentence, sourceLang, targetLang, callback);
+    }
+
+    public void translateMeaning(@NonNull LookupResponse original,
+                                 @NonNull DictionaryEntryDto.MeaningDto selected,
+                                 @NonNull ResultCallback<LookupResponse> callback) {
+        lookupService.translateMeaning(original, selected, callback);
     }
 
     /**

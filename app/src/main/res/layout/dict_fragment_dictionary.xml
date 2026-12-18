@@ -4,246 +4,132 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/surface_bg"
+    android:focusableInTouchMode="true"
     android:orientation="vertical">
 
-    <!-- Top App Bar with Botanical Vine -->
-    <FrameLayout
+    <!-- Top Bar: Title + Language Pair Pill + Add + Menu -->
+    <LinearLayout
         android:id="@+id/topBarDictionary"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/card_bg">
+        android:background="@color/card_bg"
+        android:gravity="center_vertical"
+        android:paddingStart="18dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="8dp"
+        android:paddingBottom="10dp">
 
-        <ImageView
-            android:layout_width="136dp"
-            android:layout_height="52dp"
-            android:layout_gravity="top|end"
-            android:importantForAccessibility="no"
-            android:scaleType="fitEnd"
-            android:src="@drawable/bg_botanical_header_vine" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
+        <TextView
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingEnd="10dp"
-            android:paddingVertical="10dp">
+            android:layout_weight="1"
+            android:fontFamily="sans-serif-medium"
+            android:text="@string/dict_title"
+            android:textColor="@color/text_primary"
+            android:textSize="23sp"
+            android:textStyle="bold" />
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/dict_title"
-                android:textColor="@color/text_primary"
-                android:textSize="19.5sp"
-                android:textStyle="bold" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDictLangPair"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:layout_marginEnd="6dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="10dp"
+            android:text="EN → VI"
+            android:textColor="@color/brand_primary_dark"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            app:cornerRadius="18dp"
+            app:icon="@drawable/anki_ic_chevron_down"
+            app:iconGravity="end"
+            app:iconPadding="4dp"
+            app:iconSize="15dp"
+            app:iconTint="@color/brand_primary_dark"
+            app:strokeColor="@color/brand_primary_container" />
 
-            <TextView
-                android:id="@+id/tvDictCountBadge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/pro_badge_pill_free"
-                android:maxLines="1"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="2.5dp"
-                android:text="0"
-                android:textColor="@color/brand_primary_dark"
-                android:textSize="11.5sp"
-                android:textStyle="bold"
-                android:visibility="gone" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnDictAddVocab"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="12dp"
+            android:text="@string/dict_add_short"
+            android:textSize="12.5sp"
+            app:cornerRadius="19dp"
+            app:icon="@drawable/ic_add"
+            app:iconSize="17dp" />
 
-            <View
-                android:layout_width="0dp"
-                android:layout_height="1dp"
-                android:layout_weight="1" />
-
-            <ImageButton
-                android:id="@+id/btnDictHistory"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/dict_btn_history"
-                android:padding="10dp"
-                android:src="@drawable/ic_pro_history"
-                app:tint="@color/text_secondary" />
-
-            <ImageButton
-                android:id="@+id/btnDictSync"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginEnd="2dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/dict_btn_sync"
-                android:padding="10dp"
-                android:src="@drawable/ic_pro_sync"
-                app:tint="@color/text_secondary" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnDictAddVocab"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:ellipsize="end"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:maxLines="1"
-                android:minWidth="0dp"
-                android:paddingHorizontal="11dp"
-                android:text="@string/dict_btn_add_vocab"
-                android:textSize="12.5sp"
-                android:textStyle="bold"
-                app:cornerRadius="10dp"
-                app:icon="@drawable/ic_add"
-                app:iconSize="14dp" />
-        </LinearLayout>
-    </FrameLayout>
+        <ImageButton
+            android:id="@+id/btnDictMenu"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/dict_menu"
+            android:src="@drawable/dict_ic_more"
+            app:tint="@color/text_secondary" />
+    </LinearLayout>
 
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="@color/border_subtle" />
 
-    <!-- Main Body -->
+    <!-- Search & Lookup Bar -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/dict_bg_search"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp"
-        android:paddingTop="12dp">
+        android:padding="12dp">
 
-        <!-- 3 Vibrant Vocabulary Mastery Stat Tiles -->
-        <LinearLayout
-            android:id="@+id/layoutDictStatsStrip"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:orientation="horizontal">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="5dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_icon_badge_indigo"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingVertical="8dp">
-
-                <TextView
-                    android:id="@+id/tvDictStatTotal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="0"
-                    android:textColor="@color/brand_primary"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Tổng từ"
-                    android:textColor="@color/brand_primary_dark"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="3dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_icon_badge_amber"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingVertical="8dp">
-
-                <TextView
-                    android:id="@+id/tvDictStatLearning"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="0"
-                    android:textColor="@color/status_warning"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Đang học"
-                    android:textColor="@color/streak_ink"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:layout_weight="1"
-                android:background="@drawable/bg_icon_badge_emerald"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingVertical="8dp">
-
-                <TextView
-                    android:id="@+id/tvDictStatMastered"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="0"
-                    android:textColor="@color/status_success"
-                    android:textSize="16sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Thành thạo"
-                    android:textColor="@color/garden_ink_secondary"
-                    android:textSize="11sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Search + Inline Quick Lookup -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:gravity="center_vertical">
 
             <FrameLayout
                 android:layout_width="0dp"
-                android:layout_height="46dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:background="@drawable/bg_search_box">
 
                 <EditText
                     android:id="@+id/etDictSearch"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:background="@null"
                     android:drawableStart="@drawable/ic_search"
-                    android:drawablePadding="10dp"
+                    android:drawablePadding="8dp"
+                    android:drawableTint="@color/text_muted"
                     android:hint="@string/dict_search_hint"
                     android:imeOptions="actionSearch"
                     android:importantForAutofill="no"
                     android:inputType="text"
-                    android:maxLines="1"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="36dp"
+                    android:minHeight="48dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="44dp"
+                    android:singleLine="true"
                     android:textColor="@color/text_primary"
                     android:textColorHint="@color/text_muted"
                     android:textSize="14.5sp" />
 
                 <ImageButton
                     android:id="@+id/btnDictClearSearch"
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
                     android:layout_gravity="end|center_vertical"
-                    android:layout_marginEnd="4dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/common_close"
-                    android:padding="9dp"
+                    android:contentDescription="@string/dict_clear_search"
+                    android:padding="12dp"
                     android:src="@drawable/ic_close"
                     android:visibility="gone"
                     app:tint="@color/text_muted" />
@@ -252,24 +138,38 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDictQuickLookup"
                 android:layout_width="wrap_content"
-                android:layout_height="46dp"
+                android:layout_height="48dp"
                 android:layout_marginStart="8dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
-                android:paddingHorizontal="16dp"
+                android:paddingHorizontal="15dp"
                 android:text="@string/dict_btn_quick_lookup"
+                android:textColor="@color/brand_on_primary"
+                android:textSize="13.5sp"
                 android:textStyle="bold"
-                app:cornerRadius="12dp" />
+                app:backgroundTint="@color/brand_primary"
+                app:cornerRadius="14dp" />
         </LinearLayout>
 
-        <!-- Deck Filter Chips + Styled Sort Capsule Row -->
+        <!-- Inline Recent Searches Strip (Shown when search box is empty & history exists) -->
         <LinearLayout
+            android:id="@+id/layoutDictRecentStrip"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:text="@string/dict_recent_label"
+                android:textColor="@color/brand_primary_dark"
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
             <HorizontalScrollView
                 android:layout_width="0dp"
@@ -278,369 +178,578 @@
                 android:scrollbars="none">
 
                 <com.google.android.material.chip.ChipGroup
-                    android:id="@+id/chipGroupDecks"
+                    android:id="@+id/chipGroupDictRecent"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    app:singleLine="true"
-                    app:singleSelection="true" />
+                    app:singleLine="true" />
             </HorizontalScrollView>
 
-            <FrameLayout
-                android:layout_width="112dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/bg_lang_pill_selector"
-                android:paddingHorizontal="4dp">
-
-                <Spinner
-                    android:id="@+id/spinnerDictSort"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent" />
-            </FrameLayout>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDictClearRecent"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="30dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="6dp"
+                android:text="@string/dict_recent_clear_short"
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
         </LinearLayout>
+    </LinearLayout>
 
-        <!-- Inline Quick Create-Deck Row (Zero Modal) -->
+    <!-- 1-Tap Prompt Banner while typing a valid lookup word -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardDictLookupPrompt"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="10dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone"
+        app:cardBackgroundColor="@color/card_bg"
+        app:cardCornerRadius="15dp"
+        app:cardElevation="0dp"
+        app:strokeColor="@color/brand_primary_container"
+        app:strokeWidth="1dp">
+
         <LinearLayout
-            android:id="@+id/layoutDictInlineCreateDeck"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:visibility="gone">
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp">
 
-            <EditText
-                android:id="@+id/etDictInlineDeckName"
+            <LinearLayout
                 android:layout_width="0dp"
-                android:layout_height="40dp"
+                android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:background="@drawable/bg_search_box"
-                android:hint="Tên bộ thẻ mới…"
-                android:importantForAutofill="no"
-                android:inputType="textCapSentences"
-                android:maxLines="1"
-                android:paddingHorizontal="12dp"
-                android:textColor="@color/text_primary"
-                android:textColorHint="@color/text_muted"
-                android:textSize="13.5sp" />
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvDictLookupPromptTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/brand_primary_dark"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:text="@string/dict_lookup_prompt_sub"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
 
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnDictSaveInlineDeck"
+                android:id="@+id/btnDictPromptTrigger"
+                style="@style/Widget.Material3.Button.TonalButton"
                 android:layout_width="wrap_content"
-                android:layout_height="40dp"
+                android:layout_height="34dp"
                 android:layout_marginStart="8dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:minWidth="0dp"
-                android:paddingHorizontal="14dp"
-                android:text="@string/common_save"
-                android:textSize="13sp"
+                android:paddingHorizontal="12dp"
+                android:text="@string/dict_btn_lookup_now"
+                android:textSize="12sp"
                 android:textStyle="bold"
                 app:cornerRadius="10dp" />
-
-            <ImageButton
-                android:id="@+id/btnDictCancelInlineDeck"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
-                android:layout_marginStart="2dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/common_cancel"
-                android:padding="9dp"
-                android:src="@drawable/ic_close"
-                app:tint="@color/text_muted" />
         </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
-        <!-- Inline Live Lookup & Save Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardDictInlineLookup"
+    <!-- Main Body: Swaps cleanly between Saved Wordbook and Inline Deep Dictionary Result -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <!-- A. Saved Vocabulary Wordbook -->
+        <LinearLayout
+            android:id="@+id/layoutDictWordbook"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/card_bg"
-            app:cardCornerRadius="15dp"
-            app:cardElevation="3dp"
-            app:strokeWidth="0dp">
+            android:layout_height="match_parent"
+            android:orientation="vertical">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="14dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/tvDictInlineLookupWord"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:textColor="@color/text_primary"
-                        android:textSize="16.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvDictInlineLookupMeta"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:layout_weight="1"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textColor="@color/brand_primary"
-                        android:textSize="12.5sp" />
-
-                    <ProgressBar
-                        android:id="@+id/progressDictInlineLookup"
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:layout_marginEnd="6dp"
-                        android:visibility="gone" />
-
-                    <ImageButton
-                        android:id="@+id/btnDictInlineLookupSpeak"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/dict_btn_speak"
-                        android:padding="8dp"
-                        android:src="@drawable/ic_volume_up"
-                        app:tint="@color/brand_primary" />
-
-                    <ImageButton
-                        android:id="@+id/btnDictInlineLookupClose"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="@string/common_close"
-                        android:padding="9dp"
-                        android:src="@drawable/ic_close"
-                        app:tint="@color/text_muted" />
-                </LinearLayout>
-
-                <EditText
-                    android:id="@+id/etDictInlineLookupMeaning"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:background="@drawable/bg_lang_pill_selector"
-                    android:hint="@string/dict_hint_meaning"
-                    android:importantForAutofill="no"
-                    android:inputType="textCapSentences"
-                    android:maxLines="3"
-                    android:paddingHorizontal="12dp"
-                    android:paddingVertical="9dp"
-                    android:textColor="@color/text_primary"
-                    android:textColorHint="@color/text_muted"
-                    android:textSize="14sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:gravity="end|center_vertical"
-                    android:orientation="horizontal">
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnDictInlineLookupSave"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minWidth="0dp"
-                        android:paddingHorizontal="16dp"
-                        android:text="@string/dict_quicksave_save_btn"
-                        android:textSize="13sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="10dp"
-                        app:icon="@drawable/ic_water_drop"
-                        app:iconGravity="textStart"
-                        app:iconSize="15dp" />
-                </LinearLayout>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- Inline Collapsible Manual Add-Word Card -->
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/cardDictInlineAdd"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:visibility="gone"
-            app:cardBackgroundColor="@color/card_bg"
-            app:cardCornerRadius="15dp"
-            app:cardElevation="3dp"
-            app:strokeWidth="0dp">
-
-            <ScrollView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:scrollbars="none">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="12dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal">
-
-                        <EditText
-                            android:id="@+id/etInlineAddWord"
-                            android:layout_width="0dp"
-                            android:layout_height="38dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/bg_search_box"
-                            android:hint="Từ vựng *"
-                            android:importantForAutofill="no"
-                            android:inputType="text"
-                            android:maxLines="1"
-                            android:paddingHorizontal="12dp"
-                            android:textColor="@color/text_primary"
-                            android:textColorHint="@color/text_muted"
-                            android:textSize="13.5sp" />
-
-                        <EditText
-                            android:id="@+id/etInlineAddPhonetic"
-                            android:layout_width="110dp"
-                            android:layout_height="38dp"
-                            android:layout_marginStart="8dp"
-                            android:background="@drawable/bg_search_box"
-                            android:hint="Phiên âm"
-                            android:importantForAutofill="no"
-                            android:inputType="text"
-                            android:maxLines="1"
-                            android:paddingHorizontal="10dp"
-                            android:textColor="@color/text_primary"
-                            android:textColorHint="@color/text_muted"
-                            android:textSize="13sp" />
-                    </LinearLayout>
-
-                    <EditText
-                        android:id="@+id/etInlineAddMeaning"
-                        android:layout_width="match_parent"
-                        android:layout_height="38dp"
-                        android:layout_marginTop="6dp"
-                        android:background="@drawable/bg_search_box"
-                        android:hint="Nghĩa *"
-                        android:importantForAutofill="no"
-                        android:inputType="textCapSentences"
-                        android:maxLines="1"
-                        android:paddingHorizontal="12dp"
-                        android:textColor="@color/text_primary"
-                        android:textColorHint="@color/text_muted"
-                        android:textSize="13.5sp" />
-
-                    <EditText
-                        android:id="@+id/etInlineAddExample"
-                        android:layout_width="match_parent"
-                        android:layout_height="38dp"
-                        android:layout_marginTop="6dp"
-                        android:background="@drawable/bg_search_box"
-                        android:hint="Câu ví dụ (tùy chọn)"
-                        android:importantForAutofill="no"
-                        android:inputType="textCapSentences"
-                        android:maxLines="1"
-                        android:paddingHorizontal="12dp"
-                        android:textColor="@color/text_primary"
-                        android:textColorHint="@color/text_muted"
-                        android:textSize="13sp" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:gravity="end|center_vertical"
-                        android:orientation="horizontal">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnCancelInlineAdd"
-                            style="@style/Widget.Material3.Button.TextButton"
-                            android:layout_width="wrap_content"
-                            android:layout_height="34dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:text="@string/common_cancel"
-                            android:textSize="13sp" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btnConfirmInlineAdd"
-                            android:layout_width="wrap_content"
-                            android:layout_height="34dp"
-                            android:layout_marginStart="6dp"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:minWidth="0dp"
-                            android:paddingHorizontal="16dp"
-                            android:text="@string/common_save"
-                            android:textSize="13sp"
-                            android:textStyle="bold"
-                            app:cornerRadius="10dp" />
-                    </LinearLayout>
-                </LinearLayout>
-            </ScrollView>
-        </com.google.android.material.card.MaterialCardView>
-
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_marginTop="8dp"
-            android:layout_weight="1">
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rvDictItems"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:clipToPadding="false"
-                android:paddingBottom="16dp" />
-
-            <LinearLayout
-                android:id="@+id/layoutDictEmpty"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center"
-                android:gravity="center"
-                android:orientation="vertical"
-                android:paddingHorizontal="24dp"
-                android:visibility="gone">
-
-                <ImageView
-                    android:layout_width="76dp"
-                    android:layout_height="76dp"
-                    android:layout_marginBottom="10dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_mascot_sprout" />
+                android:gravity="center_vertical"
+                android:paddingStart="18dp"
+                android:paddingTop="14dp"
+                android:paddingEnd="18dp">
 
                 <TextView
-                    android:id="@+id/tvDictEmpty"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:gravity="center"
-                    android:text="@string/dict_empty_state"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="14sp" />
+                    android:layout_weight="1"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="@string/dict_saved_title"
+                    android:textColor="@color/text_primary"
+                    android:textSize="18sp" />
+
+                <TextView
+                    android:id="@+id/tvDictCountBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/text_muted"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical">
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDictEmptyLookupQuery"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="38dp"
-                    android:layout_marginTop="10dp"
+                    android:id="@+id/btnDictDeckFilter"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:gravity="start|center_vertical"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:text="@string/dict_quicksave_title"
+                    android:maxLines="1"
+                    android:text="@string/dict_all_decks"
+                    android:textColor="@color/text_secondary"
                     android:textSize="13sp"
-                    android:textStyle="bold"
-                    android:visibility="gone"
-                    app:cornerRadius="10dp" />
+                    app:cornerRadius="12dp"
+                    app:icon="@drawable/anki_ic_chevron_down"
+                    app:iconGravity="end"
+                    app:iconTint="@color/text_muted"
+                    app:strokeColor="@color/border_subtle" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDictSort"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="6dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp"
+                    app:icon="@drawable/anki_ic_chevron_down"
+                    app:iconGravity="end"
+                    app:iconTint="@color/text_muted" />
             </LinearLayout>
-        </FrameLayout>
-    </LinearLayout>
+
+            <!-- SRS Card Status Filter Chips -->
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:layout_marginBottom="6dp"
+                android:clipToPadding="false"
+                android:paddingHorizontal="16dp"
+                android:scrollbars="none">
+
+                <com.google.android.material.chip.ChipGroup
+                    android:id="@+id/chipGroupDictStatus"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:selectionRequired="true"
+                    app:singleLine="true"
+                    app:singleSelection="true">
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipDictStatusAll"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:checked="true"
+                        android:text="@string/dict_status_all" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipDictStatusNew"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/dict_status_new" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipDictStatusRelearning"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/dict_status_relearning" />
+
+                    <com.google.android.material.chip.Chip
+                        android:id="@+id/chipDictStatusReview"
+                        style="@style/Widget.Material3.Chip.Filter"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/dict_status_review" />
+                </com.google.android.material.chip.ChipGroup>
+            </HorizontalScrollView>
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvDictItems"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:clipToPadding="false"
+                    android:paddingHorizontal="16dp"
+                    android:paddingBottom="16dp" />
+
+                <ProgressBar
+                    android:id="@+id/progressDictList"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_gravity="center"
+                    android:indeterminateTint="@color/brand_primary" />
+
+                <ScrollView
+                    android:id="@+id/layoutDictEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:fillViewport="true"
+                    android:visibility="gone">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="28dp"
+                        android:paddingVertical="18dp">
+
+                        <ImageView
+                            android:id="@+id/imgDictEmpty"
+                            android:layout_width="88dp"
+                            android:layout_height="88dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_mascot_sprout" />
+
+                        <TextView
+                            android:id="@+id/tvDictEmptyTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="10dp"
+                            android:gravity="center"
+                            android:textColor="@color/text_primary"
+                            android:textSize="18sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/tvDictEmpty"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:gravity="center"
+                            android:lineSpacingExtra="3dp"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13.5sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnDictEmptyAction"
+                            style="@style/Widget.Material3.Button.TonalButton"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:minHeight="44dp"
+                            app:cornerRadius="22dp" />
+                    </LinearLayout>
+                </ScrollView>
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- B. Inline Deep Dictionary Lookup View -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/scrollDictLookupResult"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:paddingHorizontal="16dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="24dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <!-- Loading State -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/layoutDictLookupLoading"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="@color/card_bg"
+                    app:cardCornerRadius="18dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="@color/border_subtle"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:padding="18dp">
+
+                        <ProgressBar
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:indeterminateTint="@color/brand_primary" />
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="12dp"
+                            android:layout_weight="1"
+                            android:text="@string/dict_lookup_loading"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Dictionary Entry Card -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardDictLookupContent"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="@color/card_bg"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="2dp"
+                    app:strokeColor="@color/brand_primary_container"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <!-- Word + Audio + Close Header -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="top"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:id="@+id/tvDictLookupWord"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="sans-serif-medium"
+                                    android:textColor="@color/text_primary"
+                                    android:textIsSelectable="true"
+                                    android:textSize="23sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvDictLookupMeta"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="2dp"
+                                    android:textColor="@color/brand_primary_dark"
+                                    android:textSize="13.5sp"
+                                    android:visibility="gone" />
+                            </LinearLayout>
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnDictLookupSpeak"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="42dp"
+                                android:layout_height="42dp"
+                                android:layout_marginStart="8dp"
+                                android:contentDescription="@string/dict_btn_speak"
+                                android:insetLeft="0dp"
+                                android:insetTop="0dp"
+                                android:insetRight="0dp"
+                                android:insetBottom="0dp"
+                                android:minWidth="0dp"
+                                android:padding="0dp"
+                                app:cornerRadius="21dp"
+                                app:icon="@drawable/ic_volume_up"
+                                app:iconGravity="textStart"
+                                app:iconPadding="0dp"
+                                app:iconSize="20dp"
+                                app:iconTint="@color/brand_primary_dark" />
+
+                            <ImageButton
+                                android:id="@+id/btnDictLookupClose"
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:layout_marginStart="4dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/common_close"
+                                android:padding="9dp"
+                                android:src="@drawable/ic_close"
+                                app:tint="@color/text_muted" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvDictLookupSavedBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:background="@drawable/bg_status_pill_success"
+                            android:paddingHorizontal="10dp"
+                            android:paddingVertical="3dp"
+                            android:text="@string/dict_inline_saved_badge"
+                            android:textColor="@color/status_success"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+
+                        <TextView
+                            android:id="@+id/tvDictLookupNotice"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13sp"
+                            android:visibility="gone" />
+
+                        <!-- Primary Meaning & Bilingual Example Zone -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:background="@drawable/bg_translator_output_zone"
+                            android:orientation="vertical"
+                            android:padding="14dp">
+
+                            <TextView
+                                android:id="@+id/tvDictLookupMeaning"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:lineSpacingExtra="3dp"
+                                android:textColor="@color/brand_primary"
+                                android:textIsSelectable="true"
+                                android:textSize="18sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvDictLookupEnglishDef"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:lineSpacingExtra="2dp"
+                                android:textColor="@color/text_secondary"
+                                android:textIsSelectable="true"
+                                android:textSize="13.5sp"
+                                android:visibility="gone" />
+
+                            <TextView
+                                android:id="@+id/tvDictLookupExample"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:lineSpacingExtra="2dp"
+                                android:textColor="@color/text_primary"
+                                android:textIsSelectable="true"
+                                android:textSize="13.5sp"
+                                android:visibility="gone" />
+
+                            <TextView
+                                android:id="@+id/tvDictLookupExampleMeaning"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:lineSpacingExtra="2dp"
+                                android:textColor="@color/text_muted"
+                                android:textSize="12.5sp"
+                                android:visibility="gone" />
+                        </LinearLayout>
+
+                        <!-- Action Row: Save directly or Customize/Open Detail -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:orientation="horizontal">
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnDictLookupSave"
+                                android:layout_width="0dp"
+                                android:layout_height="44dp"
+                                android:layout_weight="1"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:text="@string/dict_inline_save_btn"
+                                android:textColor="@color/brand_on_primary"
+                                android:textSize="13.5sp"
+                                android:textStyle="bold"
+                                app:backgroundTint="@color/brand_primary"
+                                app:cornerRadius="12dp" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnDictLookupCustomize"
+                                style="@style/Widget.Material3.Button.TonalButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="44dp"
+                                android:layout_marginStart="8dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:minWidth="0dp"
+                                android:paddingHorizontal="14dp"
+                                android:text="@string/dict_inline_customize_btn"
+                                android:textSize="12.5sp"
+                                android:textStyle="bold"
+                                app:cornerRadius="12dp" />
+                        </LinearLayout>
+
+                        <!-- Inline Multi-Sense & Synonyms/Antonyms -->
+                        <LinearLayout
+                            android:id="@+id/layoutDictLookupSenses"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp"
+                            android:orientation="vertical"
+                            android:visibility="gone">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginBottom="8dp"
+                                android:text="@string/dict_inline_senses_title"
+                                android:textColor="@color/text_primary"
+                                android:textSize="14.5sp"
+                                android:textStyle="bold" />
+
+                            <LinearLayout
+                                android:id="@+id/containerDictSenses"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:orientation="vertical" />
+
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnDictLookupAllSenses"
+                                style="@style/Widget.Material3.Button.TextButton"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:visibility="gone" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+    </FrameLayout>
 </LinearLayout>

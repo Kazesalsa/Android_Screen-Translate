@@ -2,6 +2,7 @@ package com.dack.screentranslate.common;
 
 import com.dack.screentranslate.common.model.enums.CardStatus;
 import com.dack.screentranslate.common.model.enums.CardType;
+import com.dack.screentranslate.common.utils.LanguageCatalog;
 import com.dack.screentranslate.common.utils.SrsUiFormatter;
 import com.dack.screentranslate.common.utils.TtsLocaleHelper;
 
@@ -38,5 +39,17 @@ public class UiHelpersTest {
         assertEquals("Từ vựng → Nghĩa", SrsUiFormatter.formatCardType(CardType.FRONT_TO_BACK));
         assertEquals("Nghĩa → Nhớ từ", SrsUiFormatter.formatCardType(CardType.BACK_TO_FRONT));
         assertEquals("Nghe → Đoán từ", SrsUiFormatter.formatCardType(CardType.LISTENING));
+    }
+
+    @Test
+    public void languageCatalog_resolvesLabelsCodesAndPairsSafely() {
+        assertEquals(0, LanguageCatalog.indexOf(null));
+        assertEquals(0, LanguageCatalog.indexOf("unknown"));
+        assertEquals(1, LanguageCatalog.indexOf(" VI "));
+        assertEquals("Tiếng Nhật", LanguageCatalog.labelOf("ja"));
+        assertEquals("EN", LanguageCatalog.shortCode(null));
+        assertEquals("KO", LanguageCatalog.shortCode("ko"));
+        assertEquals("EN → VI", LanguageCatalog.formatPair("en", "vi"));
+        assertEquals("JA → VI", LanguageCatalog.formatPair("ja", "vi"));
     }
 }

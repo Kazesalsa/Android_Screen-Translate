@@ -74,6 +74,16 @@ public class TranslationHistoryRepository {
     }
 
     /**
+     * Quan sát tối đa {@code limit} bản dịch gần nhất theo thời gian tạo giảm dần (phục vụ Trang chủ).
+     */
+    @NonNull
+    public LiveData<List<TranslationHistoryEntity>> observeRecentHistory(int limit) {
+        String userId = sessionProvider.getCurrentUserId();
+        int safeLimit = limit > 0 ? limit : 3;
+        return historyDao.observeRecentHistory(userId, safeLimit);
+    }
+
+    /**
      * Ghi nhận một bản dịch mới vào bảng {@code translation_history}.
      * Bỏ qua văn bản rỗng, tự động chống trùng bản ghi gần nhất trong vòng {@link #DEDUPE_WINDOW_MS},
      * và tự dọn còn tối đa {@link #MAX_UNPINNED_HISTORY} bản ghi chưa ghim.
