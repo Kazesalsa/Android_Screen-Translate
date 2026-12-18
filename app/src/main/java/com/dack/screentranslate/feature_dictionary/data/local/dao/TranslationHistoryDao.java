@@ -34,6 +34,15 @@ public interface TranslationHistoryDao {
             boolean pinnedOnly
     );
 
+    @Query("SELECT * FROM translation_history "
+            + "WHERE user_id = :userId "
+            + "ORDER BY created_at DESC, id DESC "
+            + "LIMIT :limit")
+    LiveData<List<TranslationHistoryEntity>> observeRecentHistory(
+            @NonNull String userId,
+            int limit
+    );
+
     @Nullable
     @Query("SELECT * FROM translation_history "
             + "WHERE user_id = :userId "

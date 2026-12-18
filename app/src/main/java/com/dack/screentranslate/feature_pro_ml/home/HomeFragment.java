@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.content.res.ColorStateList;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -24,6 +25,7 @@ import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
@@ -33,53 +35,72 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.fragment.app.Fragment;
 
 import com.dack.screentranslate.R;
 import com.dack.screentranslate.common.contract.VocabSaveContract;
 import com.dack.screentranslate.common.contract.WordTranslateContract;
+import com.dack.screentranslate.common.main.MainActivity;
+import com.dack.screentranslate.common.model.Deck;
+import com.dack.screentranslate.common.utils.LanguageCatalog;
 import com.dack.screentranslate.common.utils.PermissionHelper;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.TtsLocaleHelper;
 import com.dack.screentranslate.common.utils.WindowInsetsHelper;
+import com.dack.screentranslate.feature_anki.garden.GrowthStage;
 import com.dack.screentranslate.feature_anki.garden.StudyGardenActivity;
 import com.dack.screentranslate.feature_anki.garden.StudyGardenManager;
+import com.dack.screentranslate.feature_anki.garden.TreeArtworkView;
 import com.dack.screentranslate.feature_anki.garden.TreeSpecies;
+import com.dack.screentranslate.feature_anki.srs.DeckStudyStats;
+import com.dack.screentranslate.feature_anki.ui.AnkiDataBridge;
+import com.dack.screentranslate.feature_anki.ui.FlashcardSessionActivity;
 import com.dack.screentranslate.feature_dictionary.DictionaryModule;
-import com.dack.screentranslate.feature_dictionary.domain.lookup.LookupResponse;
+import com.dack.screentranslate.feature_dictionary.data.local.entity.TranslationHistoryEntity;
+import com.dack.screentranslate.feature_dictionary.data.local.model.DeckWithNoteCount;
 import com.dack.screentranslate.feature_dictionary.domain.tokenizer.WordToken;
+import com.dack.screentranslate.feature_dictionary.domain.tokenizer.WordTokenizer;
 import com.dack.screentranslate.feature_dictionary.quicksave.QuickSaveController;
+import com.dack.screentranslate.feature_dictionary.quicksave.QuickSaveWordDialogView;
+import com.dack.screentranslate.feature_dictionary.ui.DictionaryWordSheet;
 import com.dack.screentranslate.feature_dictionary.ui.HistoryActivity;
-import com.dack.screentranslate.feature_dictionary.viewmodel.ResultCallback;
+import com.dack.screentranslate.feature_dictionary.ui.VocabDetailActivity;
 import com.dack.screentranslate.feature_overlay.service.ScreenTranslateService;
 import com.dack.screentranslate.feature_overlay.subtitle.SubtitleSessionManager;
 import com.dack.screentranslate.feature_overlay.subtitle.SubtitleTranscriptActivity;
 import com.dack.screentranslate.feature_pro_ml.ml.MlKitTranslateManager;
 import com.dack.screentranslate.feature_pro_ml.pro.ProUpgradeActivity;
 import com.dack.screentranslate.feature_pro_ml.pro.SubscriptionManager;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.snackbar.Snackbar;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Tab Dịch chính (TV2 + điều khiển Overlay TV1):
- * - Khung dịch văn bản trực tiếp ngay trên trang (Inline Translator) không dùng pop-up,
- *   tự động tách từ để tra nghĩa và lưu vào Anki ngay trong cùng một thẻ.
- * - Cụm điều khiển Nút nổi màn hình & Phụ đề trực tiếp gọn nhẹ, ẩn hoàn toàn các cảnh báo quyền khi đã cấp đủ.
+ * Trang chủ trung tâm của ứng dụng Screen Translate:
+ * <ul>
+ *     <li>Hero Card "Dịch trên màn hình" + Phụ đề trực tiếp (core value proposition).</li>
+ *     <li>Thanh chọn cặp ngôn ngữ dùng chung &amp; trạng thái gói offline.</li>
+ *     <li>Khung "Dịch văn bản nhanh" thu gọn mặc định, mở ra khi cần và chuyển tiếp mượt sang
+ *         {@link DictionaryWordSheet} khi người dùng muốn tra sâu hoặc lưu vào bộ thẻ Anki.</li>
+ *     <li>Thẻ "Học tập hôm nay" + "Dịch gần đây" (hoặc hướng dẫn 3 bước cho người mới).</li>
+ * </ul>
  */
 public class HomeFragment extends Fragment {
 
-    private static final String[] LANG_CODES = {"en", "vi", "ja", "ko", "zh", "fr", "de", "es"};
-    private static final String[] LANG_LABELS = {
-            "Tiếng Anh", "Tiếng Việt", "Tiếng Nhật", "Tiếng Hàn",
-            "Tiếng Trung", "Tiếng Pháp", "Tiếng Đức", "Tây Ban Nha"
-    };
     private static final long INLINE_TRANSLATE_DEBOUNCE_MS = 420L;
     private static final long HISTORY_LOG_DEBOUNCE_MS = 1_800L;
+    private static final int RECENT_HISTORY_LIMIT = 3;
 
     private PrefsManager prefsManager;
     private SubscriptionManager subscriptionManager;
@@ -92,6 +113,7 @@ public class HomeFragment extends Fragment {
     @Nullable
     private Runnable pendingHistoryRunnable;
 
+    private TextView tvHeaderSubtitle;
     private View layoutGardenPill;
     private TextView tvHomeStreakCount;
     private TextView tvHomeGardenPercent;
@@ -100,12 +122,19 @@ public class HomeFragment extends Fragment {
     private Spinner spinnerTargetLang;
     private ImageButton btnSwapLang;
 
+    private View layoutOfflineReadyStrip;
+    private TextView tvOfflineReadyStatus;
     private View layoutOfflineModelBanner;
     private TextView tvModelStatus;
     private Button btnPrepareModel;
     private ProgressBar progressModelDownload;
 
-    // Inline Translator views
+    // Quick Translate (collapsed trigger + expanded card)
+    private View cardQuickTranslateTrigger;
+    private TextView tvQuickTriggerSubtitle;
+    private View btnQuickPasteTrigger;
+    private View cardInlineTranslator;
+    private View btnInlineCollapse;
     private EditText etInlineInput;
     private Button btnInlinePaste;
     private View btnInlineSpeakSource;
@@ -116,22 +145,22 @@ public class HomeFragment extends Fragment {
     private TextView tvInlineOutput;
     private View btnInlineSpeakTarget;
     private View btnInlineCopy;
+    private MaterialButton btnDeepLookup;
+    private View tvInlineWordTapHint;
     private View scrollInlineWords;
     private ChipGroup chipGroupInlineWords;
-    private View layoutInlineWordCard;
-    private TextView tvInlineWordTitle;
-    private TextView tvInlineWordMeaning;
-    private ProgressBar progressInlineWordLookup;
-    private Button btnInlineSaveWord;
 
-    // Overlay & Subtitle views
+    // Overlay Hero & Subtitle views
     private View cardMissingPermissions;
+    private TextView tvPermProgress;
     private View rowPermOverlay;
     private View rowPermNotif;
+    private View layoutHeroSurface;
+    private TextView tvHeroDesc;
     private View viewStatusDot;
     private TextView tvOverlayStatus;
-    private Button btnToggleOverlay;
-    private Button btnCaptureNow;
+    private MaterialButton btnToggleOverlay;
+    private MaterialButton btnCaptureNow;
     private MaterialSwitch switchAutoTranslate;
     private View chipGroupAutoSpeed;
     private Chip chipSpeedFast;
@@ -140,18 +169,34 @@ public class HomeFragment extends Fragment {
     private Button btnStartSubtitle;
     private Button btnOpenTranscript;
 
+    // Retention loop: Today Study + Recent History / Onboarding
+    private View cardTodayStudy;
+    private TreeArtworkView treeViewToday;
+    private TextView tvTodayGardenBadge;
+    private TextView tvTodaySubtitle;
+    private MaterialButton btnTodayAction;
+    private View layoutRecentSection;
+    private LinearLayout containerRecentItems;
+    private View cardOnboarding;
+
     private boolean suppressSpinnerEvents = false;
     private boolean suppressSwitchEvents = false;
     private int inlineTranslationSeq = 0;
     private int modelCheckSeq = 0;
+    private boolean offlineModelsReady = false;
 
     private String lastSourceText = "";
     private String lastTranslatedText = "";
     private String lastLoggedHistoryKey = "";
     @Nullable
-    private LookupResponse currentInlineLookup;
+    private String singleLookupCandidate;
+    private final List<DeckWithNoteCount> currentDecks = new ArrayList<>();
     @Nullable
-    private String currentInlineWord;
+    private DictionaryWordSheet wordSheet;
+
+    private int cachedReadyCardsCount = 0;
+    private int cachedTotalCardsCount = 0;
+    private final ArrayList<String> cachedStudyDeckIds = new ArrayList<>();
 
     @Nullable
     private TextToSpeech textToSpeech;
@@ -238,10 +283,9 @@ public class HomeFragment extends Fragment {
 
     private final ActivityResultLauncher<Intent> overlayPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
-                if (!isAdded()) {
-                    return;
+                if (isAdded()) {
+                    refreshPermissionsChecklist();
                 }
-                refreshPermissionsChecklist();
             });
 
     private final ActivityResultLauncher<String> notificationPermissionLauncher =
@@ -308,9 +352,8 @@ public class HomeFragment extends Fragment {
         bindViews(view);
         setupLanguageSpinners();
         bindEvents();
-        refreshTierAndSelections();
-        refreshPermissionsChecklist();
-        refreshSubtitleCountBadge();
+        observeHomeStreams();
+        refreshAllHomeState();
     }
 
     @Override
@@ -324,7 +367,9 @@ public class HomeFragment extends Fragment {
     @Override
     public void onResume() {
         super.onResume();
-        refreshAllHomeState();
+        if (!isHidden()) {
+            refreshAllHomeState();
+        }
     }
 
     @Override
@@ -333,24 +378,6 @@ public class HomeFragment extends Fragment {
         if (!hidden && isAdded() && getView() != null) {
             refreshAllHomeState();
         }
-    }
-
-    private void refreshAllHomeState() {
-        refreshGardenPill();
-        refreshTierAndSelections();
-        refreshPermissionsChecklist();
-        refreshSubtitleCountBadge();
-        updateOverlayStatusUi();
-    }
-
-    private void refreshGardenPill() {
-        if (!isAdded() || tvHomeStreakCount == null || tvHomeGardenPercent == null) {
-            return;
-        }
-        StudyGardenManager garden = StudyGardenManager.getInstance(requireContext());
-        TreeSpecies active = garden.getActiveSpecies();
-        tvHomeStreakCount.setText(String.valueOf(garden.getStreakDays()));
-        tvHomeGardenPercent.setText(garden.getSpeciesProgressPercent(active) + "%");
     }
 
     @Override
@@ -364,6 +391,10 @@ public class HomeFragment extends Fragment {
     public void onDestroyView() {
         super.onDestroyView();
         cancelPendingCallbacks();
+        if (wordSheet != null) {
+            wordSheet.dismiss();
+            wordSheet = null;
+        }
         if (quickSaveController != null) {
             quickSaveController.cancelPendingLookup();
         }
@@ -403,6 +434,7 @@ public class HomeFragment extends Fragment {
         if (topBar != null) {
             WindowInsetsHelper.applyTopInset(topBar);
         }
+        tvHeaderSubtitle = view.findViewById(R.id.tvHomeHeaderSubtitle);
         layoutGardenPill = view.findViewById(R.id.layoutHomeGardenPill);
         tvHomeStreakCount = view.findViewById(R.id.tvHomeStreakCount);
         tvHomeGardenPercent = view.findViewById(R.id.tvHomeGardenPercent);
@@ -411,11 +443,18 @@ public class HomeFragment extends Fragment {
         spinnerTargetLang = view.findViewById(R.id.spinnerTargetLang);
         btnSwapLang = view.findViewById(R.id.btnSwapLang);
 
+        layoutOfflineReadyStrip = view.findViewById(R.id.layoutOfflineReadyStrip);
+        tvOfflineReadyStatus = view.findViewById(R.id.tvOfflineReadyStatus);
         layoutOfflineModelBanner = view.findViewById(R.id.layoutOfflineModelBanner);
         tvModelStatus = view.findViewById(R.id.tvModelStatus);
         btnPrepareModel = view.findViewById(R.id.btnPrepareModel);
         progressModelDownload = view.findViewById(R.id.progressModelDownload);
 
+        cardQuickTranslateTrigger = view.findViewById(R.id.cardQuickTranslateTrigger);
+        tvQuickTriggerSubtitle = view.findViewById(R.id.tvHomeQuickTriggerSubtitle);
+        btnQuickPasteTrigger = view.findViewById(R.id.btnHomeQuickPaste);
+        cardInlineTranslator = view.findViewById(R.id.cardInlineTranslator);
+        btnInlineCollapse = view.findViewById(R.id.btnInlineCollapse);
         etInlineInput = view.findViewById(R.id.etHomeInlineInput);
         btnInlinePaste = view.findViewById(R.id.btnInlinePaste);
         btnInlineSpeakSource = view.findViewById(R.id.btnInlineSpeakSource);
@@ -426,18 +465,18 @@ public class HomeFragment extends Fragment {
         tvInlineOutput = view.findViewById(R.id.tvHomeInlineOutput);
         btnInlineSpeakTarget = view.findViewById(R.id.btnInlineSpeakTarget);
         btnInlineCopy = view.findViewById(R.id.btnInlineCopy);
+        btnDeepLookup = view.findViewById(R.id.btnHomeDeepLookup);
+        tvInlineWordTapHint = view.findViewById(R.id.tvInlineWordTapHint);
         scrollInlineWords = view.findViewById(R.id.scrollInlineWords);
         chipGroupInlineWords = view.findViewById(R.id.chipGroupInlineWords);
-        layoutInlineWordCard = view.findViewById(R.id.layoutInlineWordCard);
-        tvInlineWordTitle = view.findViewById(R.id.tvInlineWordTitle);
-        tvInlineWordMeaning = view.findViewById(R.id.tvInlineWordMeaning);
-        progressInlineWordLookup = view.findViewById(R.id.progressInlineWordLookup);
-        btnInlineSaveWord = view.findViewById(R.id.btnInlineSaveWord);
 
         cardMissingPermissions = view.findViewById(R.id.cardMissingPermissions);
+        tvPermProgress = view.findViewById(R.id.tvHomePermProgress);
         rowPermOverlay = view.findViewById(R.id.rowPermOverlay);
         rowPermNotif = view.findViewById(R.id.rowPermNotif);
 
+        layoutHeroSurface = view.findViewById(R.id.layoutHeroSurface);
+        tvHeroDesc = view.findViewById(R.id.tvHomeHeroDesc);
         viewStatusDot = view.findViewById(R.id.viewHomeStatusDot);
         tvOverlayStatus = view.findViewById(R.id.tvHomeOverlayStatus);
         btnToggleOverlay = view.findViewById(R.id.btnToggleOverlay);
@@ -449,17 +488,22 @@ public class HomeFragment extends Fragment {
         chipSpeedEco = view.findViewById(R.id.chipSpeedEco);
         btnStartSubtitle = view.findViewById(R.id.btnHomeStartSubtitle);
         btnOpenTranscript = view.findViewById(R.id.btnHomeOpenTranscript);
+
+        cardTodayStudy = view.findViewById(R.id.cardHomeTodayStudy);
+        treeViewToday = view.findViewById(R.id.treeViewHomeToday);
+        tvTodayGardenBadge = view.findViewById(R.id.tvHomeTodayGardenBadge);
+        tvTodaySubtitle = view.findViewById(R.id.tvHomeTodaySubtitle);
+        btnTodayAction = view.findViewById(R.id.btnHomeTodayAction);
+
+        layoutRecentSection = view.findViewById(R.id.layoutHomeRecentSection);
+        containerRecentItems = view.findViewById(R.id.containerHomeRecentItems);
+        cardOnboarding = view.findViewById(R.id.cardHomeOnboarding);
     }
 
     private void bindEvents() {
         if (layoutGardenPill != null) {
             layoutGardenPill.setOnClickListener(v ->
                     startActivity(new Intent(requireContext(), StudyGardenActivity.class)));
-        }
-        View btnHistory = getView() != null ? getView().findViewById(R.id.btnHomeHistory) : null;
-        if (btnHistory != null) {
-            btnHistory.setOnClickListener(v ->
-                    startActivity(new Intent(requireContext(), HistoryActivity.class)));
         }
         tvTierBadge.setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), ProUpgradeActivity.class)));
@@ -471,7 +515,23 @@ public class HomeFragment extends Fragment {
 
         btnPrepareModel.setOnClickListener(v -> prepareSelectedLanguageModel());
 
-        // Inline translation interactions
+        // Quick Translate trigger & collapsible workspace
+        cardQuickTranslateTrigger.setOnClickListener(v -> expandQuickTranslate(true));
+        btnQuickPasteTrigger.setOnClickListener(v -> {
+            CharSequence clip = readClipboard(requireContext());
+            if (clip == null || clip.toString().trim().isEmpty()) {
+                Toast.makeText(requireContext(), "Bộ nhớ tạm đang trống.", Toast.LENGTH_SHORT).show();
+                expandQuickTranslate(true);
+                return;
+            }
+            String pasted = clip.toString().trim();
+            expandQuickTranslate(false);
+            etInlineInput.setText(pasted);
+            etInlineInput.setSelection(pasted.length());
+            runInlineTranslationNow(pasted, true);
+        });
+        btnInlineCollapse.setOnClickListener(v -> collapseQuickTranslate());
+
         etInlineInput.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -507,11 +567,12 @@ public class HomeFragment extends Fragment {
             etInlineInput.setText("");
             lastSourceText = "";
             lastTranslatedText = "";
-            currentInlineLookup = null;
-            currentInlineWord = null;
+            singleLookupCandidate = null;
             progressInlineTranslate.setVisibility(View.GONE);
             layoutInlineResult.setVisibility(View.GONE);
-            layoutInlineWordCard.setVisibility(View.GONE);
+            btnDeepLookup.setVisibility(View.GONE);
+            tvInlineWordTapHint.setVisibility(View.GONE);
+            scrollInlineWords.setVisibility(View.GONE);
         });
 
         btnInlineTranslate.setOnClickListener(v -> {
@@ -524,13 +585,13 @@ public class HomeFragment extends Fragment {
         btnInlineSpeakSource.setOnClickListener(v -> {
             String text = etInlineInput.getText() != null ? etInlineInput.getText().toString().trim() : "";
             if (!text.isEmpty()) {
-                TtsLocaleHelper.speak(textToSpeech, ttsReady, text, prefsManager.getSourceLang(), "home_src_tts");
+                speakText(text, prefsManager.getSourceLang(), "home_src_tts");
             }
         });
 
         btnInlineSpeakTarget.setOnClickListener(v -> {
             if (!lastTranslatedText.isEmpty()) {
-                TtsLocaleHelper.speak(textToSpeech, ttsReady, lastTranslatedText, prefsManager.getTargetLang(), "home_dst_tts");
+                speakText(lastTranslatedText, prefsManager.getTargetLang(), "home_dst_tts");
             }
         });
 
@@ -546,7 +607,11 @@ public class HomeFragment extends Fragment {
             }
         });
 
-        btnInlineSaveWord.setOnClickListener(v -> saveCurrentInlineWord());
+        btnDeepLookup.setOnClickListener(v -> {
+            if (singleLookupCandidate != null && !singleLookupCandidate.isEmpty()) {
+                openWordLookupSheet(singleLookupCandidate, null);
+            }
+        });
 
         // Permissions & Screen Overlay interactions
         rowPermOverlay.setOnClickListener(v -> {
@@ -596,6 +661,218 @@ public class HomeFragment extends Fragment {
         btnStartSubtitle.setOnClickListener(v -> handleSubtitleButtonClick());
         btnOpenTranscript.setOnClickListener(v ->
                 startActivity(new Intent(requireContext(), SubtitleTranscriptActivity.class)));
+
+        // Retention actions
+        treeViewToday.setOnClickListener(v -> {
+            treeViewToday.playWaterBurst();
+            startActivity(new Intent(requireContext(), StudyGardenActivity.class));
+        });
+        cardTodayStudy.setOnClickListener(v -> {
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).navigateToTab(R.id.nav_study);
+            }
+        });
+        btnTodayAction.setOnClickListener(v -> handleTodayStudyAction());
+
+        View btnSeeAllHistory = getView() != null ? getView().findViewById(R.id.btnHomeSeeAllHistory) : null;
+        if (btnSeeAllHistory != null) {
+            btnSeeAllHistory.setOnClickListener(v ->
+                    startActivity(new Intent(requireContext(), HistoryActivity.class)));
+        }
+    }
+
+    private void observeHomeStreams() {
+        DictionaryModule module = DictionaryModule.getInstance(requireContext());
+        module.getVocabRepository().observeDecksWithCount().observe(getViewLifecycleOwner(), decks -> {
+            currentDecks.clear();
+            if (decks != null) {
+                currentDecks.addAll(decks);
+            }
+        });
+
+        module.getTranslationHistoryRepository()
+                .observeRecentHistory(RECENT_HISTORY_LIMIT)
+                .observe(getViewLifecycleOwner(), this::renderRecentHistorySection);
+    }
+
+    private void refreshAllHomeState() {
+        refreshGardenPill();
+        refreshTierAndSelections();
+        refreshPermissionsChecklist();
+        refreshSubtitleCountBadge();
+        updateOverlayStatusUi();
+        refreshTodayStudyCard();
+    }
+
+    private void refreshGardenPill() {
+        if (!isAdded() || tvHomeStreakCount == null || tvHomeGardenPercent == null) {
+            return;
+        }
+        StudyGardenManager garden = StudyGardenManager.getInstance(requireContext());
+        TreeSpecies active = garden.getActiveSpecies();
+        tvHomeStreakCount.setText(String.valueOf(garden.getStreakDays()));
+        tvHomeGardenPercent.setText(garden.getSpeciesProgressPercent(active) + "%");
+    }
+
+    private void refreshTodayStudyCard() {
+        if (!isAdded() || cardTodayStudy == null) {
+            return;
+        }
+        StudyGardenManager garden = StudyGardenManager.getInstance(requireContext());
+        TreeSpecies active = garden.getActiveSpecies();
+        GrowthStage stage = garden.getSpeciesStage(active);
+        int pct = garden.getSpeciesProgressPercent(active);
+        treeViewToday.setTreeState(active, stage, false);
+        tvTodayGardenBadge.setText(getString(R.string.home_today_garden_fmt, active.getDisplayName(), pct));
+
+        String userId = AnkiDataBridge.resolveCurrentUserId(requireContext());
+        AnkiDataBridge.loadDeckTreeWithStats(requireContext(), userId, new AnkiDataBridge.DeckTreeCallback() {
+            @Override
+            public void onLoaded(@NonNull AnkiDataBridge.DeckTreeSnapshot snapshot) {
+                if (!isAdded() || tvTodaySubtitle == null || btnTodayAction == null) {
+                    return;
+                }
+                int ready = 0;
+                int total = 0;
+                for (Deck root : snapshot.rootDecks) {
+                    DeckStudyStats stats = snapshot.statsMap.get(root.getId());
+                    if (stats != null) {
+                        ready += stats.getNewCount() + stats.getRelearningDueCount() + stats.getReviewDueCount();
+                        total += stats.getTotalCount();
+                    }
+                }
+                cachedReadyCardsCount = ready;
+                cachedTotalCardsCount = total;
+                cachedStudyDeckIds.clear();
+                for (Deck deck : snapshot.orderedDecks) {
+                    if (deck != null && deck.getId() != null && !deck.getId().trim().isEmpty()) {
+                        cachedStudyDeckIds.add(deck.getId().trim());
+                    }
+                }
+
+                int todayDone = garden.getTodayReviewedCards();
+                int dailyGoal = garden.getDailyGoalCards();
+                if (cachedStudyDeckIds.isEmpty() || cachedTotalCardsCount == 0) {
+                    tvTodaySubtitle.setText(R.string.home_today_empty);
+                    btnTodayAction.setText(R.string.home_today_btn_dict);
+                } else if (cachedReadyCardsCount > 0) {
+                    tvTodaySubtitle.setText(getString(
+                            R.string.home_today_due_fmt, cachedReadyCardsCount, todayDone, dailyGoal));
+                    btnTodayAction.setText(R.string.home_today_btn_study);
+                } else {
+                    tvTodaySubtitle.setText(getString(R.string.home_today_done_fmt, todayDone, dailyGoal));
+                    btnTodayAction.setText(R.string.home_today_btn_garden);
+                }
+            }
+
+            @Override
+            public void onError(@NonNull Exception e) {
+            }
+        });
+    }
+
+    private void handleTodayStudyAction() {
+        if (!isAdded()) {
+            return;
+        }
+        if (cachedStudyDeckIds.isEmpty() || cachedTotalCardsCount == 0) {
+            if (getActivity() instanceof MainActivity) {
+                ((MainActivity) getActivity()).navigateToTab(R.id.nav_dictionary);
+            }
+            return;
+        }
+        if (cachedReadyCardsCount > 0) {
+            Intent intent = new Intent(requireContext(), FlashcardSessionActivity.class);
+            intent.putExtra(FlashcardSessionActivity.EXTRA_QUICK_STUDY_ALL, true);
+            intent.putStringArrayListExtra(FlashcardSessionActivity.EXTRA_ORDERED_DECK_IDS, cachedStudyDeckIds);
+            intent.putExtra(FlashcardSessionActivity.EXTRA_DECK_NAME, "Học nhanh");
+            startActivity(intent);
+            return;
+        }
+        startActivity(new Intent(requireContext(), StudyGardenActivity.class));
+    }
+
+    private void renderRecentHistorySection(@Nullable List<TranslationHistoryEntity> items) {
+        if (!isAdded() || layoutRecentSection == null || cardOnboarding == null || containerRecentItems == null) {
+            return;
+        }
+        if (items == null || items.isEmpty()) {
+            layoutRecentSection.setVisibility(View.GONE);
+            cardOnboarding.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        cardOnboarding.setVisibility(View.GONE);
+        layoutRecentSection.setVisibility(View.VISIBLE);
+        containerRecentItems.removeAllViews();
+
+        LayoutInflater inflater = LayoutInflater.from(requireContext());
+        SimpleDateFormat timeFormat = new SimpleDateFormat("dd/MM HH:mm", Locale.getDefault());
+        int count = Math.min(items.size(), RECENT_HISTORY_LIMIT);
+        for (int i = 0; i < count; i++) {
+            TranslationHistoryEntity entity = items.get(i);
+            View row = inflater.inflate(R.layout.home_item_recent_translation, containerRecentItems, false);
+            TextView tvLang = row.findViewById(R.id.tvHomeRecentLangPair);
+            TextView tvTime = row.findViewById(R.id.tvHomeRecentTime);
+            TextView tvSource = row.findViewById(R.id.tvHomeRecentSource);
+            TextView tvTranslated = row.findViewById(R.id.tvHomeRecentTranslated);
+            View btnSaveWord = row.findViewById(R.id.btnHomeRecentSaveWord);
+
+            tvLang.setText(LanguageCatalog.formatPair(entity.getSourceLang(), entity.getTargetLang()));
+            tvTime.setText(timeFormat.format(new Date(entity.getCreatedAt())));
+            tvSource.setText(entity.getSourceText());
+            tvTranslated.setText(entity.getTranslatedText());
+
+            row.setOnClickListener(v -> {
+                expandQuickTranslate(false);
+                etInlineInput.setText(entity.getSourceText());
+                etInlineInput.setSelection(entity.getSourceText().length());
+                runInlineTranslationNow(entity.getSourceText(), false);
+            });
+            btnSaveWord.setOnClickListener(v -> QuickSaveWordDialogView.showInDialog(
+                    requireContext(),
+                    entity.getSourceText(),
+                    entity.getSourceLang(),
+                    entity.getTargetLang(),
+                    () -> {
+                        if (isAdded()) {
+                            refreshGardenPill();
+                            refreshTodayStudyCard();
+                        }
+                    }
+            ));
+            containerRecentItems.addView(row);
+        }
+    }
+
+    private void expandQuickTranslate(boolean requestFocusAndKeyboard) {
+        cardQuickTranslateTrigger.setVisibility(View.GONE);
+        cardInlineTranslator.setVisibility(View.VISIBLE);
+        if (requestFocusAndKeyboard) {
+            etInlineInput.requestFocus();
+            WindowInsetsControllerCompat controller = ViewCompat.getWindowInsetsController(etInlineInput);
+            if (controller != null) {
+                controller.show(WindowInsetsCompat.Type.ime());
+            }
+        }
+    }
+
+    private void collapseQuickTranslate() {
+        WindowInsetsControllerCompat controller = ViewCompat.getWindowInsetsController(etInlineInput);
+        if (controller != null) {
+            controller.hide(WindowInsetsCompat.Type.ime());
+        }
+        etInlineInput.clearFocus();
+        if (tvQuickTriggerSubtitle != null) {
+            String draft = etInlineInput.getText() != null ? etInlineInput.getText().toString().trim() : "";
+            if (draft.isEmpty()) {
+                tvQuickTriggerSubtitle.setText(R.string.home_inline_collapsed_hint);
+            } else {
+                tvQuickTriggerSubtitle.setText(draft);
+            }
+        }
+        cardInlineTranslator.setVisibility(View.GONE);
+        cardQuickTranslateTrigger.setVisibility(View.VISIBLE);
     }
 
     private void updateInlineInputActions(boolean hasText) {
@@ -611,9 +888,12 @@ public class HomeFragment extends Fragment {
             inlineTranslationSeq++;
             progressInlineTranslate.setVisibility(View.GONE);
             layoutInlineResult.setVisibility(View.GONE);
-            layoutInlineWordCard.setVisibility(View.GONE);
+            btnDeepLookup.setVisibility(View.GONE);
+            tvInlineWordTapHint.setVisibility(View.GONE);
+            scrollInlineWords.setVisibility(View.GONE);
             lastSourceText = "";
             lastTranslatedText = "";
+            singleLookupCandidate = null;
             return;
         }
         pendingTranslateRunnable = () -> runInlineTranslationNow(trimmedText, logImmediately);
@@ -682,9 +962,7 @@ public class HomeFragment extends Fragment {
 
     private void populateInlineWordChips(@NonNull String sentence) {
         chipGroupInlineWords.removeAllViews();
-        layoutInlineWordCard.setVisibility(View.GONE);
-        currentInlineLookup = null;
-        currentInlineWord = null;
+        singleLookupCandidate = null;
 
         List<WordToken> tokens = quickSaveController.tokenize(sentence);
         List<String> words = new ArrayList<>();
@@ -697,150 +975,81 @@ public class HomeFragment extends Fragment {
                 break;
             }
         }
-        if (words.isEmpty() && !sentence.contains(" ") && sentence.length() <= 40) {
+        if (words.isEmpty() && !sentence.contains(" ") && WordTokenizer.isValidLookupWord(sentence)) {
             words.add(sentence);
         }
 
+        if (words.size() == 1 && !sentence.contains(" ")) {
+            singleLookupCandidate = words.get(0);
+            btnDeepLookup.setVisibility(View.VISIBLE);
+        } else {
+            btnDeepLookup.setVisibility(View.GONE);
+        }
+
         if (words.isEmpty()) {
+            tvInlineWordTapHint.setVisibility(View.GONE);
             scrollInlineWords.setVisibility(View.GONE);
             return;
         }
 
+        tvInlineWordTapHint.setVisibility(View.VISIBLE);
         scrollInlineWords.setVisibility(View.VISIBLE);
         for (String word : words) {
             Chip chip = new Chip(requireContext());
             chip.setText(word);
-            chip.setCheckable(true);
+            chip.setCheckable(false);
+            chip.setClickable(true);
             chip.setEnsureMinTouchTargetSize(false);
-            chip.setOnClickListener(v -> {
-                if (chip.isChecked()) {
-                    lookupInlineWord(word, sentence);
-                } else {
-                    layoutInlineWordCard.setVisibility(View.GONE);
-                }
-            });
+            chip.setOnClickListener(v -> openWordLookupSheet(word, sentence));
             chipGroupInlineWords.addView(chip);
         }
     }
 
-    private void lookupInlineWord(@NonNull String word, @NonNull String contextSentence) {
-        currentInlineWord = word;
-        currentInlineLookup = null;
-        layoutInlineWordCard.setVisibility(View.VISIBLE);
-        tvInlineWordTitle.setText(word);
-        tvInlineWordMeaning.setText("Đang tra nghĩa…");
-        progressInlineWordLookup.setVisibility(View.VISIBLE);
-        btnInlineSaveWord.setVisibility(View.GONE);
-
-        quickSaveController.lookup(
-                word,
-                contextSentence,
-                prefsManager.getSourceLang(),
-                prefsManager.getTargetLang(),
-                new ResultCallback<LookupResponse>() {
-                    @Override
-                    public void onSuccess(@Nullable LookupResponse data) {
-                        if (!isAdded() || !word.equals(currentInlineWord)) {
-                            return;
-                        }
-                        progressInlineWordLookup.setVisibility(View.GONE);
-                        if (data == null) {
-                            tvInlineWordMeaning.setText(lastTranslatedText);
-                            return;
-                        }
-                        currentInlineLookup = data;
-                        String titleWord = data.getMatchedWord() != null && !data.getMatchedWord().isEmpty()
-                                ? data.getMatchedWord()
-                                : word;
-                        StringBuilder title = new StringBuilder(titleWord);
-                        if (data.getPhonetic() != null && !data.getPhonetic().isEmpty()) {
-                            title.append("  ").append(data.getPhonetic());
-                        }
-                        if (data.getPartOfSpeech() != null && !data.getPartOfSpeech().isEmpty()) {
-                            title.append(" · ").append(data.getPartOfSpeech());
-                        }
-                        tvInlineWordTitle.setText(title.toString());
-
-                        String meaning = data.getBestDisplayMeaning();
-                        tvInlineWordMeaning.setText(meaning != null && !meaning.isEmpty()
-                                ? meaning
-                                : lastTranslatedText);
-
-                        btnInlineSaveWord.setVisibility(View.VISIBLE);
-                        btnInlineSaveWord.setEnabled(true);
-                        btnInlineSaveWord.setText(data.isAlreadySaved()
-                                ? R.string.home_btn_saved_anki
-                                : R.string.home_btn_save_anki);
-                    }
-
-                    @Override
-                    public void onError(@NonNull Exception e) {
-                        if (!isAdded() || !word.equals(currentInlineWord)) {
-                            return;
-                        }
-                        progressInlineWordLookup.setVisibility(View.GONE);
-                        tvInlineWordMeaning.setText(lastTranslatedText);
-                    }
-                }
-        );
-    }
-
-    private void saveCurrentInlineWord() {
-        if (currentInlineLookup == null || currentInlineWord == null) {
+    private void openWordLookupSheet(@NonNull String word, @Nullable String contextSentence) {
+        if (!isAdded() || wordSheet != null) {
             return;
         }
-        btnInlineSaveWord.setEnabled(false);
-        String wordToSave = currentInlineLookup.getMatchedWord() != null
-                && !currentInlineLookup.getMatchedWord().isEmpty()
-                ? currentInlineLookup.getMatchedWord()
-                : currentInlineWord;
-        String meaning = currentInlineLookup.getBestDisplayMeaning();
-        if (meaning == null || meaning.trim().isEmpty()) {
-            meaning = !lastTranslatedText.isEmpty() ? lastTranslatedText : wordToSave;
+        WindowInsetsControllerCompat controller = ViewCompat.getWindowInsetsController(etInlineInput);
+        if (controller != null) {
+            controller.hide(WindowInsetsCompat.Type.ime());
         }
-        String example = currentInlineLookup.getExampleSentence();
-        if (example == null || example.trim().isEmpty()) {
-            example = lastSourceText;
-        }
-
-        VocabSaveContract.QuickSaveRequest request = new VocabSaveContract.QuickSaveRequest.Builder(wordToSave, meaning)
-                .phonetic(currentInlineLookup.getPhonetic())
-                .partOfSpeech(currentInlineLookup.getPartOfSpeech())
-                .exampleSentence(example)
-                .exampleMeaning(currentInlineLookup.getExampleMeaning())
-                .audioUrl(currentInlineLookup.getAudioUrl())
-                .duplicatePolicy(VocabSaveContract.DuplicatePolicy.UPDATE_EXISTING)
-                .build();
-
-        quickSaveController.save(request, new VocabSaveContract.SaveCallback() {
-            @Override
-            public void onSuccess(@NonNull VocabSaveContract.SaveResult result) {
-                if (!isAdded()) {
-                    return;
-                }
-                btnInlineSaveWord.setText(R.string.home_btn_saved_anki);
-                if (result.getStatus() == VocabSaveContract.SaveResult.Status.SAVED) {
-                    StudyGardenManager.getInstance(requireContext()).recordVocabSaved();
+        etInlineInput.clearFocus();
+        wordSheet = new DictionaryWordSheet(
+                requireContext(),
+                new ArrayList<>(currentDecks),
+                null,
+                word,
+                contextSentence,
+                value -> speakText(value, prefsManager.getSourceLang(), "home_word_tts"),
+                (result, message) -> {
+                    if (!isAdded() || getView() == null) {
+                        return;
+                    }
                     refreshGardenPill();
-                    Toast.makeText(requireContext(),
-                            "Đã lưu \"" + wordToSave + "\" vào Anki (+5 giọt sương).",
-                            Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(requireContext(),
-                            "Đã cập nhật \"" + wordToSave + "\" trong Anki.",
-                            Toast.LENGTH_SHORT).show();
-                }
-            }
+                    refreshTodayStudyCard();
+                    Snackbar.make(requireView(), message, Snackbar.LENGTH_LONG)
+                            .setAction(R.string.dict_view_word, v -> openVocabDetail(result.getNoteId()))
+                            .show();
+                },
+                this::openVocabDetail
+        );
+        wordSheet.setOnDismissListener(dialog -> wordSheet = null);
+        wordSheet.show(true);
+    }
 
-            @Override
-            public void onError(@NonNull Exception e) {
-                if (!isAdded()) {
-                    return;
-                }
-                btnInlineSaveWord.setEnabled(true);
-                Toast.makeText(requireContext(), "Không thể lưu: " + e.getMessage(), Toast.LENGTH_SHORT).show();
-            }
-        });
+    private void openVocabDetail(@NonNull String noteId) {
+        if (!isAdded()) {
+            return;
+        }
+        Intent intent = new Intent(requireContext(), VocabDetailActivity.class);
+        intent.putExtra(VocabDetailActivity.EXTRA_NOTE_ID, noteId);
+        startActivity(intent);
+    }
+
+    private void speakText(@NonNull String text, @NonNull String langCode, @NonNull String utteranceId) {
+        if (!TtsLocaleHelper.speak(textToSpeech, ttsReady, text, langCode, utteranceId)) {
+            Toast.makeText(requireContext(), R.string.dict_tts_wait, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void updateAutoInterval(long intervalMs) {
@@ -870,9 +1079,9 @@ public class HomeFragment extends Fragment {
                 if (suppressSpinnerEvents) {
                     return;
                 }
-                String chosenCode = LANG_CODES[position];
+                String chosenCode = LanguageCatalog.CODES[position];
                 if (!subscriptionManager.isLanguageAllowed(chosenCode)) {
-                    promptUpgradeForProLanguage(LANG_LABELS[position]);
+                    promptUpgradeForProLanguage(LanguageCatalog.LABELS[position]);
                     restoreSpinnerSelectionFromPrefs();
                     return;
                 }
@@ -888,7 +1097,7 @@ public class HomeFragment extends Fragment {
                                 : ("en".equalsIgnoreCase(chosenCode) ? "vi" : "en");
                         prefsManager.setTargetLang(swappedTarget);
                         suppressSpinnerEvents = true;
-                        spinnerTargetLang.setSelection(indexOfLang(swappedTarget), false);
+                        spinnerTargetLang.setSelection(LanguageCatalog.indexOf(swappedTarget), false);
                         suppressSpinnerEvents = false;
                     }
                 } else {
@@ -899,7 +1108,7 @@ public class HomeFragment extends Fragment {
                                 : ("en".equalsIgnoreCase(chosenCode) ? "vi" : "en");
                         prefsManager.setSourceLang(swappedSource);
                         suppressSpinnerEvents = true;
-                        spinnerSourceLang.setSelection(indexOfLang(swappedSource), false);
+                        spinnerSourceLang.setSelection(LanguageCatalog.indexOf(swappedSource), false);
                         suppressSpinnerEvents = false;
                     }
                 }
@@ -918,10 +1127,11 @@ public class HomeFragment extends Fragment {
     private void onLanguagePairUpdated() {
         checkOfflineModelReadiness();
         syncLanguagesToRunningService();
+        updateOverlayStatusUi();
         String currentInput = etInlineInput != null && etInlineInput.getText() != null
                 ? etInlineInput.getText().toString().trim()
                 : "";
-        if (!currentInput.isEmpty()) {
+        if (!currentInput.isEmpty() && cardInlineTranslator.getVisibility() == View.VISIBLE) {
             runInlineTranslationNow(currentInput, false);
         }
     }
@@ -939,9 +1149,9 @@ public class HomeFragment extends Fragment {
         }
 
         List<String> labels = new ArrayList<>();
-        for (int i = 0; i < LANG_CODES.length; i++) {
-            boolean allowed = SubscriptionManager.isLanguageAllowedForTier(isPro, LANG_CODES[i]);
-            labels.add(allowed ? LANG_LABELS[i] : LANG_LABELS[i] + " · PRO");
+        for (int i = 0; i < LanguageCatalog.CODES.length; i++) {
+            boolean allowed = SubscriptionManager.isLanguageAllowedForTier(isPro, LanguageCatalog.CODES[i]);
+            labels.add(allowed ? LanguageCatalog.LABELS[i] : LanguageCatalog.LABELS[i] + " · PRO");
         }
 
         suppressSpinnerEvents = true;
@@ -989,8 +1199,8 @@ public class HomeFragment extends Fragment {
         }
 
         suppressSpinnerEvents = true;
-        spinnerSourceLang.setSelection(indexOfLang(source), false);
-        spinnerTargetLang.setSelection(indexOfLang(target), false);
+        spinnerSourceLang.setSelection(LanguageCatalog.indexOf(source), false);
+        spinnerTargetLang.setSelection(LanguageCatalog.indexOf(target), false);
         suppressSpinnerEvents = false;
         checkOfflineModelReadiness();
     }
@@ -1009,17 +1219,38 @@ public class HomeFragment extends Fragment {
             if (progressModelDownload.getVisibility() == View.VISIBLE) {
                 return;
             }
+            offlineModelsReady = downloaded;
+            String pairLabel = LanguageCatalog.formatPair(source, target);
             if (downloaded) {
                 layoutOfflineModelBanner.setVisibility(View.GONE);
+                layoutOfflineReadyStrip.setVisibility(View.VISIBLE);
+                tvOfflineReadyStatus.setText(getString(R.string.home_model_ready_fmt, pairLabel));
             } else {
-                String pairLabel = source.toUpperCase(Locale.ROOT) + " → " + target.toUpperCase(Locale.ROOT);
+                layoutOfflineReadyStrip.setVisibility(View.GONE);
                 layoutOfflineModelBanner.setVisibility(View.VISIBLE);
                 tvModelStatus.setTextColor(requireContext().getColor(R.color.text_secondary));
                 tvModelStatus.setText(getString(R.string.home_model_needed_fmt, pairLabel));
                 btnPrepareModel.setVisibility(View.VISIBLE);
                 btnPrepareModel.setEnabled(true);
             }
+            updateHeaderSubtitle();
         });
+    }
+
+    private void updateHeaderSubtitle() {
+        if (!isAdded() || tvHeaderSubtitle == null) {
+            return;
+        }
+        if (isProjectionActive) {
+            tvHeaderSubtitle.setText(isSubtitleModeActive
+                    ? R.string.home_status_subtitle
+                    : R.string.home_status_running);
+        } else if (offlineModelsReady) {
+            String pair = LanguageCatalog.formatPair(prefsManager.getSourceLang(), prefsManager.getTargetLang());
+            tvHeaderSubtitle.setText(getString(R.string.home_model_ready_fmt, pair));
+        } else {
+            tvHeaderSubtitle.setText(R.string.home_subtitle_ready);
+        }
     }
 
     private void swapLanguages() {
@@ -1029,8 +1260,7 @@ public class HomeFragment extends Fragment {
         prefsManager.setTargetLang(oldSource);
         restoreSpinnerSelectionFromPrefs();
 
-        // Nếu vừa có bản dịch thì đảo luôn văn bản đã dịch lên ô nhập để tra chiều ngược tự nhiên
-        if (!lastTranslatedText.isEmpty() && etInlineInput != null) {
+        if (!lastTranslatedText.isEmpty() && etInlineInput != null && cardInlineTranslator.getVisibility() == View.VISIBLE) {
             String nextInput = lastTranslatedText;
             etInlineInput.setText(nextInput);
             etInlineInput.setSelection(nextInput.length());
@@ -1056,8 +1286,9 @@ public class HomeFragment extends Fragment {
     private void prepareSelectedLanguageModel() {
         String source = prefsManager.getSourceLang();
         String target = prefsManager.getTargetLang();
-        String pairLabel = source.toUpperCase(Locale.ROOT) + " → " + target.toUpperCase(Locale.ROOT);
+        String pairLabel = LanguageCatalog.formatPair(source, target);
 
+        layoutOfflineReadyStrip.setVisibility(View.GONE);
         layoutOfflineModelBanner.setVisibility(View.VISIBLE);
         btnPrepareModel.setEnabled(false);
         progressModelDownload.setVisibility(View.VISIBLE);
@@ -1070,15 +1301,19 @@ public class HomeFragment extends Fragment {
                 if (!isAdded()) {
                     return;
                 }
+                offlineModelsReady = true;
                 btnPrepareModel.setEnabled(true);
                 progressModelDownload.setVisibility(View.GONE);
                 layoutOfflineModelBanner.setVisibility(View.GONE);
+                layoutOfflineReadyStrip.setVisibility(View.VISIBLE);
+                tvOfflineReadyStatus.setText(getString(R.string.home_model_ready_fmt, pairLabel));
+                updateHeaderSubtitle();
                 Toast.makeText(requireContext(), "Đã tải gói " + pairLabel + ".", Toast.LENGTH_SHORT).show();
 
                 String currentInput = etInlineInput.getText() != null
                         ? etInlineInput.getText().toString().trim()
                         : "";
-                if (!currentInput.isEmpty()) {
+                if (!currentInput.isEmpty() && cardInlineTranslator.getVisibility() == View.VISIBLE) {
                     runInlineTranslationNow(currentInput, false);
                 }
             }
@@ -1101,9 +1336,13 @@ public class HomeFragment extends Fragment {
         boolean hasOverlay = PermissionHelper.hasOverlayPermission(context);
         boolean hasNotif = PermissionHelper.hasNotificationPermission(context);
 
+        int missingCount = (hasOverlay ? 0 : 1) + (hasNotif ? 0 : 1);
         rowPermOverlay.setVisibility(hasOverlay ? View.GONE : View.VISIBLE);
         rowPermNotif.setVisibility(hasNotif ? View.GONE : View.VISIBLE);
-        cardMissingPermissions.setVisibility((hasOverlay && hasNotif) ? View.GONE : View.VISIBLE);
+        if (tvPermProgress != null && missingCount > 0) {
+            tvPermProgress.setText(getString(R.string.home_perm_progress_fmt, missingCount));
+        }
+        cardMissingPermissions.setVisibility(missingCount == 0 ? View.GONE : View.VISIBLE);
     }
 
     private void startOverlayFlow() {
@@ -1177,7 +1416,7 @@ public class HomeFragment extends Fragment {
     }
 
     private void updateOverlayStatusUi() {
-        if (tvOverlayStatus == null || btnToggleOverlay == null) {
+        if (tvOverlayStatus == null || btnToggleOverlay == null || !isAdded()) {
             return;
         }
         if (btnStartSubtitle != null) {
@@ -1191,21 +1430,47 @@ public class HomeFragment extends Fragment {
             chipGroupAutoSpeed.setVisibility(isAutoTranslating ? View.VISIBLE : View.GONE);
             suppressSwitchEvents = false;
         }
+
+        float density = getResources().getDisplayMetrics().density;
+        LinearLayout.LayoutParams toggleLp = (LinearLayout.LayoutParams) btnToggleOverlay.getLayoutParams();
         if (isProjectionActive) {
+            layoutHeroSurface.setBackgroundResource(R.drawable.home_bg_hero_active);
+            String pair = LanguageCatalog.formatPair(prefsManager.getSourceLang(), prefsManager.getTargetLang());
+            tvHeroDesc.setText(getString(R.string.home_overlay_hero_desc_active, pair));
             viewStatusDot.setBackgroundResource(R.drawable.pro_status_dot_active);
             if (isSubtitleModeActive) {
-                tvOverlayStatus.setText("Đang ghim phụ đề");
+                tvOverlayStatus.setText(R.string.home_status_subtitle);
             } else {
                 tvOverlayStatus.setText(isAutoTranslating ? R.string.home_status_auto : R.string.home_status_running);
             }
-            btnToggleOverlay.setText(R.string.home_btn_stop_overlay);
+
             btnCaptureNow.setVisibility(View.VISIBLE);
+            toggleLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            btnToggleOverlay.setLayoutParams(toggleLp);
+            btnToggleOverlay.setPadding(Math.round(18f * density), 0, Math.round(18f * density), 0);
+            btnToggleOverlay.setText(R.string.home_btn_stop_overlay);
+            btnToggleOverlay.setIcon(null);
+            btnToggleOverlay.setTextColor(0xFFFFFFFF);
+            btnToggleOverlay.setBackgroundTintList(ColorStateList.valueOf(0x29FFFFFF));
+            btnToggleOverlay.setStrokeColor(ColorStateList.valueOf(0x88FFFFFF));
+            btnToggleOverlay.setStrokeWidth(Math.round(1f * density));
         } else {
+            layoutHeroSurface.setBackgroundResource(R.drawable.home_bg_hero_idle);
+            tvHeroDesc.setText(R.string.home_overlay_hero_desc_idle);
             viewStatusDot.setBackgroundResource(R.drawable.pro_status_dot_idle);
             tvOverlayStatus.setText(R.string.home_status_stopped);
-            btnToggleOverlay.setText(R.string.home_btn_start_overlay);
+
             btnCaptureNow.setVisibility(View.GONE);
+            toggleLp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+            btnToggleOverlay.setLayoutParams(toggleLp);
+            btnToggleOverlay.setText(R.string.home_btn_start_overlay);
+            btnToggleOverlay.setIconResource(R.drawable.ic_fullscreen);
+            btnToggleOverlay.setIconTint(ColorStateList.valueOf(0xFF312E81));
+            btnToggleOverlay.setTextColor(0xFF312E81);
+            btnToggleOverlay.setBackgroundTintList(ColorStateList.valueOf(0xFFFFFFFF));
+            btnToggleOverlay.setStrokeWidth(0);
         }
+        updateHeaderSubtitle();
     }
 
     private void bindOverlayService() {
@@ -1252,14 +1517,5 @@ public class HomeFragment extends Fragment {
             return null;
         }
         return cm.getPrimaryClip().getItemAt(0).coerceToText(context);
-    }
-
-    private static int indexOfLang(@NonNull String code) {
-        for (int i = 0; i < LANG_CODES.length; i++) {
-            if (LANG_CODES[i].equalsIgnoreCase(code)) {
-                return i;
-            }
-        }
-        return 0;
     }
 }

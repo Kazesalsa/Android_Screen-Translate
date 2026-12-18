@@ -39,14 +39,14 @@
             android:textStyle="bold" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/btnDetailSpeak"
+            android:id="@+id/btnDetailEdit"
             style="@style/Widget.Material3.Button.TonalButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/dict_btn_speak"
-            app:cornerRadius="12dp"
-            app:icon="@drawable/ic_volume_up"
-            app:iconSize="17dp" />
+            android:minHeight="48dp"
+            android:enabled="false"
+            android:text="@string/dict_edit_word"
+            app:cornerRadius="24dp" />
     </LinearLayout>
 
     <View
@@ -68,10 +68,158 @@
             android:orientation="vertical"
             android:padding="16dp">
 
+            <LinearLayout
+                android:id="@+id/layoutDetailPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/dict_bg_search"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+
+                    <TextView
+                        android:id="@+id/tvDetailDeck"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:textColor="@color/brand_primary_dark"
+                        android:textSize="13sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center_vertical">
+
+                        <TextView
+                            android:id="@+id/tvDetailWord"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="sans-serif-medium"
+                            android:textColor="@color/text_primary"
+                            android:textSize="32sp" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnDetailSpeak"
+                            android:layout_width="52dp"
+                            android:layout_height="52dp"
+                            android:layout_marginStart="12dp"
+                            android:contentDescription="@string/dict_btn_speak"
+                            android:minWidth="0dp"
+                            android:padding="0dp"
+                            android:insetTop="0dp"
+                            android:insetBottom="0dp"
+                            app:cornerRadius="26dp"
+                            app:icon="@drawable/ic_volume_up"
+                            app:iconGravity="textStart"
+                            app:iconPadding="0dp"
+                            app:iconSize="24dp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvDetailMeta"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/brand_primary_dark"
+                        android:textSize="15sp" />
+                </LinearLayout>
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    app:cardBackgroundColor="@color/card_bg"
+                    app:cardCornerRadius="16dp"
+                    app:cardElevation="0dp"
+                    app:strokeColor="@color/border_subtle"
+                    app:strokeWidth="1dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="20dp">
+
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/dict_hint_meaning"
+                            android:textColor="@color/text_muted"
+                            android:textSize="13sp" />
+
+                        <TextView
+                            android:id="@+id/tvDetailMeaning"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:lineSpacingExtra="4dp"
+                            android:textColor="@color/text_primary"
+                            android:textSize="21sp"
+                            android:textIsSelectable="true" />
+
+                        <LinearLayout
+                            android:id="@+id/layoutDetailExample"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="20dp"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:text="@string/dict_hint_example"
+                                android:textColor="@color/text_muted"
+                                android:textSize="13sp" />
+
+                            <TextView
+                                android:id="@+id/tvDetailExample"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:textColor="@color/text_primary"
+                                android:textSize="16sp"
+                                android:lineSpacingExtra="3dp"
+                                android:textIsSelectable="true" />
+
+                            <TextView
+                                android:id="@+id/tvDetailExampleMeaning"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="5dp"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="14sp"
+                                android:lineSpacingExtra="3dp"
+                                android:textIsSelectable="true" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDetailLookupMore"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:minHeight="52dp"
+                    android:gravity="start|center_vertical"
+                    android:text="@string/dict_lookup_more"
+                    app:cornerRadius="14dp"
+                    app:icon="@drawable/ic_search"
+                    app:iconSize="20dp" />
+            </LinearLayout>
+
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/layoutDetailEdit"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="12dp"
+                android:visibility="gone"
                 app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="14dp"
                 app:cardElevation="0dp"
@@ -206,11 +354,30 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDetailStudySettings"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:minHeight="52dp"
+                android:layout_marginTop="16dp"
+                android:gravity="start|center_vertical"
+                android:visibility="gone"
+                android:text="@string/dict_study_settings"
+                android:textColor="@color/text_secondary"
+                app:icon="@drawable/anki_ic_chevron_down"
+                app:iconGravity="end"
+                app:iconTint="@color/text_muted"
+                app:strokeColor="@color/border_subtle"
+                app:cornerRadius="14dp" />
+
             <!-- Deck + Card Types + Suspend -->
             <com.google.android.material.card.MaterialCardView
+                android:id="@+id/layoutDetailStudy"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="14dp"
+                android:visibility="gone"
                 app:cardBackgroundColor="@color/card_bg"
                 app:cardCornerRadius="14dp"
                 app:cardElevation="0dp"
@@ -233,7 +400,7 @@
 
                     <FrameLayout
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
+                            android:layout_height="48dp"
                         android:layout_marginTop="10dp"
                         android:layout_marginBottom="6dp"
                         android:background="@drawable/home_lang_box_bg"
@@ -286,14 +453,17 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDetailDelete"
-                style="@style/Widget.Material3.Button.OutlinedButton"
-                android:layout_width="match_parent"
+                style="@style/Widget.Material3.Button.TextButton"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_gravity="end"
                 android:paddingVertical="11dp"
+                android:visibility="gone"
                 android:text="@string/dict_btn_delete_vocab"
                 android:textColor="@color/status_danger"
                 app:cornerRadius="12dp"
                 app:icon="@drawable/ic_delete"
+                app:iconGravity="textStart"
                 app:iconTint="@color/status_danger"
                 app:strokeColor="@color/border_subtle" />
 

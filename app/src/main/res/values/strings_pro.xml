@@ -64,37 +64,70 @@
     <string name="auth_go_login">Đã có tài khoản? Đăng nhập</string>
 
     <!-- Home -->
-    <string name="home_title">Dịch</string>
-    <string name="home_inline_hint">Nhập hoặc dán văn bản…</string>
+    <string name="home_title">Screen Translate</string>
+    <string name="home_subtitle_ready">Dịch màn hình &amp; học từ vựng</string>
+    <string name="home_inline_title">Dịch văn bản nhanh</string>
+    <string name="home_inline_collapsed_hint">Nhập hoặc dán câu, đoạn văn để dịch nhanh…</string>
+    <string name="home_inline_hint">Nhập hoặc dán văn bản cần dịch…</string>
+    <string name="home_inline_word_hint">Chạm từ bên dưới để tra nghĩa đầy đủ &amp; lưu vào bộ thẻ:</string>
+    <string name="home_btn_collapse">Thu gọn</string>
+    <string name="home_btn_deep_lookup">Tra chi tiết từ điển →</string>
     <string name="home_btn_paste">Dán</string>
+    <string name="home_btn_paste_short">Dán &amp; dịch</string>
     <string name="home_btn_translate_inline">Dịch</string>
     <string name="home_btn_save_anki">+ Lưu Anki</string>
     <string name="home_btn_saved_anki">Đã lưu</string>
     <string name="home_btn_swap_lang">Đảo ngôn ngữ</string>
     <string name="home_btn_download_model">Tải gói</string>
-    <string name="home_model_needed_fmt">Cần gói offline %1$s</string>
+    <string name="home_model_ready_fmt">Sẵn sàng dịch offline · %1$s</string>
+    <string name="home_model_needed_fmt">Cần gói offline %1$s để dịch trực tiếp</string>
     <string name="home_model_downloading_fmt">Đang tải gói %1$s…</string>
 
     <string name="home_section_overlay">TRÊN ỨNG DỤNG KHÁC</string>
-    <string name="home_overlay_row_title">Nút nổi màn hình</string>
+    <string name="home_overlay_row_title">Dịch trên màn hình</string>
+    <string name="home_overlay_hero_desc_idle">Bật bong bóng nổi để quét dịch mọi ứng dụng, truyện, game hoặc web.</string>
+    <string name="home_overlay_hero_desc_active">Bong bóng nổi đang sẵn sàng trên màn hình · %1$s</string>
+    <string name="home_mode_tap">Chạm để quét</string>
+    <string name="home_mode_auto">Tự động quét</string>
     <string name="home_status_stopped">Đang tắt</string>
     <string name="home_status_running">Đang chạy</string>
     <string name="home_status_auto">Tự động quét</string>
-    <string name="home_btn_start_overlay">Bật</string>
+    <string name="home_status_subtitle">Đang ghim phụ đề</string>
+    <string name="home_btn_start_overlay">Bật dịch màn hình</string>
     <string name="home_btn_stop_overlay">Tắt</string>
-    <string name="home_btn_capture_now">Quét</string>
+    <string name="home_btn_capture_now">Quét ngay</string>
     <string name="home_switch_auto_translate">Tự động quét khi đổi màn hình</string>
 
     <string name="home_sub_card_title">Phụ đề video / game</string>
+    <string name="home_sub_card_desc">Ghim khung dịch tự động theo vùng phụ đề</string>
     <string name="home_sub_btn_start">Ghim vùng</string>
     <string name="home_sub_btn_stop">Dừng ghim</string>
     <string name="home_sub_btn_transcript">Bản ghi</string>
     <string name="home_sub_btn_transcript_fmt">Bản ghi (%1$d)</string>
 
-    <string name="home_perm_title">Cần cấp quyền để bật nút nổi</string>
+    <string name="home_perm_title">Thiết lập quyền cho Dịch màn hình</string>
+    <string name="home_perm_progress_fmt">Còn thiếu %1$d/2 quyền</string>
     <string name="home_perm_overlay">Hiển thị trên ứng dụng khác</string>
     <string name="home_perm_notif">Thông báo nền</string>
     <string name="home_perm_missing">Cấp quyền</string>
+
+    <string name="home_today_title">Học tập hôm nay</string>
+    <string name="home_today_due_fmt">Còn %1$d thẻ sẵn sàng ôn · Đã học %2$d/%3$d hôm nay</string>
+    <string name="home_today_done_fmt">Hoàn thành mục tiêu hôm nay (%1$d/%2$d thẻ)</string>
+    <string name="home_today_empty">Chưa có thẻ ôn tập · Lưu từ đầu tiên để bắt đầu</string>
+    <string name="home_today_garden_fmt">%1$s · %2$d%%</string>
+    <string name="home_today_btn_study">Ôn ngay</string>
+    <string name="home_today_btn_dict">Mở Từ điển</string>
+    <string name="home_today_btn_garden">Thăm vườn</string>
+
+    <string name="home_recent_title">Dịch gần đây</string>
+    <string name="home_recent_see_all">Xem tất cả</string>
+    <string name="home_recent_save_word">Lưu từ</string>
+
+    <string name="home_onboarding_title">Bắt đầu nhanh trong 3 bước</string>
+    <string name="home_onboarding_step1">1. Bật Dịch trên màn hình để quét mọi app, truyện hoặc video</string>
+    <string name="home_onboarding_step2">2. Chạm từ bất kỳ trong bản dịch để lưu vào bộ thẻ Anki</string>
+    <string name="home_onboarding_step3">3. Ôn thẻ hằng ngày để nhận giọt sương nuôi cây trong Khu vườn</string>
 
     <!-- Profile -->
     <string name="profile_title">Hồ sơ</string>

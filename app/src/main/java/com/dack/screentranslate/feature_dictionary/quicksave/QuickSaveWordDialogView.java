@@ -206,6 +206,14 @@ public class QuickSaveWordDialogView extends FrameLayout {
                                     @NonNull String sentence,
                                     @NonNull String sourceLang,
                                     @NonNull String targetLang) {
+        showInDialog(activityContext, sentence, sourceLang, targetLang, null);
+    }
+
+    public static void showInDialog(@NonNull Context activityContext,
+                                    @NonNull String sentence,
+                                    @NonNull String sourceLang,
+                                    @NonNull String targetLang,
+                                    @Nullable Runnable onDismissed) {
         com.google.android.material.dialog.MaterialAlertDialogBuilder builder =
                 new com.google.android.material.dialog.MaterialAlertDialogBuilder(activityContext);
         final androidx.appcompat.app.AlertDialog[] dialogRef = new androidx.appcompat.app.AlertDialog[1];
@@ -225,7 +233,12 @@ public class QuickSaveWordDialogView extends FrameLayout {
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
         }
-        dialog.setOnDismissListener(d -> contentView.releaseResources());
+        dialog.setOnDismissListener(d -> {
+            contentView.releaseResources();
+            if (onDismissed != null) {
+                onDismissed.run();
+            }
+        });
         dialogRef[0] = dialog;
         dialog.show();
     }

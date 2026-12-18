@@ -13,6 +13,7 @@ import com.dack.screentranslate.common.model.enums.CardStatus;
 import com.dack.screentranslate.feature_dictionary.data.local.entity.DictionaryCacheEntity;
 import com.dack.screentranslate.feature_dictionary.data.local.model.DeckWithNoteCount;
 import com.dack.screentranslate.feature_dictionary.data.local.model.DictionaryItemSummary;
+import com.dack.screentranslate.feature_dictionary.data.remote.DictionaryEntryDto;
 import com.dack.screentranslate.feature_dictionary.data.remote.RemoteSyncGateway;
 import com.dack.screentranslate.feature_dictionary.data.repository.DictionaryLookupRepository;
 import com.dack.screentranslate.feature_dictionary.data.repository.VocabRepository;
@@ -177,6 +178,36 @@ public class DictionaryViewModel extends ViewModel {
                 quickLookupState.setValue(UiState.error(extractErrorMessage(e, "Lookup failed")));
             }
         });
+    }
+
+    public void translateLookupMeaning(@NonNull LookupResponse original,
+                                       @NonNull DictionaryEntryDto.MeaningDto selected) {
+        final long requestId = lookupSequence.incrementAndGet();
+        quickLookupState.setValue(UiState.loading());
+
+        lookupRepository.translateMeaning(original, selected, new ResultCallback<LookupResponse>() {
+            @Override
+            public void onSuccess(@Nullable LookupResponse data) {
+                if (lookupSequence.get() != requestId) {
+                    return;
+                }
+                quickLookupState.setValue(UiState.success(data));
+            }
+
+            @Override
+            public void onError(@NonNull Exception e) {
+                if (lookupSequence.get() != requestId) {
+                    return;
+                }
+                quickLookupState.setValue(UiState.success(original));
+                actionState.setValue(UiState.error(extractErrorMessage(e, "Failed to translate sense")));
+            }
+        });
+    }
+
+    public void clearQuickLookup() {
+        lookupSequence.incrementAndGet();
+        quickLookupState.setValue(UiState.idle());
     }
 
     public void deleteRecentLookup(@NonNull String cacheKey) {

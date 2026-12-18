@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Screen Translate</string>
-    <string name="nav_home">Dịch</string>
+    <string name="nav_home">Trang chủ</string>
     <string name="nav_dictionary">Từ điển</string>
     <string name="nav_study">Học &amp; Vườn</string>
     <string name="nav_profile">Hồ sơ</string>

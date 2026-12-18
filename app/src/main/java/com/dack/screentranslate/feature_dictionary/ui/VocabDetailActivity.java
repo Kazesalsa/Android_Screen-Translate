@@ -1,13 +1,15 @@
 package com.dack.screentranslate.feature_dictionary.ui;
 
-import android.app.AlertDialog;
+import android.content.Intent;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
 import android.widget.Spinner;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -16,6 +18,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.dack.screentranslate.R;
+import com.dack.screentranslate.common.model.Note;
 import com.dack.screentranslate.common.model.enums.CardType;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.TtsLocaleHelper;
@@ -27,8 +30,10 @@ import com.dack.screentranslate.feature_dictionary.data.local.model.DeckWithNote
 import com.dack.screentranslate.feature_dictionary.data.local.model.NoteWithCards;
 import com.dack.screentranslate.feature_dictionary.data.repository.VocabRepository;
 import com.dack.screentranslate.feature_dictionary.viewmodel.VocabDetailViewModel;
+import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.snackbar.Snackbar;
 import com.google.android.material.textfield.TextInputEditText;
 
 import java.util.ArrayList;
@@ -57,6 +62,14 @@ public class VocabDetailActivity extends AppCompatActivity {
     private CheckBox cbBackToFront;
     private CheckBox cbListening;
     private MaterialSwitch switchSuspend;
+    private MaterialButton btnEdit;
+    private MaterialButton btnStudySettings;
+    private View preview;
+    private View editForm;
+    private View studySettings;
+    private boolean editing;
+    private boolean studyExpanded;
+    private boolean pendingSave;
 
     private final List<DeckWithNoteCount> decks = new ArrayList<>();
     @Nullable
@@ -64,6 +77,7 @@ public class VocabDetailActivity extends AppCompatActivity {
     private String noteId = "";
     private boolean suppressUiCallbacks = false;
     private boolean pendingDeleteFinish = false;
+    @Nullable private DictionaryWordSheet wordSheet;
 
     @Nullable
     private TextToSpeech textToSpeech;
@@ -91,6 +105,11 @@ public class VocabDetailActivity extends AppCompatActivity {
                 .get(VocabDetailViewModel.class);
 
         bindViews();
+        if (savedInstanceState != null) {
+            editing = savedInstanceState.getBoolean("editing");
+            studyExpanded = savedInstanceState.getBoolean("study_expanded");
+            pendingSave = savedInstanceState.getBoolean("pending_save");
+        }
         bindEvents();
         initTts();
         observeViewModel();
@@ -98,7 +117,19 @@ public class VocabDetailActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        outState.putBoolean("editing", editing);
+        outState.putBoolean("study_expanded", studyExpanded);
+        outState.putBoolean("pending_save", pendingSave);
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override
     protected void onDestroy() {
+        if (wordSheet != null) {
+            wordSheet.dismiss();
+            wordSheet = null;
+        }
         super.onDestroy();
         if (textToSpeech != null) {
             textToSpeech.stop();
@@ -119,13 +150,34 @@ public class VocabDetailActivity extends AppCompatActivity {
         cbBackToFront = findViewById(R.id.cbCardBackToFront);
         cbListening = findViewById(R.id.cbCardListening);
         switchSuspend = findViewById(R.id.switchDetailSuspend);
+        btnEdit = findViewById(R.id.btnDetailEdit);
+        btnStudySettings = findViewById(R.id.btnDetailStudySettings);
+        preview = findViewById(R.id.layoutDetailPreview);
+        editForm = findViewById(R.id.layoutDetailEdit);
+        studySettings = findViewById(R.id.layoutDetailStudy);
     }
 
     private void bindEvents() {
         findViewById(R.id.btnDetailBack).setOnClickListener(v -> finish());
         findViewById(R.id.btnDetailSpeak).setOnClickListener(v -> speakCurrentWord());
+        findViewById(R.id.btnDetailLookupMore).setOnClickListener(v -> openLookup());
         findViewById(R.id.btnDetailSave).setOnClickListener(v -> saveNoteEdits());
         findViewById(R.id.btnDetailDelete).setOnClickListener(v -> confirmDelete());
+        btnEdit.setOnClickListener(v -> {
+            if (currentDetail == null || pendingSave) {
+                return;
+            }
+            editing = !editing;
+            fillEditForm(currentDetail.getNote());
+            if (!editing) {
+                hideKeyboard();
+            }
+            renderMode();
+        });
+        btnStudySettings.setOnClickListener(v -> {
+            studyExpanded = !studyExpanded;
+            renderMode();
+        });
 
         cbFrontToBack.setOnCheckedChangeListener((b, checked) -> onCardTypeToggled(CardType.FRONT_TO_BACK, checked));
         cbBackToFront.setOnCheckedChangeListener((b, checked) -> onCardTypeToggled(CardType.BACK_TO_FRONT, checked));
@@ -190,14 +242,34 @@ public class VocabDetailActivity extends AppCompatActivity {
             deckAdapter.setDropDownViewResource(R.layout.common_item_spinner_dropdown);
             spinnerDeck.setAdapter(deckAdapter);
             syncSelectedDeckSpinner();
+            renderDeckName();
             suppressUiCallbacks = false;
         });
 
         viewModel.getSaveState().observe(this, state -> {
-            if (state == null || state.isIdle() || state.isLoading()) {
+            if (state == null || state.isIdle() || !pendingSave) {
                 return;
             }
+            boolean loading = state.isLoading();
+            findViewById(R.id.btnDetailSave).setEnabled(!loading);
+            btnEdit.setEnabled(!loading);
+            for (TextInputEditText field : new TextInputEditText[]{
+                    etWord, etPhonetic, etPos, etMeaning, etExample, etExampleMeaning}) {
+                field.setEnabled(!loading);
+            }
+            if (loading) {
+                return;
+            }
+            pendingSave = false;
             if (state.isSuccess()) {
+                editing = false;
+                if (state.getData() != null) {
+                    Note updated = state.getData();
+                    renderPreview(updated.getWord(), updated.getPhonetic(), updated.getPartOfSpeech(),
+                            updated.getMeaning(), updated.getExampleSentence(), updated.getExampleMeaning());
+                }
+                hideKeyboard();
+                renderMode();
                 Toast.makeText(this, "Đã lưu thay đổi từ vựng!", Toast.LENGTH_SHORT).show();
             } else if (state.isError()) {
                 Toast.makeText(this, state.getErrorMessage(), Toast.LENGTH_SHORT).show();
@@ -225,12 +297,13 @@ public class VocabDetailActivity extends AppCompatActivity {
         NoteEntity note = detail.getNote();
         suppressUiCallbacks = true;
 
-        etWord.setText(note.getWord());
-        etPhonetic.setText(note.getPhonetic());
-        etPos.setText(note.getPartOfSpeech());
-        etMeaning.setText(note.getMeaning());
-        etExample.setText(note.getExampleSentence());
-        etExampleMeaning.setText(note.getExampleMeaning());
+        if (!editing) {
+            fillEditForm(note);
+        }
+        renderPreview(note.getWord(), note.getPhonetic(), note.getPartOfSpeech(),
+                note.getMeaning(), note.getExampleSentence(), note.getExampleMeaning());
+        renderDeckName();
+        renderMode();
 
         List<CardEntity> cards = detail.resolveActiveCards();
         Set<CardType> types = EnumSet.noneOf(CardType.class);
@@ -254,6 +327,69 @@ public class VocabDetailActivity extends AppCompatActivity {
         suppressUiCallbacks = false;
     }
 
+    private void fillEditForm(@NonNull NoteEntity note) {
+        etWord.setText(note.getWord());
+        etPhonetic.setText(note.getPhonetic());
+        etPos.setText(note.getPartOfSpeech());
+        etMeaning.setText(note.getMeaning());
+        etExample.setText(note.getExampleSentence());
+        etExampleMeaning.setText(note.getExampleMeaning());
+    }
+
+    private void renderPreview(String word, String phonetic, String pos, String meaning,
+                               String example, String exampleMeaning) {
+        ((TextView) findViewById(R.id.tvDetailWord)).setText(word);
+        ((TextView) findViewById(R.id.tvDetailMeaning)).setText(meaning);
+        bindOptionalText(R.id.tvDetailMeta, DictionaryWordSheet.formatMeta(phonetic, pos));
+        boolean hasExample = bindOptionalText(R.id.tvDetailExample, example);
+        boolean hasExampleMeaning = bindOptionalText(R.id.tvDetailExampleMeaning, exampleMeaning);
+        findViewById(R.id.layoutDetailExample)
+                .setVisibility(hasExample || hasExampleMeaning ? View.VISIBLE : View.GONE);
+    }
+
+    private boolean bindOptionalText(int id, @Nullable String value) {
+        TextView text = findViewById(id);
+        boolean present = value != null && !value.trim().isEmpty();
+        text.setText(value);
+        text.setVisibility(present ? View.VISIBLE : View.GONE);
+        return present;
+    }
+
+    private void renderDeckName() {
+        String label = null;
+        if (currentDetail != null) {
+            for (DeckWithNoteCount deck : decks) {
+                if (deck.getDeck() != null && deck.getDeck().getId().equals(currentDetail.getNote().getDeckId())) {
+                    label = deck.getDeck().getName();
+                    break;
+                }
+            }
+        }
+        bindOptionalText(R.id.tvDetailDeck, label);
+    }
+
+    private void renderMode() {
+        btnEdit.setEnabled(currentDetail != null && !pendingSave);
+        btnEdit.setText(editing ? R.string.common_cancel : R.string.dict_edit_word);
+        preview.setVisibility(editing ? View.GONE : View.VISIBLE);
+        editForm.setVisibility(editing ? View.VISIBLE : View.GONE);
+        btnStudySettings.setVisibility(editing ? View.GONE : View.VISIBLE);
+        btnStudySettings.setText(studyExpanded ? R.string.dict_hide_study_settings : R.string.dict_study_settings);
+        studySettings.setVisibility(!editing && studyExpanded ? View.VISIBLE : View.GONE);
+        findViewById(R.id.btnDetailDelete).setVisibility(!editing ? View.VISIBLE : View.GONE);
+    }
+
+    private void hideKeyboard() {
+        View focused = getCurrentFocus();
+        if (focused != null) {
+            InputMethodManager keyboard = getSystemService(InputMethodManager.class);
+            if (keyboard != null) {
+                keyboard.hideSoftInputFromWindow(focused.getWindowToken(), 0);
+            }
+            focused.clearFocus();
+        }
+    }
+
     private void syncSelectedDeckSpinner() {
         if (currentDetail == null || currentDetail.getNote() == null) {
             return;
@@ -268,6 +404,9 @@ public class VocabDetailActivity extends AppCompatActivity {
     }
 
     private void saveNoteEdits() {
+        if (pendingSave) {
+            return;
+        }
         String word = textOf(etWord);
         String meaning = textOf(etMeaning);
         if (word.isEmpty() || meaning.isEmpty()) {
@@ -281,6 +420,7 @@ public class VocabDetailActivity extends AppCompatActivity {
                 .exampleSentence(textOf(etExample))
                 .exampleMeaning(textOf(etExampleMeaning))
                 .build();
+        pendingSave = true;
         viewModel.updateNote(input);
     }
 
@@ -308,10 +448,39 @@ public class VocabDetailActivity extends AppCompatActivity {
     }
 
     private void speakCurrentWord() {
-        String word = textOf(etWord);
+        String word = ((TextView) findViewById(R.id.tvDetailWord)).getText().toString();
+        speakWord(word);
+    }
+
+    private void speakWord(@NonNull String word) {
         if (!word.isEmpty() && !TtsLocaleHelper.speak(
                 textToSpeech, ttsReady, word, PrefsManager.getInstance(this).getSourceLang(), "detail_tts")) {
-            Toast.makeText(this, "Trình phát âm đang khởi tạo…", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.dict_tts_wait, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void openLookup() {
+        if (wordSheet != null || currentDetail == null || currentDetail.getNote() == null) {
+            return;
+        }
+        NoteEntity note = currentDetail.getNote();
+        wordSheet = new DictionaryWordSheet(this, new ArrayList<>(decks), note.getDeckId(),
+                note.getWord(), this::speakWord, (result, message) -> {
+                    if (!isFinishing() && !isDestroyed()) {
+                        Snackbar.make(findViewById(R.id.scrollVocabDetail), message, Snackbar.LENGTH_LONG)
+                                .setAction(R.string.dict_view_word, v -> openSavedWord(result.getNoteId()))
+                                .show();
+                    }
+                }, this::openSavedWord);
+        wordSheet.setOnDismissListener(dialog -> wordSheet = null);
+        wordSheet.show(true);
+    }
+
+    private void openSavedWord(@NonNull String id) {
+        if (!noteId.equals(id) && !isFinishing() && !isDestroyed()) {
+            Intent intent = new Intent(this, VocabDetailActivity.class);
+            intent.putExtra(EXTRA_NOTE_ID, id);
+            startActivity(intent);
         }
     }
 

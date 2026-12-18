@@ -8,6 +8,7 @@ import com.dack.screentranslate.common.model.Deck;
 import com.dack.screentranslate.common.utils.AppExecutors;
 import com.dack.screentranslate.feature_dictionary.data.repository.DictionaryLookupRepository;
 import com.dack.screentranslate.feature_dictionary.data.repository.VocabRepository;
+import com.dack.screentranslate.feature_dictionary.data.remote.DictionaryEntryDto;
 import com.dack.screentranslate.feature_dictionary.domain.lookup.LookupResponse;
 import com.dack.screentranslate.feature_dictionary.domain.tokenizer.WordToken;
 import com.dack.screentranslate.feature_dictionary.domain.tokenizer.WordTokenizer;
@@ -78,36 +79,45 @@ public class QuickSaveController {
                        @NonNull String sourceLang,
                        @NonNull String targetLang,
                        @NonNull ResultCallback<LookupResponse> callback) {
-        Objects.requireNonNull(callback, "callback must not be null");
-        final long requestId = lookupSequence.incrementAndGet();
-
         lookupRepository.lookupWordWithContext(
                 word,
                 contextSentence,
                 sourceLang,
                 targetLang,
-                new ResultCallback<LookupResponse>() {
-                    @Override
-                    public void onSuccess(@Nullable LookupResponse data) {
-                        executors.mainThread().execute(() -> {
-                            if (lookupSequence.get() != requestId) {
-                                return;
-                            }
-                            callback.onSuccess(data);
-                        });
-                    }
-
-                    @Override
-                    public void onError(@NonNull Exception e) {
-                        executors.mainThread().execute(() -> {
-                            if (lookupSequence.get() != requestId) {
-                                return;
-                            }
-                            callback.onError(e);
-                        });
-                    }
-                }
+                latestLookupCallback(callback)
         );
+    }
+
+    /** Dịch một nghĩa cụ thể và bỏ qua phản hồi nếu người dùng chuyển sang từ/nghĩa khác. */
+    public void translateMeaning(@NonNull LookupResponse original,
+                                 @NonNull DictionaryEntryDto.MeaningDto selected,
+                                 @NonNull ResultCallback<LookupResponse> callback) {
+        lookupRepository.translateMeaning(original, selected, latestLookupCallback(callback));
+    }
+
+    @NonNull
+    private ResultCallback<LookupResponse> latestLookupCallback(@NonNull ResultCallback<LookupResponse> callback) {
+        Objects.requireNonNull(callback, "callback must not be null");
+        final long requestId = lookupSequence.incrementAndGet();
+        return new ResultCallback<LookupResponse>() {
+            @Override
+            public void onSuccess(@Nullable LookupResponse data) {
+                executors.mainThread().execute(() -> {
+                    if (lookupSequence.get() == requestId) {
+                        callback.onSuccess(data);
+                    }
+                });
+            }
+
+            @Override
+            public void onError(@NonNull Exception e) {
+                executors.mainThread().execute(() -> {
+                    if (lookupSequence.get() == requestId) {
+                        callback.onError(e);
+                    }
+                });
+            }
+        };
     }
 
     /**

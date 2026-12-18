@@ -21,6 +21,7 @@ import com.dack.screentranslate.feature_dictionary.data.local.entity.NoteEntity;
 import com.dack.screentranslate.feature_dictionary.data.local.entity.SyncStatus;
 import com.dack.screentranslate.feature_dictionary.data.local.entity.TranslationHistoryEntity;
 import com.dack.screentranslate.feature_dictionary.data.remote.DictionaryApiClient;
+import com.dack.screentranslate.feature_dictionary.data.remote.DictionaryEntryDto;
 import com.dack.screentranslate.feature_dictionary.data.remote.RemoteSyncGateway;
 import com.dack.screentranslate.feature_dictionary.data.repository.DictionaryLookupRepository;
 import com.dack.screentranslate.feature_dictionary.data.repository.TranslationHistoryRepository;
@@ -88,6 +89,7 @@ public class DictionaryLookupAndHistoryTest {
     private List<TranslationHistoryEntity> historyStore;
     private AtomicLong historyIdSeq;
     private AtomicReference<String> lastObservedHistoryQuery;
+    private AtomicInteger lastObservedRecentLimit;
     private AtomicInteger trimCalls;
     private TranslationHistoryDao historyDao;
 
@@ -156,6 +158,7 @@ public class DictionaryLookupAndHistoryTest {
         historyStore = new ArrayList<>();
         historyIdSeq = new AtomicLong(1L);
         lastObservedHistoryQuery = new AtomicReference<>();
+        lastObservedRecentLimit = new AtomicInteger(-1);
         trimCalls = new AtomicInteger();
         historyDao = (TranslationHistoryDao) Proxy.newProxyInstance(
                 TranslationHistoryDao.class.getClassLoader(),
@@ -164,6 +167,9 @@ public class DictionaryLookupAndHistoryTest {
                     switch (method.getName()) {
                         case "observeHistory":
                             lastObservedHistoryQuery.set((String) args[1]);
+                            return null;
+                        case "observeRecentHistory":
+                            lastObservedRecentLimit.set((Integer) args[1]);
                             return null;
                         case "getLatestEntrySync":
                             String uid = (String) args[0];
@@ -428,6 +434,60 @@ public class DictionaryLookupAndHistoryTest {
         assertTrue(response.isTranslationFound());
         assertEquals(2, apiCalls.get());
         assertTrue(cacheStore.containsKey("en:running"));
+    }
+
+    @Test
+    public void selectedMeaning_translatesSpecificDefinitionAndClearsPreviousExample() {
+        DictionaryEntryDto.MeaningDto first = new DictionaryEntryDto.MeaningDto(
+                "verb", "move quickly", "I run every day.", null, null);
+        DictionaryEntryDto.MeaningDto second = new DictionaryEntryDto.MeaningDto(
+                "noun", "an instance of running", null, List.of("sprint"), null);
+        LookupResponse original = new LookupResponse.Builder("run", "en", "vi")
+                .matchedWord("run")
+                .phonetic("/run/")
+                .partOfSpeech(first.getPartOfSpeech())
+                .vietnameseMeaning("chạy")
+                .englishDefinition(first.getDefinition())
+                .exampleSentence(first.getExample())
+                .exampleMeaning("Tôi chạy mỗi ngày.")
+                .meanings(List.of(first, second))
+                .alreadySaved(true)
+                .existingNoteId("saved-note")
+                .metadataFound(true)
+                .translationFound(true)
+                .build();
+        DictionaryLookupService service = new DictionaryLookupService(
+                cacheDao, new DictionaryApiClient(), vocabRepository,
+                createSimpleTranslator(), immediateExecutors, clock::get, 50L);
+        AtomicReference<LookupResponse> result = new AtomicReference<>();
+        ResultCallback<LookupResponse> callback = new ResultCallback<LookupResponse>() {
+            @Override
+            public void onSuccess(@Nullable LookupResponse data) {
+                result.set(data);
+            }
+
+            @Override
+            public void onError(@NonNull Exception e) {
+                throw new AssertionError(e);
+            }
+        };
+
+        service.translateMeaning(original, second, callback);
+        LookupResponse translated = result.get();
+        assertNotNull(translated);
+        assertEquals("sent:an instance of running", translated.getBestDisplayMeaning());
+        assertEquals("noun", translated.getPartOfSpeech());
+        assertNull(translated.getExampleSentence());
+        assertNull(translated.getExampleMeaning());
+        assertEquals(original.getMeanings(), translated.getMeanings());
+        assertEquals("saved-note", translated.getExistingNoteId());
+        assertTrue(translated.isTranslationFound());
+
+        service.setWordTranslator(null);
+        service.translateMeaning(original, second, callback);
+        assertEquals(second.getDefinition(), result.get().getBestDisplayMeaning());
+        assertFalse(result.get().isTranslationFound());
+        assertEquals("chạy", original.getBestDisplayMeaning());
     }
 
     @Test
@@ -779,6 +839,15 @@ public class DictionaryLookupAndHistoryTest {
 
         controller.logTranslation(new VocabSaveContract.TranslationLogRequest("Ephemeral", "Phu du", "en", "vi"));
         assertEquals(1, historyStore.size());
+    }
+
+    @Test
+    public void observeRecentHistory_clampsInvalidLimitToThreeAndPassesValidLimit() {
+        historyRepository.observeRecentHistory(0);
+        assertEquals(3, lastObservedRecentLimit.get());
+
+        historyRepository.observeRecentHistory(5);
+        assertEquals(5, lastObservedRecentLimit.get());
     }
 
     // ==================== Helpers ====================
