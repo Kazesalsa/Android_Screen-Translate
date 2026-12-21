@@ -1,11 +1,14 @@
 package com.dack.screentranslate.feature_pro_ml.ml;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
+import android.net.Uri;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.dack.screentranslate.common.utils.AppExecutors;
 import com.google.mlkit.vision.common.InputImage;
 import com.google.mlkit.vision.text.Text;
 import com.google.mlkit.vision.text.TextRecognition;
@@ -111,6 +114,42 @@ public class MlKitOcrManager {
                     callback.onSuccess(blocks, fullText);
                 })
                 .addOnFailureListener(callback::onError);
+    }
+
+    /**
+     * Nhận diện văn bản từ ảnh {@link Uri} (camera hoặc thư viện), tự xử lý xoay EXIF qua {@link InputImage#fromFilePath}.
+     */
+    public void recognizeFromUri(@NonNull Context context,
+                                 @Nullable Uri imageUri,
+                                 @Nullable String sourceLang,
+                                 @NonNull OcrCallback callback) {
+        if (imageUri == null) {
+            callback.onError(new IllegalArgumentException("Đường dẫn ảnh không hợp lệ."));
+            return;
+        }
+        final Context appContext = context.getApplicationContext();
+        final AppExecutors executors = AppExecutors.getInstance();
+        executors.diskIO().execute(() -> {
+            final InputImage image;
+            try {
+                image = InputImage.fromFilePath(appContext, imageUri);
+            } catch (Exception | OutOfMemoryError e) {
+                Exception wrapped = e instanceof Exception
+                        ? (Exception) e
+                        : new RuntimeException("Ảnh quá lớn để xử lý OCR.", e);
+                executors.mainThread().execute(() -> callback.onError(wrapped));
+                return;
+            }
+
+            final TextRecognizer recognizer = getOrCreateRecognizer(sourceLang);
+            recognizer.process(image)
+                    .addOnSuccessListener(visionText -> {
+                        List<OcrBlock> blocks = extractBlocks(visionText);
+                        String fullText = visionText.getText().trim();
+                        executors.mainThread().execute(() -> callback.onSuccess(blocks, fullText));
+                    })
+                    .addOnFailureListener(e -> executors.mainThread().execute(() -> callback.onError(e)));
+        });
     }
 
     /**

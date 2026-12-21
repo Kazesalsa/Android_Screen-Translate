@@ -888,6 +888,27 @@
                                 app:cornerRadius="10dp" />
 
                             <ImageButton
+                                android:id="@+id/btnInlineMic"
+                                android:layout_width="38dp"
+                                android:layout_height="38dp"
+                                android:layout_marginStart="2dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/dict_input_voice"
+                                android:padding="9dp"
+                                android:src="@drawable/ic_mic"
+                                app:tint="@color/brand_primary" />
+
+                            <ImageButton
+                                android:id="@+id/btnInlineCamera"
+                                android:layout_width="38dp"
+                                android:layout_height="38dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/dict_input_camera"
+                                android:padding="9dp"
+                                android:src="@drawable/ic_camera"
+                                app:tint="@color/brand_primary" />
+
+                            <ImageButton
                                 android:id="@+id/btnInlineSpeakSource"
                                 android:layout_width="38dp"
                                 android:layout_height="38dp"

@@ -1,6 +1,9 @@
 package com.dack.screentranslate.feature_dictionary.ui;
 
+import android.Manifest;
+import android.app.Activity;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.text.Editable;
@@ -13,11 +16,15 @@ import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -38,6 +45,8 @@ import com.dack.screentranslate.common.contract.VocabSaveContract;
 import com.dack.screentranslate.common.model.enums.CardStatus;
 import com.dack.screentranslate.common.utils.AudioPlaybackHelper;
 import com.dack.screentranslate.common.utils.LanguageCatalog;
+import com.dack.screentranslate.common.utils.OcrCaptureHelper;
+import com.dack.screentranslate.common.utils.PermissionHelper;
 import com.dack.screentranslate.common.utils.PrefsManager;
 import com.dack.screentranslate.common.utils.SrsUiFormatter;
 import com.dack.screentranslate.common.utils.TtsLocaleHelper;
@@ -50,14 +59,17 @@ import com.dack.screentranslate.feature_dictionary.data.local.model.DeckWithNote
 import com.dack.screentranslate.feature_dictionary.data.local.model.DictionaryItemSummary;
 import com.dack.screentranslate.feature_dictionary.data.remote.DictionaryEntryDto;
 import com.dack.screentranslate.feature_dictionary.domain.lookup.LookupResponse;
+import com.dack.screentranslate.feature_dictionary.domain.tokenizer.WordToken;
 import com.dack.screentranslate.feature_dictionary.domain.tokenizer.WordTokenizer;
 import com.dack.screentranslate.feature_dictionary.quicksave.QuickSaveController;
 import com.dack.screentranslate.feature_dictionary.viewmodel.DictionaryFilter;
 import com.dack.screentranslate.feature_dictionary.viewmodel.DictionaryViewModel;
 import com.dack.screentranslate.feature_dictionary.viewmodel.SortMode;
 import com.dack.screentranslate.feature_dictionary.viewmodel.UiState;
+import com.dack.screentranslate.feature_pro_ml.ml.MlKitOcrManager;
 import com.dack.screentranslate.feature_pro_ml.pro.ProUpgradeActivity;
 import com.dack.screentranslate.feature_pro_ml.pro.SubscriptionManager;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
@@ -91,12 +103,18 @@ public class DictionaryFragment extends Fragment {
     };
     private static final int MAX_RECENT_CHIPS = 8;
     private static final int MAX_INLINE_SENSES = 3;
+    private static final String KEY_PENDING_CAPTURE_PATH = "dict_pending_capture_path";
+    private static final String KEY_PENDING_CAPTURE_URI = "dict_pending_capture_uri";
 
     private DictionaryViewModel viewModel;
     private PrefsManager prefsManager;
     private SubscriptionManager subscriptionManager;
     private QuickSaveController quickSaveController;
     private final AudioPlaybackHelper audioPlayer = new AudioPlaybackHelper();
+    @Nullable private MlKitOcrManager ocrManager;
+    @Nullable private OcrCaptureHelper.CaptureTarget pendingCaptureTarget;
+    @Nullable private AlertDialog ocrProgressDialog;
+    @Nullable private BottomSheetDialog ocrPickerDialog;
 
     private VocabAdapter adapter;
     private RecyclerView list;
@@ -162,6 +180,60 @@ public class DictionaryFragment extends Fragment {
         }
     };
 
+    private final ActivityResultLauncher<Intent> voiceInputLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (!isAdded() || result.getResultCode() != Activity.RESULT_OK) {
+                    return;
+                }
+                String spoken = OcrCaptureHelper.extractFirstSpeechResult(result.getData());
+                if (spoken == null) {
+                    return;
+                }
+                String cleaned = WordTokenizer.cleanLookupWord(spoken);
+                if (WordTokenizer.isValidLookupWord(cleaned)) {
+                    triggerInlineLookup(cleaned);
+                } else {
+                    etSearch.setText(spoken);
+                    etSearch.setSelection(spoken.length());
+                }
+            });
+
+    private final ActivityResultLauncher<String> cameraPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (!isAdded()) {
+                    return;
+                }
+                if (granted) {
+                    launchCameraCapture();
+                } else {
+                    Toast.makeText(requireContext(), R.string.dict_camera_permission_denied, Toast.LENGTH_SHORT).show();
+                }
+            });
+
+    private final ActivityResultLauncher<Uri> takePictureLauncher =
+            registerForActivityResult(new ActivityResultContracts.TakePicture(), success -> {
+                OcrCaptureHelper.CaptureTarget target = pendingCaptureTarget;
+                pendingCaptureTarget = null;
+                if (!isAdded() || target == null) {
+                    if (target != null) {
+                        OcrCaptureHelper.deleteQuietly(target.file);
+                    }
+                    return;
+                }
+                if (Boolean.TRUE.equals(success)) {
+                    scanImageUri(target.uri, target.file);
+                } else {
+                    OcrCaptureHelper.deleteQuietly(target.file);
+                }
+            });
+
+    private final ActivityResultLauncher<PickVisualMediaRequest> pickImageLauncher =
+            registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), uri -> {
+                if (isAdded() && uri != null) {
+                    scanImageUri(uri, null);
+                }
+            });
+
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
@@ -180,6 +252,15 @@ public class DictionaryFragment extends Fragment {
         viewModel = new ViewModelProvider(this, module.getViewModelFactory()).get(DictionaryViewModel.class);
 
         bindViews(view);
+
+        if (savedInstanceState != null && pendingCaptureTarget == null) {
+            String path = savedInstanceState.getString(KEY_PENDING_CAPTURE_PATH);
+            String uriStr = savedInstanceState.getString(KEY_PENDING_CAPTURE_URI);
+            if (path != null && uriStr != null) {
+                pendingCaptureTarget = new OcrCaptureHelper.CaptureTarget(
+                        new java.io.File(path), Uri.parse(uriStr));
+            }
+        }
 
         list.setLayoutManager(new LinearLayoutManager(requireContext()));
         adapter = new VocabAdapter();
@@ -250,6 +331,9 @@ public class DictionaryFragment extends Fragment {
         btnLangPair.setOnClickListener(v -> showLanguagePairDialog());
         view.findViewById(R.id.btnDictAddVocab).setOnClickListener(v -> openManualWordSheet());
         view.findViewById(R.id.btnDictQuickLookup).setOnClickListener(v -> lookupCurrentSearch());
+        view.findViewById(R.id.btnDictVoice).setOnClickListener(v -> startVoiceSearch());
+        view.findViewById(R.id.btnDictCamera).setOnClickListener(v -> startCameraScan());
+        view.findViewById(R.id.btnDictGallery).setOnClickListener(v -> startGalleryScan());
         cardLookupPrompt.setOnClickListener(v -> lookupCurrentSearch());
         view.findViewById(R.id.btnDictPromptTrigger).setOnClickListener(v -> lookupCurrentSearch());
         view.findViewById(R.id.btnDictClearRecent).setOnClickListener(v -> confirmClearRecentSearches());
@@ -429,6 +513,15 @@ public class DictionaryFragment extends Fragment {
     }
 
     @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (pendingCaptureTarget != null) {
+            outState.putString(KEY_PENDING_CAPTURE_PATH, pendingCaptureTarget.file.getAbsolutePath());
+            outState.putString(KEY_PENDING_CAPTURE_URI, pendingCaptureTarget.uri.toString());
+        }
+    }
+
+    @Override
     public void onStop() {
         viewModel.stopRealtimeSync();
         super.onStop();
@@ -437,6 +530,15 @@ public class DictionaryFragment extends Fragment {
     @Override
     public void onDestroyView() {
         audioPlayer.release();
+        dismissOcrDialogs();
+        if (ocrManager != null) {
+            ocrManager.close();
+            ocrManager = null;
+        }
+        if (pendingCaptureTarget != null && (getActivity() == null || getActivity().isFinishing())) {
+            OcrCaptureHelper.deleteQuietly(pendingCaptureTarget.file);
+            pendingCaptureTarget = null;
+        }
         if (quickSaveController != null) {
             quickSaveController.cancelPendingLookup();
         }
@@ -1156,6 +1258,173 @@ public class DictionaryFragment extends Fragment {
         WindowInsetsControllerCompat controller = ViewCompat.getWindowInsetsController(etSearch);
         if (controller != null) {
             controller.hide(WindowInsetsCompat.Type.ime());
+        }
+    }
+
+    private void startVoiceSearch() {
+        if (!isAdded()) {
+            return;
+        }
+        String srcCode = prefsManager.getSourceLang();
+        String prompt = getString(R.string.dict_voice_prompt, LanguageCatalog.labelOf(srcCode));
+        Intent intent = OcrCaptureHelper.createSpeechIntent(requireContext(), srcCode, prompt);
+        if (intent == null) {
+            Toast.makeText(requireContext(), R.string.dict_voice_unavailable, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            voiceInputLauncher.launch(intent);
+        } catch (RuntimeException e) {
+            Toast.makeText(requireContext(), R.string.dict_voice_unavailable, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void startCameraScan() {
+        if (!isAdded()) {
+            return;
+        }
+        if (!PermissionHelper.hasCameraPermission(requireContext())) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA);
+            return;
+        }
+        launchCameraCapture();
+    }
+
+    private void launchCameraCapture() {
+        if (!isAdded()) {
+            return;
+        }
+        try {
+            if (pendingCaptureTarget != null) {
+                OcrCaptureHelper.deleteQuietly(pendingCaptureTarget.file);
+            }
+            pendingCaptureTarget = OcrCaptureHelper.createTempCaptureTarget(requireContext());
+            takePictureLauncher.launch(pendingCaptureTarget.uri);
+        } catch (Exception e) {
+            if (pendingCaptureTarget != null) {
+                OcrCaptureHelper.deleteQuietly(pendingCaptureTarget.file);
+                pendingCaptureTarget = null;
+            }
+            Toast.makeText(requireContext(), R.string.dict_camera_unavailable, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void startGalleryScan() {
+        if (!isAdded()) {
+            return;
+        }
+        try {
+            pickImageLauncher.launch(new PickVisualMediaRequest.Builder()
+                    .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
+                    .build());
+        } catch (RuntimeException e) {
+            Toast.makeText(requireContext(), R.string.dict_camera_unavailable, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void scanImageUri(@NonNull Uri uri, @Nullable java.io.File tempFileToDelete) {
+        if (!isAdded()) {
+            OcrCaptureHelper.deleteQuietly(tempFileToDelete);
+            return;
+        }
+        if (ocrManager == null) {
+            ocrManager = new MlKitOcrManager();
+        }
+        showOcrProgressDialog();
+        ocrManager.recognizeFromUri(requireContext(), uri, prefsManager.getSourceLang(),
+                new MlKitOcrManager.OcrCallback() {
+                    @Override
+                    public void onSuccess(@NonNull List<MlKitOcrManager.OcrBlock> blocks,
+                                          @NonNull String fullText) {
+                        OcrCaptureHelper.deleteQuietly(tempFileToDelete);
+                        if (!isAdded()) {
+                            return;
+                        }
+                        dismissOcrProgressDialog();
+                        String cleanedText = fullText.trim();
+                        if (cleanedText.isEmpty()) {
+                            Toast.makeText(requireContext(), R.string.dict_ocr_empty, Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                        List<WordToken> tokens = WordTokenizer.tokenize(cleanedText);
+                        if (tokens.size() == 1 && !cleanedText.contains("\n")) {
+                            triggerInlineLookup(tokens.get(0).getDisplayText());
+                            return;
+                        }
+                        if (ocrPickerDialog != null) {
+                            ocrPickerDialog.dismiss();
+                        }
+                        ocrPickerDialog = OcrTextPickerDialog.show(
+                                requireContext(),
+                                cleanedText,
+                                getString(R.string.dict_ocr_use_full_text),
+                                word -> triggerInlineLookup(word),
+                                text -> {
+                                    etSearch.setText(text);
+                                    etSearch.setSelection(text.length());
+                                    if (WordTokenizer.isValidLookupWord(text)) {
+                                        triggerInlineLookup(text);
+                                    }
+                                }
+                        );
+                        ocrPickerDialog.setOnDismissListener(d -> ocrPickerDialog = null);
+                    }
+
+                    @Override
+                    public void onError(@NonNull Exception e) {
+                        OcrCaptureHelper.deleteQuietly(tempFileToDelete);
+                        if (!isAdded()) {
+                            return;
+                        }
+                        dismissOcrProgressDialog();
+                        Toast.makeText(requireContext(),
+                                getString(R.string.dict_ocr_error, e.getMessage() != null ? e.getMessage() : "OCR"),
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+    }
+
+    private void showOcrProgressDialog() {
+        dismissOcrProgressDialog();
+        float density = getResources().getDisplayMetrics().density;
+        int pad = Math.round(20f * density);
+        LinearLayout row = new LinearLayout(requireContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        row.setPadding(pad, pad, pad, pad);
+
+        ProgressBar pb = new ProgressBar(requireContext());
+        int size = Math.round(26f * density);
+        row.addView(pb, new LinearLayout.LayoutParams(size, size));
+
+        TextView tv = new TextView(requireContext());
+        tv.setText(R.string.dict_ocr_scanning);
+        tv.setTextColor(requireContext().getColor(R.color.text_primary));
+        tv.setTextSize(14f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.setMarginStart(Math.round(14f * density));
+        row.addView(tv, lp);
+
+        ocrProgressDialog = new MaterialAlertDialogBuilder(requireContext())
+                .setView(row)
+                .setCancelable(false)
+                .create();
+        ocrProgressDialog.show();
+    }
+
+    private void dismissOcrProgressDialog() {
+        if (ocrProgressDialog != null) {
+            ocrProgressDialog.dismiss();
+            ocrProgressDialog = null;
+        }
+    }
+
+    private void dismissOcrDialogs() {
+        dismissOcrProgressDialog();
+        if (ocrPickerDialog != null) {
+            ocrPickerDialog.dismiss();
+            ocrPickerDialog = null;
         }
     }
 

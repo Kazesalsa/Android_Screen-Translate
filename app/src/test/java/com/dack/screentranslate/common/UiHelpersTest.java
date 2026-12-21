@@ -51,5 +51,13 @@ public class UiHelpersTest {
         assertEquals("KO", LanguageCatalog.shortCode("ko"));
         assertEquals("EN → VI", LanguageCatalog.formatPair("en", "vi"));
         assertEquals("JA → VI", LanguageCatalog.formatPair("ja", "vi"));
+        assertEquals("en-US", LanguageCatalog.bcp47TagOf(null));
+        assertEquals("vi-VN", LanguageCatalog.bcp47TagOf("VI"));
+        assertEquals("ja-JP", LanguageCatalog.bcp47TagOf("ja"));
+        assertEquals("ko-KR", LanguageCatalog.bcp47TagOf("ko"));
+        assertEquals("zh-CN", LanguageCatalog.bcp47TagOf("zh"));
+        assertEquals("fr-FR", LanguageCatalog.bcp47TagOf("fr"));
+        assertEquals("de-DE", LanguageCatalog.bcp47TagOf("de"));
+        assertEquals("es-ES", LanguageCatalog.bcp47TagOf("es"));
     }
 }

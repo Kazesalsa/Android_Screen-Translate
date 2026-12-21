@@ -125,4 +125,22 @@
     <string name="dict_quicksave_tap_hint">Chọn từ:</string>
     <string name="dict_label_select_deck">Lưu vào bộ thẻ:</string>
     <string name="dict_quicksave_save_btn">Lưu vào Anki</string>
+
+    <string name="dict_input_voice">Giọng nói</string>
+    <string name="dict_input_camera">Quét cam</string>
+    <string name="dict_input_gallery">Chọn ảnh</string>
+    <string name="dict_voice_prompt">Nói từ hoặc cụm từ (%1$s)</string>
+    <string name="dict_voice_unavailable">Thiết bị chưa hỗ trợ nhập giọng nói.</string>
+    <string name="dict_camera_permission_denied">Cần quyền Camera để chụp ảnh quét chữ.</string>
+    <string name="dict_camera_unavailable">Không thể mở Camera trên thiết bị này.</string>
+    <string name="dict_ocr_scanning">Đang nhận diện chữ trong ảnh…</string>
+    <string name="dict_ocr_empty">Không tìm thấy văn bản rõ nét trong ảnh.</string>
+    <string name="dict_ocr_error">Không thể quét chữ từ ảnh: %1$s</string>
+    <string name="dict_ocr_picker_title">Văn bản nhận diện</string>
+    <string name="dict_ocr_picker_hint">Chạm một từ để tra từ điển, hoặc sửa lại và dùng cả câu.</string>
+    <string name="dict_ocr_full_text_hint">Nội dung quét được</string>
+    <string name="dict_ocr_words_label">Chạm từ để tra ngay:</string>
+    <string name="dict_ocr_use_full_text">Điền vào ô tìm kiếm</string>
+    <string name="dict_ocr_use_to_translate">Dịch toàn bộ văn bản</string>
+    <string name="dict_ocr_source_title">Quét văn bản từ ảnh</string>
 </resources>
