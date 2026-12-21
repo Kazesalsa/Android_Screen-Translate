@@ -48,4 +48,31 @@ public final class LanguageCatalog {
     public static String formatPair(@Nullable String sourceLang, @Nullable String targetLang) {
         return shortCode(sourceLang) + " → " + shortCode(targetLang);
     }
+
+    @NonNull
+    public static String bcp47TagOf(@Nullable String code) {
+        String normalized = code != null ? code.trim().toLowerCase(Locale.ROOT) : "en";
+        if (normalized.startsWith("vi")) {
+            return "vi-VN";
+        }
+        if (normalized.startsWith("ja")) {
+            return "ja-JP";
+        }
+        if (normalized.startsWith("ko")) {
+            return "ko-KR";
+        }
+        if (normalized.startsWith("zh")) {
+            return "zh-CN";
+        }
+        if (normalized.startsWith("fr")) {
+            return "fr-FR";
+        }
+        if (normalized.startsWith("de")) {
+            return "de-DE";
+        }
+        if (normalized.startsWith("es")) {
+            return "es-ES";
+        }
+        return "en-US";
+    }
 }

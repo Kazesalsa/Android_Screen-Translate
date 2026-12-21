@@ -63,3 +63,7 @@ desktop.ini
 
 # Diagram / Design files
 *.puml
+# Local AI agent files
+.agent/
+__pycache__/
+*.pyc

@@ -152,6 +152,93 @@
                 app:cornerRadius="14dp" />
         </LinearLayout>
 
+        <!-- Quick Voice & Camera/Gallery OCR Strip -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDictVoice"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minHeight="36dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="6dp"
+                android:text="@string/dict_input_voice"
+                android:textColor="@color/brand_primary_dark"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/card_bg"
+                app:cornerRadius="11dp"
+                app:icon="@drawable/ic_mic"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="15dp"
+                app:iconTint="@color/brand_primary"
+                app:strokeColor="@color/border_subtle" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDictCamera"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="6dp"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minHeight="36dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="6dp"
+                android:text="@string/dict_input_camera"
+                android:textColor="@color/brand_primary_dark"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/card_bg"
+                app:cornerRadius="11dp"
+                app:icon="@drawable/ic_camera"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="15dp"
+                app:iconTint="@color/brand_primary"
+                app:strokeColor="@color/border_subtle" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDictGallery"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:maxLines="1"
+                android:minHeight="36dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="6dp"
+                android:text="@string/dict_input_gallery"
+                android:textColor="@color/brand_primary_dark"
+                android:textSize="11.5sp"
+                android:textStyle="bold"
+                app:backgroundTint="@color/card_bg"
+                app:cornerRadius="11dp"
+                app:icon="@drawable/ic_image"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="15dp"
+                app:iconTint="@color/brand_primary"
+                app:strokeColor="@color/border_subtle" />
+        </LinearLayout>
+
         <!-- Inline Recent Searches Strip (Shown when search box is empty & history exists) -->
         <LinearLayout
             android:id="@+id/layoutDictRecentStrip"

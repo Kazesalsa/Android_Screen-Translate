@@ -86,6 +86,14 @@ public final class PermissionHelper {
     }
 
     /**
+     * Kiểm tra quyền sử dụng Camera ({@code CAMERA}) để chụp ảnh quét chữ OCR.
+     */
+    public static boolean hasCameraPermission(@NonNull Context context) {
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /**
      * Yêu cầu quyền thông báo trên Android 13+ với mã request mặc định {@link #REQUEST_CODE_NOTIFICATIONS}.
      */
     public static void requestNotificationPermission(@NonNull Activity activity) {
