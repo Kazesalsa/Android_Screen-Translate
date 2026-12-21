@@ -1,0 +1,871 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/surface_bg"
+    android:orientation="vertical">
+
+    <!-- Sleek Top App Bar with Live Dewdrop Pill -->
+    <LinearLayout
+        android:id="@+id/topBarFlashcard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/card_bg"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingEnd="14dp"
+        android:paddingVertical="10dp">
+
+        <ImageButton
+            android:id="@+id/btnFlashcardBack"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:background="@drawable/anki_bg_refresh_chip"
+            android:contentDescription="@string/common_close"
+            android:padding="10dp"
+            android:src="@drawable/ic_pro_back"
+            app:tint="@color/text_primary" />
+
+        <TextView
+            android:id="@+id/tvFlashcardDeckTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/anki_session_title"
+            android:textColor="@color/text_primary"
+            android:textSize="17.5sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/layoutCardTools"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <ImageButton
+                android:id="@+id/btnFlashcardSuspend"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/anki_bg_refresh_chip"
+                android:contentDescription="@string/anki_btn_suspend"
+                android:padding="8dp"
+                android:src="@drawable/ic_eye_off"
+                app:tint="@color/text_secondary" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/layoutFlashcardDewPill"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_dew_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="9dp">
+
+            <ImageView
+                android:layout_width="14dp"
+                android:layout_height="14dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_water_drop" />
+
+            <TextView
+                android:id="@+id/tvFlashcardDewEarned"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:text="+0"
+                android:textColor="@color/dew_ink"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tvFlashcardCounter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/pro_badge_pill_free"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="5dp"
+            android:text="0 / 0"
+            android:textColor="@color/brand_primary_dark"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Gradient Rounded Progress Bar -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/card_bg"
+        android:paddingHorizontal="16dp"
+        android:paddingBottom="6dp">
+
+        <ProgressBar
+            android:id="@+id/progressFlashcardSession"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="6dp"
+            android:progressDrawable="@drawable/anki_bg_progress_track" />
+    </FrameLayout>
+
+    <!-- Live Remaining Counts Strip: New · Relearning · Review -->
+    <LinearLayout
+        android:id="@+id/layoutSessionStatusBar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/card_bg"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="10dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvSessionRemNew"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/pro_badge_pill_free"
+            android:paddingHorizontal="11dp"
+            android:paddingVertical="4dp"
+            android:text="Mới: 0"
+            android:textColor="@color/brand_primary_dark"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvSessionRemRelearn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="8dp"
+            android:background="@drawable/bg_status_pill_warning"
+            android:paddingHorizontal="11dp"
+            android:paddingVertical="4dp"
+            android:text="Học lại: 0"
+            android:textColor="@color/status_warning"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvSessionRemReview"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/bg_status_pill_success"
+            android:paddingHorizontal="11dp"
+            android:paddingVertical="4dp"
+            android:text="Ôn tập: 0"
+            android:textColor="@color/status_success"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/border_subtle" />
+
+    <!-- Main Body & Bottom Actions -->
+    <LinearLayout
+        android:id="@+id/bottomBarFlashcard"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="14dp">
+
+        <!-- Non-blocking Garden Milestone Banner -->
+        <LinearLayout
+            android:id="@+id/layoutGardenMilestoneBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="10dp"
+            android:background="@drawable/bg_garden_hero_card"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="9dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_sparkle_star" />
+
+            <TextView
+                android:id="@+id/tvGardenMilestoneBanner"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:textColor="@color/garden_ink_primary"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/progressFlashcardLoading"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="56dp" />
+
+        <!-- Luxury Elevated 2-Sided 3D Flipping Flashcard -->
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardFlashcard"
+            style="@style/Widget.Material3.CardView.Outlined"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginBottom="14dp"
+            android:layout_weight="1"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone"
+            app:cardBackgroundColor="@color/card_bg"
+            app:cardCornerRadius="26dp"
+            app:cardElevation="4dp"
+            app:rippleColor="#124F46E5"
+            app:strokeColor="@color/border_subtle"
+            app:strokeWidth="1.2dp">
+
+            <ScrollView
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:fillViewport="true"
+                android:scrollbars="none">
+
+                <FrameLayout
+                    android:id="@+id/layoutCardFlipSurface"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:padding="20dp">
+
+                    <!-- ================= FRONT FACE ================= -->
+                    <LinearLayout
+                        android:id="@+id/layoutCardFrontFace"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="top"
+                            android:orientation="horizontal">
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+
+                                <TextView
+                                    android:id="@+id/tvCardTypeBadge"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:background="@drawable/pro_badge_pill_free"
+                                    android:paddingHorizontal="11dp"
+                                    android:paddingVertical="4dp"
+                                    android:textColor="@color/brand_primary_dark"
+                                    android:textSize="11.5sp"
+                                    android:textStyle="bold" />
+
+                                <LinearLayout
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:id="@+id/tvCardStatusBadge"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:background="@drawable/bg_status_pill_neutral"
+                                        android:paddingHorizontal="9dp"
+                                        android:paddingVertical="3dp"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="11sp"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        android:id="@+id/tvCardIntervalBadge"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginStart="6dp"
+                                        android:background="@drawable/bg_status_pill_neutral"
+                                        android:paddingHorizontal="9dp"
+                                        android:paddingVertical="3dp"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="11sp"
+                                        android:textStyle="bold" />
+                                </LinearLayout>
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:id="@+id/btnCardFlagFront"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:background="@drawable/anki_bg_flag_chip"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="7dp">
+
+                                <ImageView
+                                    android:id="@+id/ivCardFlagFrontIcon"
+                                    android:layout_width="16dp"
+                                    android:layout_height="16dp"
+                                    android:contentDescription="@string/anki_btn_flag"
+                                    android:src="@drawable/ic_flag"
+                                    app:tint="@color/text_secondary" />
+
+                                <TextView
+                                    android:id="@+id/tvCardFlagFrontLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="5dp"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:maxWidth="96dp"
+                                    android:text="Đặt cờ"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:paddingVertical="20dp">
+
+                            <ImageButton
+                                android:id="@+id/btnFrontListeningSpeak"
+                                android:layout_width="72dp"
+                                android:layout_height="72dp"
+                                android:layout_marginBottom="14dp"
+                                android:background="@drawable/anki_bg_speak_fab"
+                                android:contentDescription="@string/anki_btn_speak"
+                                android:padding="18dp"
+                                android:src="@drawable/ic_volume_up"
+                                android:visibility="gone"
+                                app:tint="@color/brand_primary" />
+
+                            <TextView
+                                android:id="@+id/tvCardFrontMain"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center"
+                                android:letterSpacing="-0.01"
+                                android:lineSpacingExtra="3dp"
+                                android:textColor="@color/text_primary"
+                                android:textSize="34sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvCardFrontSub"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:gravity="center"
+                                android:textColor="@color/brand_primary"
+                                android:textSize="16sp"
+                                android:visibility="gone" />
+
+                            <ImageButton
+                                android:id="@+id/btnFrontSpeakCenter"
+                                android:layout_width="56dp"
+                                android:layout_height="56dp"
+                                android:layout_marginTop="22dp"
+                                android:background="@drawable/anki_bg_speak_fab"
+                                android:contentDescription="@string/anki_btn_speak"
+                                android:padding="14dp"
+                                android:src="@drawable/ic_volume_up"
+                                app:tint="@color/brand_primary" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvCardFlipHint"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_status_pill_neutral"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="5dp"
+                            android:text="@string/anki_tap_card_hint"
+                            android:textColor="@color/text_muted"
+                            android:textSize="11.5sp" />
+                    </LinearLayout>
+
+                    <!-- ================= BACK FACE ================= -->
+                    <LinearLayout
+                        android:id="@+id/layoutCardBackFace"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvCardBackFaceBadge"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/bg_status_pill_success"
+                                android:letterSpacing="0.06"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="4.5dp"
+                                android:text="MẶT SAU"
+                                android:textColor="@color/status_success"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <View
+                                android:layout_width="0dp"
+                                android:layout_height="1dp"
+                                android:layout_weight="1" />
+
+                            <LinearLayout
+                                android:id="@+id/btnCardFlagBack"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:background="@drawable/anki_bg_flag_chip"
+                                android:clickable="true"
+                                android:focusable="true"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal"
+                                android:paddingHorizontal="12dp"
+                                android:paddingVertical="7dp">
+
+                                <ImageView
+                                    android:id="@+id/ivCardFlagBackIcon"
+                                    android:layout_width="16dp"
+                                    android:layout_height="16dp"
+                                    android:contentDescription="@string/anki_btn_flag"
+                                    android:src="@drawable/ic_flag"
+                                    app:tint="@color/text_secondary" />
+
+                                <TextView
+                                    android:id="@+id/tvCardFlagBackLabel"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginStart="5dp"
+                                    android:ellipsize="end"
+                                    android:maxLines="1"
+                                    android:maxWidth="96dp"
+                                    android:text="Đặt cờ"
+                                    android:textColor="@color/text_secondary"
+                                    android:textSize="12sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="0dp"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:orientation="vertical"
+                            android:paddingVertical="14dp">
+
+                            <LinearLayout
+                                android:id="@+id/layoutTypedEvalBox"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginBottom="16dp"
+                                android:background="@drawable/anki_bg_diff_box"
+                                android:gravity="center_horizontal"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="16dp"
+                                android:paddingVertical="12dp"
+                                android:visibility="gone">
+
+                                <TextView
+                                    android:id="@+id/tvTypedUserDiff"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="monospace"
+                                    android:gravity="center"
+                                    android:textSize="17sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvTypedDiffArrow"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginVertical="2dp"
+                                    android:text="↓"
+                                    android:textColor="@color/text_muted"
+                                    android:textSize="14sp"
+                                    android:textStyle="bold"
+                                    android:visibility="gone" />
+
+                                <TextView
+                                    android:id="@+id/tvTypedExpectedDiff"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:fontFamily="monospace"
+                                    android:gravity="center"
+                                    android:textSize="17sp"
+                                    android:textStyle="bold" />
+
+                                <TextView
+                                    android:id="@+id/tvTypedEvalSummary"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="6dp"
+                                    android:gravity="center"
+                                    android:textSize="12.5sp"
+                                    android:textStyle="bold" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:id="@+id/tvCardBackMeaning"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="center"
+                                android:letterSpacing="-0.01"
+                                android:lineSpacingExtra="2dp"
+                                android:textColor="@color/text_primary"
+                                android:textSize="28sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvCardBackSub"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="center"
+                                android:textColor="@color/brand_primary"
+                                android:textSize="15.5sp"
+                                android:visibility="gone" />
+
+                            <TextView
+                                android:id="@+id/tvCardBackSecondaryMeaning"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:gravity="center"
+                                android:textColor="@color/text_secondary"
+                                android:textSize="16sp"
+                                android:visibility="gone" />
+
+                            <ImageButton
+                                android:id="@+id/btnBackSpeakCenter"
+                                android:layout_width="52dp"
+                                android:layout_height="52dp"
+                                android:layout_marginTop="16dp"
+                                android:background="@drawable/anki_bg_speak_fab"
+                                android:contentDescription="@string/anki_btn_speak"
+                                android:padding="13dp"
+                                android:src="@drawable/ic_volume_up"
+                                app:tint="@color/brand_primary" />
+
+                            <LinearLayout
+                                android:id="@+id/layoutCardBackExampleBox"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="16dp"
+                                android:background="@drawable/anki_bg_quote_card"
+                                android:orientation="horizontal"
+                                android:padding="12dp"
+                                android:visibility="gone">
+
+                                <View
+                                    android:layout_width="3dp"
+                                    android:layout_height="match_parent"
+                                    android:layout_marginEnd="10dp"
+                                    android:background="@color/brand_primary" />
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:id="@+id/tvCardBackExample"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:lineSpacingExtra="2dp"
+                                        android:textColor="@color/text_primary"
+                                        android:textSize="14.5sp"
+                                        android:textStyle="italic"
+                                        android:visibility="gone" />
+
+                                    <TextView
+                                        android:id="@+id/tvCardBackExampleMeaning"
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="3dp"
+                                        android:textColor="@color/text_secondary"
+                                        android:textSize="13sp"
+                                        android:visibility="gone" />
+                                </LinearLayout>
+                            </LinearLayout>
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvCardBackHint"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/pro_badge_pill_free"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="5dp"
+                            android:text="@string/anki_tap_card_next_hint"
+                            android:textColor="@color/brand_primary_dark"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </FrameLayout>
+            </ScrollView>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Celebration Completed / Empty View -->
+        <LinearLayout
+            android:id="@+id/layoutSessionDone"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="28dp"
+            android:visibility="gone">
+
+            <FrameLayout
+                android:id="@+id/viewSessionDoneIcon"
+                android:layout_width="116dp"
+                android:layout_height="116dp"
+                android:background="@drawable/anki_bg_celebration_glow">
+
+                <com.dack.screentranslate.feature_anki.garden.TreeArtworkView
+                    android:id="@+id/treeViewSessionDone"
+                    android:layout_width="96dp"
+                    android:layout_height="96dp"
+                    android:layout_gravity="center" />
+
+                <ImageView
+                    android:id="@+id/ivSessionDoneMascot"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@string/anki_session_done_title"
+                    android:src="@drawable/ic_pro_check_circle"
+                    android:visibility="gone"
+                    app:tint="@color/brand_primary" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvSessionDoneTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="18dp"
+                android:gravity="center"
+                android:text="@string/anki_session_done_title"
+                android:textColor="@color/text_primary"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvSessionDoneDesc"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center"
+                android:lineSpacingExtra="2dp"
+                android:text="@string/anki_session_done_desc"
+                android:textColor="@color/text_secondary"
+                android:textSize="14.5sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDoneBack"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="24dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/anki_btn_back_decks"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                app:cornerRadius="16dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnSessionOpenGarden"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="10dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/garden_btn_open_from_done"
+                android:textColor="@color/garden_ink_primary"
+                android:textSize="14.5sp"
+                android:textStyle="bold"
+                app:cornerRadius="16dp"
+                app:strokeColor="@color/garden_accent" />
+        </LinearLayout>
+
+        <!-- Step 1 Controls: Rounded Typed Input + Check + Skip -->
+        <LinearLayout
+            android:id="@+id/layoutPreFlipControls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="9dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/etFlashcardTypedAnswer"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/anki_bg_input_rounded"
+                    android:hint="@string/anki_type_answer_hint"
+                    android:imeOptions="actionDone"
+                    android:importantForAutofill="no"
+                    android:inputType="text|textNoSuggestions"
+                    android:maxLines="1"
+                    android:paddingHorizontal="16dp"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_muted"
+                    android:textSize="14.5sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnCheckTypedAnswer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:layout_marginStart="8dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="18dp"
+                    android:text="@string/anki_btn_check_typed"
+                    android:textSize="14sp"
+                    android:textStyle="bold"
+                    app:cornerRadius="14dp" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnShowAnswer"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:text="@string/anki_btn_show_answer"
+                android:textSize="14.5sp"
+                android:textStyle="bold"
+                app:cornerRadius="14dp" />
+        </LinearLayout>
+
+        <!-- Step 2 Controls: 4 Tactile Dynamic SRS Difficulty Buttons -->
+        <LinearLayout
+            android:id="@+id/layoutRatingButtons"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRateAgain"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/status_danger"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="58dp"
+                android:paddingHorizontal="4dp"
+                android:text="@string/anki_rate_again"
+                android:textColor="#FFFFFF"
+                android:textSize="12.5sp"
+                android:textStyle="bold"
+                app:cornerRadius="15dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRateHard"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/status_warning"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="58dp"
+                android:paddingHorizontal="4dp"
+                android:text="@string/anki_rate_hard"
+                android:textColor="#FFFFFF"
+                android:textSize="12.5sp"
+                android:textStyle="bold"
+                app:cornerRadius="15dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRateMedium"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="3dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/brand_primary"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="58dp"
+                android:paddingHorizontal="4dp"
+                android:text="@string/anki_rate_medium"
+                android:textColor="#FFFFFF"
+                android:textSize="12.5sp"
+                android:textStyle="bold"
+                app:cornerRadius="15dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRateEasy"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="4dp"
+                android:layout_weight="1"
+                android:backgroundTint="@color/status_success"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="58dp"
+                android:paddingHorizontal="4dp"
+                android:text="@string/anki_rate_easy"
+                android:textColor="#FFFFFF"
+                android:textSize="12.5sp"
+                android:textStyle="bold"
+                app:cornerRadius="15dp" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

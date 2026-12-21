@@ -1,34 +1,147 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pro_upgrade_title">Nâng cấp gói Pro</string>
-    <string name="pro_status_free">Gói hiện tại: Miễn phí (Anh ↔ Việt)</string>
-    <string name="pro_status_active">Gói hiện tại: PRO (%1$s) • Hiệu lực đến %2$s</string>
-    <string name="pro_status_active_lifetime">Gói hiện tại: PRO (%1$s) • Vĩnh viễn</string>
+    <!-- Pro Upgrade & PayOS -->
+    <string name="pro_upgrade_title">Nâng cấp PRO</string>
+    <string name="pro_upgrade_subtitle">Dịch đa ngôn ngữ offline</string>
+    <string name="pro_status_free">Gói Miễn phí · Anh ↔ Việt</string>
+    <string name="pro_status_active">PRO (%1$s) · đến %2$s</string>
+    <string name="pro_status_active_lifetime">PRO (%1$s)</string>
 
-    <string name="pro_benefits_title">Quyền lợi gói Pro</string>
-    <string name="pro_benefits_detail">• Mở khóa nhận diện &amp; dịch đa ngôn ngữ (Nhật, Hàn, Trung, Pháp…)\n• Tải gói ngôn ngữ dịch offline trực tiếp trên máy\n• Thanh toán nhanh bằng VietQR động (PayOS)</string>
+    <string name="pro_compare_title">Quyền lợi PRO</string>
+    <string name="pro_benefits_title">Mở khóa toàn bộ ngôn ngữ</string>
+    <string name="pro_benefits_detail">Nhật · Hàn · Trung · Pháp · Đức · Tây Ban Nha</string>
 
-    <string name="pro_select_plan_title">Chọn gói nâng cấp</string>
-    <string name="pro_plan_demo">Gói Dùng thử / Demo (7 ngày) — 2.000đ</string>
-    <string name="pro_plan_monthly">Gói Pro 1 Tháng (30 ngày) — 29.000đ</string>
-    <string name="pro_plan_yearly">Gói Pro 1 Năm (365 ngày) — 199.000đ</string>
+    <string name="pro_select_plan_title">Chọn gói</string>
+    <string name="pro_plan_demo_title">Dùng thử</string>
+    <string name="pro_plan_demo_sub">7 ngày</string>
+    <string name="pro_plan_demo_price">2.000 đ</string>
+    <string name="pro_plan_monthly_title">1 tháng</string>
+    <string name="pro_plan_monthly_sub">30 ngày</string>
+    <string name="pro_plan_monthly_price">29.000 đ</string>
+    <string name="pro_plan_yearly_title">1 năm</string>
+    <string name="pro_plan_yearly_sub">365 ngày</string>
+    <string name="pro_plan_yearly_price">199.000 đ</string>
 
-    <string name="pro_btn_create_qr">Thanh toán qua VietQR (PayOS)</string>
-    <string name="pro_qr_section_title">Quét mã VietQR để thanh toán</string>
-    <string name="pro_qr_polling_hint">Đang chờ chuyển khoản… Tự động kiểm tra mỗi 3 giây</string>
-    <string name="pro_label_amount">Số tiền:</string>
-    <string name="pro_label_account_number">Số tài khoản:</string>
-    <string name="pro_label_account_name">Chủ tài khoản:</string>
-    <string name="pro_label_transfer_content">Nội dung CK:</string>
+    <string name="pro_btn_create_qr">Thanh toán VietQR</string>
+    <string name="pro_btn_create_qr_amount">Thanh toán %1$s</string>
+    <string name="pro_qr_section_title">Mã VietQR</string>
+    <string name="pro_qr_scan_notice">Quét bằng ứng dụng ngân hàng</string>
+    <string name="pro_qr_polling_hint">Đang chờ xác nhận…</string>
+    <string name="pro_qr_transfer_warning">Giữ nguyên nội dung chuyển khoản.</string>
+    <string name="pro_label_order_code">Mã đơn</string>
+    <string name="pro_label_amount">Số tiền</string>
+    <string name="pro_label_account_number">Số tài khoản</string>
+    <string name="pro_label_account_name">Chủ tài khoản</string>
+    <string name="pro_label_transfer_content">Nội dung</string>
     <string name="pro_btn_copy">Sao chép</string>
-    <string name="pro_btn_open_payos">Mở trang thanh toán PayOS</string>
-    <string name="pro_btn_check_now">Kiểm tra giao dịch ngay</string>
-    <string name="pro_btn_cancel_order">Hủy giao dịch</string>
+    <string name="pro_btn_open_payos">Mở PayOS</string>
+    <string name="pro_btn_check_now">Kiểm tra</string>
+    <string name="pro_btn_cancel_order">Hủy đơn</string>
 
-    <string name="pro_msg_creating_order">Đang tạo mã VietQR trên PayOS…</string>
-    <string name="pro_msg_checking_status">Đang kiểm tra trạng thái thanh toán…</string>
-    <string name="pro_msg_not_paid_yet">Chưa ghi nhận tiền vào tài khoản. Vui lòng đợi vài giây sau khi chuyển khoản.</string>
-    <string name="pro_msg_paid_success">Thanh toán thành công! Tài khoản của bạn đã được nâng cấp lên PRO.</string>
-    <string name="pro_msg_order_cancelled">Giao dịch thanh toán đã bị hủy hoặc hết hạn.</string>
+    <string name="pro_msg_creating_order">Đang tạo mã VietQR…</string>
+    <string name="pro_msg_checking_status">Đang kiểm tra…</string>
+    <string name="pro_msg_not_paid_yet">Chưa ghi nhận thanh toán.</string>
+    <string name="pro_msg_paid_success">Đã kích hoạt PRO.</string>
+    <string name="pro_msg_order_cancelled">Đã hủy đơn thanh toán.</string>
     <string name="pro_msg_copied">Đã sao chép %1$s</string>
+
+    <!-- Auth -->
+    <string name="auth_login_title">Đăng nhập</string>
+    <string name="auth_login_subtitle">Đồng bộ từ vựng, thẻ Anki và gói PRO.</string>
+    <string name="auth_register_title">Tạo tài khoản</string>
+    <string name="auth_register_subtitle">Sao lưu từ điển và tiến độ học lên đám mây.</string>
+    <string name="auth_hint_full_name">Họ và tên</string>
+    <string name="auth_hint_email">Email</string>
+    <string name="auth_hint_password">Mật khẩu</string>
+    <string name="auth_hint_confirm_password">Nhập lại mật khẩu</string>
+    <string name="auth_btn_login">Đăng nhập</string>
+    <string name="auth_btn_logging_in">Đang đăng nhập…</string>
+    <string name="auth_btn_register">Tạo tài khoản</string>
+    <string name="auth_btn_registering">Đang tạo…</string>
+    <string name="auth_btn_forgot_password">Quên mật khẩu?</string>
+    <string name="auth_btn_continue_guest">Tiếp tục không đăng nhập</string>
+    <string name="auth_go_register">Chưa có tài khoản? Đăng ký</string>
+    <string name="auth_go_login">Đã có tài khoản? Đăng nhập</string>
+
+    <!-- Home -->
+    <string name="home_title">Screen Translate</string>
+    <string name="home_subtitle_ready">Dịch màn hình &amp; học từ vựng</string>
+    <string name="home_inline_title">Dịch văn bản nhanh</string>
+    <string name="home_inline_collapsed_hint">Nhập hoặc dán câu, đoạn văn để dịch nhanh…</string>
+    <string name="home_inline_hint">Nhập hoặc dán văn bản cần dịch…</string>
+    <string name="home_inline_word_hint">Chạm từ bên dưới để tra nghĩa đầy đủ &amp; lưu vào bộ thẻ:</string>
+    <string name="home_btn_collapse">Thu gọn</string>
+    <string name="home_btn_deep_lookup">Tra chi tiết từ điển →</string>
+    <string name="home_btn_paste">Dán</string>
+    <string name="home_btn_paste_short">Dán &amp; dịch</string>
+    <string name="home_btn_translate_inline">Dịch</string>
+    <string name="home_btn_save_anki">+ Lưu Anki</string>
+    <string name="home_btn_saved_anki">Đã lưu</string>
+    <string name="home_btn_swap_lang">Đảo ngôn ngữ</string>
+    <string name="home_btn_download_model">Tải gói</string>
+    <string name="home_model_ready_fmt">Sẵn sàng dịch offline · %1$s</string>
+    <string name="home_model_needed_fmt">Cần gói offline %1$s để dịch trực tiếp</string>
+    <string name="home_model_downloading_fmt">Đang tải gói %1$s…</string>
+
+    <string name="home_section_overlay">TRÊN ỨNG DỤNG KHÁC</string>
+    <string name="home_overlay_row_title">Dịch trên màn hình</string>
+    <string name="home_overlay_hero_desc_idle">Bật bong bóng nổi để quét dịch mọi ứng dụng, truyện, game hoặc web.</string>
+    <string name="home_overlay_hero_desc_active">Bong bóng nổi đang sẵn sàng trên màn hình · %1$s</string>
+    <string name="home_mode_tap">Chạm để quét</string>
+    <string name="home_mode_auto">Tự động quét</string>
+    <string name="home_status_stopped">Đang tắt</string>
+    <string name="home_status_running">Đang chạy</string>
+    <string name="home_status_auto">Tự động quét</string>
+    <string name="home_status_subtitle">Đang ghim phụ đề</string>
+    <string name="home_btn_start_overlay">Bật dịch màn hình</string>
+    <string name="home_btn_stop_overlay">Tắt</string>
+    <string name="home_btn_capture_now">Quét ngay</string>
+    <string name="home_switch_auto_translate">Tự động quét khi đổi màn hình</string>
+
+    <string name="home_sub_card_title">Phụ đề video / game</string>
+    <string name="home_sub_card_desc">Ghim khung dịch tự động theo vùng phụ đề</string>
+    <string name="home_sub_btn_start">Ghim vùng</string>
+    <string name="home_sub_btn_stop">Dừng ghim</string>
+    <string name="home_sub_btn_transcript">Bản ghi</string>
+    <string name="home_sub_btn_transcript_fmt">Bản ghi (%1$d)</string>
+
+    <string name="home_perm_title">Thiết lập quyền cho Dịch màn hình</string>
+    <string name="home_perm_progress_fmt">Còn thiếu %1$d/2 quyền</string>
+    <string name="home_perm_overlay">Hiển thị trên ứng dụng khác</string>
+    <string name="home_perm_notif">Thông báo nền</string>
+    <string name="home_perm_missing">Cấp quyền</string>
+
+    <string name="home_today_title">Học tập hôm nay</string>
+    <string name="home_today_due_fmt">Còn %1$d thẻ sẵn sàng ôn · Đã học %2$d/%3$d hôm nay</string>
+    <string name="home_today_done_fmt">Hoàn thành mục tiêu hôm nay (%1$d/%2$d thẻ)</string>
+    <string name="home_today_empty">Chưa có thẻ ôn tập · Lưu từ đầu tiên để bắt đầu</string>
+    <string name="home_today_garden_fmt">%1$s · %2$d%%</string>
+    <string name="home_today_btn_study">Ôn ngay</string>
+    <string name="home_today_btn_dict">Mở Từ điển</string>
+    <string name="home_today_btn_garden">Thăm vườn</string>
+
+    <string name="home_recent_title">Dịch gần đây</string>
+    <string name="home_recent_see_all">Xem tất cả</string>
+    <string name="home_recent_save_word">Lưu từ</string>
+
+    <string name="home_onboarding_title">Bắt đầu nhanh trong 3 bước</string>
+    <string name="home_onboarding_step1">1. Bật Dịch trên màn hình để quét mọi app, truyện hoặc video</string>
+    <string name="home_onboarding_step2">2. Chạm từ bất kỳ trong bản dịch để lưu vào bộ thẻ Anki</string>
+    <string name="home_onboarding_step3">3. Ôn thẻ hằng ngày để nhận giọt sương nuôi cây trong Khu vườn</string>
+
+    <!-- Profile -->
+    <string name="profile_title">Hồ sơ</string>
+    <string name="profile_guest_name">Chế độ Offline</string>
+    <string name="profile_guest_email">Chưa đăng nhập</string>
+    <string name="profile_btn_logout">Đăng xuất</string>
+    <string name="profile_section_settings">TÙY CHỌN</string>
+    <string name="profile_theme_label">Giao diện</string>
+    <string name="profile_theme_system">Theo máy</string>
+    <string name="profile_theme_light">Sáng</string>
+    <string name="profile_theme_dark">Tối</string>
+    <string name="profile_switch_reminder">Nhắc ôn tập Anki mỗi ngày</string>
+    <string name="profile_btn_daily_limits">Giới hạn thẻ học mỗi ngày</string>
+    <string name="profile_btn_history">Lịch sử dịch</string>
+    <string name="profile_btn_sync_cloud">Đồng bộ đám mây</string>
+    <string name="profile_app_version">Screen Translate v1.0</string>
 </resources>

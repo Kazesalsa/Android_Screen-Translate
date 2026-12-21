@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Bảng màu Slate / Royal Indigo & Enchanted Forest cho Chế độ Tối -->
+    <color name="brand_primary">#6366F1</color>
+    <color name="brand_on_primary">#FFFFFF</color>
+    <color name="brand_primary_dark">#C7D2FE</color>
+    <color name="brand_primary_deep">#E0E7FF</color>
+    <color name="brand_primary_soft">#1E1B4B</color>
+    <color name="brand_primary_container">#312E81</color>
+    <color name="brand_secondary">#2DD4BF</color>
+    <color name="brand_secondary_dark">#5EEAD4</color>
+
+    <color name="brand_accent_pro">#F59E0B</color>
+    <color name="brand_accent_pro_dark">#FDE68A</color>
+    <color name="brand_accent_pro_bg">#451A03</color>
+    <color name="brand_accent_pro_border">#92400E</color>
+
+    <color name="status_success">#4ADE80</color>
+    <color name="status_success_bg">#052E16</color>
+    <color name="status_warning">#FB923C</color>
+    <color name="status_warning_bg">#431407</color>
+    <color name="status_danger">#F87171</color>
+    <color name="status_danger_bg">#450A0A</color>
+
+    <color name="surface_bg">#0B1120</color>
+    <color name="surface_subtle">#1E293B</color>
+    <color name="card_bg">#111827</color>
+    <color name="border_subtle">#1F2937</color>
+    <color name="divider_color">#1F2937</color>
+    <color name="translator_output_surface">#161C33</color>
+
+    <color name="text_primary">#F8FAFC</color>
+    <color name="text_secondary">#CBD5E1</color>
+    <color name="text_muted">#94A3B8</color>
+
+    <color name="overlay_scrim">#AA000000</color>
+    <color name="overlay_box_bg">#EE0F172A</color>
+
+    <!-- Khu vườn từ vựng (Study-to-Grow Botanical Gamification - Dark Mode) -->
+    <color name="garden_hero_start">#06281E</color>
+    <color name="garden_hero_end">#0D3B2E</color>
+    <color name="garden_ink_primary">#ECFDF5</color>
+    <color name="garden_ink_secondary">#A7F3D0</color>
+    <color name="garden_accent">#10B981</color>
+    <color name="garden_accent_bright">#34D399</color>
+    <color name="garden_surface_soft">#07291F</color>
+    <color name="garden_progress_track">#134E3D</color>
+
+    <!-- Chuỗi ngày học (Streak) & Giọt sương (Dew EXP - Dark Mode) -->
+    <color name="streak_accent">#FB923C</color>
+    <color name="streak_ink">#FED7AA</color>
+    <color name="streak_surface_soft">#3B1806</color>
+
+    <color name="dew_accent">#38BDF8</color>
+    <color name="dew_ink">#BAE6FD</color>
+    <color name="dew_surface_soft">#082F49</color>
+
+    <!-- Họa tiết lá cây ẩn & Linh vật Cú Mầm (Dark Mode) -->
+    <color name="botanical_watermark">#2234D399</color>
+    <color name="botanical_watermark_deep">#2B2DD4BF</color>
+    <color name="botanical_leaf_bright">#34D399</color>
+    <color name="botanical_leaf_stem">#10B981</color>
+    <color name="mascot_body">#6366F1</color>
+    <color name="mascot_wing">#4338CA</color>
+    <color name="mascot_belly">#E0E7FF</color>
+    <color name="mascot_beak">#FBBF24</color>
+</resources>
