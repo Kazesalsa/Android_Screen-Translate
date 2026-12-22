@@ -108,6 +108,31 @@ public class UserRemoteDataSource {
                 .addOnFailureListener(callback::onError);
     }
 
+    public void updateSrsConfig(String userId,
+                                com.dack.screentranslate.feature_anki.srs.SrsConfig config,
+                                DataCallback<Void> callback) {
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        com.dack.screentranslate.feature_anki.srs.SrsConfig resolved =
+                config != null ? config : com.dack.screentranslate.feature_anki.srs.SrsConfig.standard();
+        Map<String, Object> updates = new HashMap<>();
+        updates.put(User.FIELD_SRS_PACE_PRESET, resolved.getPreset().getKey());
+        updates.put(User.FIELD_SRS_HARD_DAYS, resolved.getHardDays());
+        updates.put(User.FIELD_SRS_MEDIUM_DAYS, resolved.getMediumDays());
+        updates.put(User.FIELD_SRS_EASY_DAYS, resolved.getEasyDays());
+        updates.put(User.FIELD_SRS_INTERVAL_MODIFIER, resolved.getIntervalModifier());
+        updates.put(User.FIELD_SRS_MAX_INTERVAL_DAYS, resolved.getMaxIntervalDays());
+        updates.put(User.FIELD_UPDATED_AT, Timestamp.now());
+
+        db.collection(FirestoreCollections.USERS)
+                .document(userId)
+                .update(updates)
+                .addOnSuccessListener(unused -> callback.onSuccess(null))
+                .addOnFailureListener(callback::onError);
+    }
+
     private DocumentReference resolveFlagRef(FirebaseFirestore db, String userId, Flag flag) {
         if (flag.getId() != null && !flag.getId().trim().isEmpty()) {
             return db.collection(FirestoreCollections.FLAGS).document(flag.getId().trim());

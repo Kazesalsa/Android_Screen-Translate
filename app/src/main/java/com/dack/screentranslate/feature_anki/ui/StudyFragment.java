@@ -230,6 +230,7 @@ public class StudyFragment extends Fragment {
                     PrefsManager prefs = PrefsManager.getInstance(requireContext());
                     prefs.setDailyNewLimit(user.getDailyNewLimit());
                     prefs.setDailyReviewLimit(user.getDailyReviewLimit());
+                    prefs.setSrsConfig(user.getSrsConfig());
                     refreshSettingsBadges();
                 }
 
@@ -301,12 +302,13 @@ public class StudyFragment extends Fragment {
         PrefsManager prefs = PrefsManager.getInstance(requireContext());
         int newLimit = prefs.getDailyNewLimit();
         int reviewLimit = prefs.getDailyReviewLimit();
+        String paceLabel = prefs.getSrsConfig().getPreset().getShortLabel();
 
         if (prefs.isDailyReminderEnabled()) {
             long hours = AnkiDataBridge.getReminderIntervalHours(requireContext());
-            tvTileSettingsBadge.setText("Nhắc: Bật · " + hours + "h");
+            tvTileSettingsBadge.setText("SRS: " + paceLabel + " · Nhắc " + hours + "h");
         } else {
-            tvTileSettingsBadge.setText("Nhắc: Tắt · " + newLimit + "/" + reviewLimit);
+            tvTileSettingsBadge.setText("SRS: " + paceLabel + " · " + newLimit + "/" + reviewLimit);
         }
     }
 

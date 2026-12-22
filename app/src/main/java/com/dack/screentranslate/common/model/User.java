@@ -4,9 +4,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.dack.screentranslate.common.config.FirestoreMapper;
+import com.dack.screentranslate.feature_anki.srs.SrsConfig;
 import com.google.firebase.Timestamp;
 import com.google.firebase.firestore.DocumentId;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.Exclude;
 import com.google.firebase.firestore.PropertyName;
 
 import java.util.HashMap;
@@ -26,6 +28,12 @@ public class User {
     public static final String FIELD_AVATAR_URL = "avatar_url";
     public static final String FIELD_DAILY_NEW_LIMIT = "daily_new_limit";
     public static final String FIELD_DAILY_REVIEW_LIMIT = "daily_review_limit";
+    public static final String FIELD_SRS_PACE_PRESET = "srs_pace_preset";
+    public static final String FIELD_SRS_HARD_DAYS = "srs_hard_days";
+    public static final String FIELD_SRS_MEDIUM_DAYS = "srs_medium_days";
+    public static final String FIELD_SRS_EASY_DAYS = "srs_easy_days";
+    public static final String FIELD_SRS_INTERVAL_MODIFIER = "srs_interval_modifier";
+    public static final String FIELD_SRS_MAX_INTERVAL_DAYS = "srs_max_interval_days";
     public static final String FIELD_CREATED_AT = "created_at";
     public static final String FIELD_UPDATED_AT = "updated_at";
 
@@ -41,6 +49,14 @@ public class User {
 
     private int dailyNewLimit = DEFAULT_DAILY_NEW_LIMIT;
     private int dailyReviewLimit = DEFAULT_DAILY_REVIEW_LIMIT;
+
+    @NonNull
+    private String srsPacePreset = SrsConfig.PacePreset.STANDARD.getKey();
+    private int srsHardDays = SrsConfig.DEFAULT_HARD_DAYS;
+    private int srsMediumDays = SrsConfig.DEFAULT_MEDIUM_DAYS;
+    private int srsEasyDays = SrsConfig.DEFAULT_EASY_DAYS;
+    private double srsIntervalModifier = SrsConfig.DEFAULT_INTERVAL_MODIFIER;
+    private int srsMaxIntervalDays = SrsConfig.DEFAULT_MAX_INTERVAL_DAYS;
 
     @Nullable
     private Timestamp createdAt;
@@ -146,6 +162,91 @@ public class User {
         this.dailyReviewLimit = dailyReviewLimit;
     }
 
+    @PropertyName(FIELD_SRS_PACE_PRESET)
+    @NonNull
+    public String getSrsPacePreset() {
+        return srsPacePreset;
+    }
+
+    @PropertyName(FIELD_SRS_PACE_PRESET)
+    public void setSrsPacePreset(@Nullable String srsPacePreset) {
+        this.srsPacePreset = SrsConfig.PacePreset.fromKey(srsPacePreset).getKey();
+    }
+
+    @PropertyName(FIELD_SRS_HARD_DAYS)
+    public int getSrsHardDays() {
+        return srsHardDays;
+    }
+
+    @PropertyName(FIELD_SRS_HARD_DAYS)
+    public void setSrsHardDays(int srsHardDays) {
+        this.srsHardDays = srsHardDays;
+    }
+
+    @PropertyName(FIELD_SRS_MEDIUM_DAYS)
+    public int getSrsMediumDays() {
+        return srsMediumDays;
+    }
+
+    @PropertyName(FIELD_SRS_MEDIUM_DAYS)
+    public void setSrsMediumDays(int srsMediumDays) {
+        this.srsMediumDays = srsMediumDays;
+    }
+
+    @PropertyName(FIELD_SRS_EASY_DAYS)
+    public int getSrsEasyDays() {
+        return srsEasyDays;
+    }
+
+    @PropertyName(FIELD_SRS_EASY_DAYS)
+    public void setSrsEasyDays(int srsEasyDays) {
+        this.srsEasyDays = srsEasyDays;
+    }
+
+    @PropertyName(FIELD_SRS_INTERVAL_MODIFIER)
+    public double getSrsIntervalModifier() {
+        return srsIntervalModifier;
+    }
+
+    @PropertyName(FIELD_SRS_INTERVAL_MODIFIER)
+    public void setSrsIntervalModifier(double srsIntervalModifier) {
+        this.srsIntervalModifier = srsIntervalModifier;
+    }
+
+    @PropertyName(FIELD_SRS_MAX_INTERVAL_DAYS)
+    public int getSrsMaxIntervalDays() {
+        return srsMaxIntervalDays;
+    }
+
+    @PropertyName(FIELD_SRS_MAX_INTERVAL_DAYS)
+    public void setSrsMaxIntervalDays(int srsMaxIntervalDays) {
+        this.srsMaxIntervalDays = srsMaxIntervalDays;
+    }
+
+    @Exclude
+    @NonNull
+    public SrsConfig getSrsConfig() {
+        return SrsConfig.of(
+                srsPacePreset,
+                srsHardDays,
+                srsMediumDays,
+                srsEasyDays,
+                srsIntervalModifier,
+                srsMaxIntervalDays
+        );
+    }
+
+    @Exclude
+    public void setSrsConfig(@Nullable SrsConfig config) {
+        SrsConfig resolved = config != null ? config : SrsConfig.standard();
+        this.srsPacePreset = resolved.getPreset().getKey();
+        this.srsHardDays = resolved.getHardDays();
+        this.srsMediumDays = resolved.getMediumDays();
+        this.srsEasyDays = resolved.getEasyDays();
+        this.srsIntervalModifier = resolved.getIntervalModifier();
+        this.srsMaxIntervalDays = resolved.getMaxIntervalDays();
+    }
+
     @PropertyName(FIELD_CREATED_AT)
     @Nullable
     public Timestamp getCreatedAt() {
@@ -174,6 +275,7 @@ public class User {
     @NonNull
     public Map<String, Object> toMap() {
         Timestamp now = Timestamp.now();
+        SrsConfig config = getSrsConfig();
         Map<String, Object> map = new HashMap<>();
         map.put(FIELD_USERNAME, username != null ? username : "");
         map.put(FIELD_FULL_NAME, fullName != null ? fullName : "");
@@ -181,6 +283,12 @@ public class User {
         map.put(FIELD_AVATAR_URL, avatarUrl);
         map.put(FIELD_DAILY_NEW_LIMIT, dailyNewLimit);
         map.put(FIELD_DAILY_REVIEW_LIMIT, dailyReviewLimit);
+        map.put(FIELD_SRS_PACE_PRESET, config.getPreset().getKey());
+        map.put(FIELD_SRS_HARD_DAYS, config.getHardDays());
+        map.put(FIELD_SRS_MEDIUM_DAYS, config.getMediumDays());
+        map.put(FIELD_SRS_EASY_DAYS, config.getEasyDays());
+        map.put(FIELD_SRS_INTERVAL_MODIFIER, config.getIntervalModifier());
+        map.put(FIELD_SRS_MAX_INTERVAL_DAYS, config.getMaxIntervalDays());
         map.put(FIELD_CREATED_AT, createdAt != null ? createdAt : now);
         map.put(FIELD_UPDATED_AT, updatedAt != null ? updatedAt : now);
         return map;
@@ -213,6 +321,14 @@ public class User {
         user.setAvatarUrl(FirestoreMapper.getString(map, FIELD_AVATAR_URL));
         user.setDailyNewLimit(FirestoreMapper.getInt(map, FIELD_DAILY_NEW_LIMIT, DEFAULT_DAILY_NEW_LIMIT));
         user.setDailyReviewLimit(FirestoreMapper.getInt(map, FIELD_DAILY_REVIEW_LIMIT, DEFAULT_DAILY_REVIEW_LIMIT));
+        user.setSrsConfig(SrsConfig.of(
+                FirestoreMapper.getStringOrDefault(map, FIELD_SRS_PACE_PRESET, SrsConfig.PacePreset.STANDARD.getKey()),
+                FirestoreMapper.getInt(map, FIELD_SRS_HARD_DAYS, SrsConfig.DEFAULT_HARD_DAYS),
+                FirestoreMapper.getInt(map, FIELD_SRS_MEDIUM_DAYS, SrsConfig.DEFAULT_MEDIUM_DAYS),
+                FirestoreMapper.getInt(map, FIELD_SRS_EASY_DAYS, SrsConfig.DEFAULT_EASY_DAYS),
+                FirestoreMapper.getDouble(map, FIELD_SRS_INTERVAL_MODIFIER, SrsConfig.DEFAULT_INTERVAL_MODIFIER),
+                FirestoreMapper.getInt(map, FIELD_SRS_MAX_INTERVAL_DAYS, SrsConfig.DEFAULT_MAX_INTERVAL_DAYS)
+        ));
         user.setCreatedAt(FirestoreMapper.getTimestamp(map, FIELD_CREATED_AT));
         user.setUpdatedAt(FirestoreMapper.getTimestamp(map, FIELD_UPDATED_AT));
         return user;

@@ -14,7 +14,9 @@ import com.google.firebase.firestore.Exclude;
 import com.google.firebase.firestore.PropertyName;
 
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Model thẻ học & trạng thái ôn tập (SRS) ánh xạ với Collection "cards" trên Cloud Firestore.
@@ -30,9 +32,16 @@ public class Card {
     public static final String FIELD_STATUS = "status";
     public static final String FIELD_DIFFICULTY = "difficulty";
     public static final String FIELD_IS_SUSPENDED = "is_suspended";
+    public static final String FIELD_IS_FLEXIBLE = "is_flexible";
+    public static final String FIELD_FLEXIBLE_INTERVAL_VALUE = "flexible_interval_value";
+    public static final String FIELD_FLEXIBLE_INTERVAL_UNIT = "flexible_interval_unit";
     public static final String FIELD_INTERVAL = "interval";
     public static final String FIELD_LAST_REVIEWED_AT = "last_reviewed_at";
     public static final String FIELD_DUE_DATE = "due_date";
+
+    public static final String FLEXIBLE_UNIT_HOURS = "HOURS";
+    public static final String FLEXIBLE_UNIT_DAYS = "DAYS";
+    public static final int DEFAULT_FLEXIBLE_INTERVAL_VALUE = 1;
 
     @DocumentId
     private String id;
@@ -53,6 +62,10 @@ public class Card {
     private Difficulty difficulty;
 
     private boolean isSuspended = false;
+    private boolean isFlexible = false;
+    private int flexibleIntervalValue = DEFAULT_FLEXIBLE_INTERVAL_VALUE;
+    @NonNull
+    private String flexibleIntervalUnit = FLEXIBLE_UNIT_DAYS;
     private int interval = 0;
 
     @Nullable
@@ -78,6 +91,25 @@ public class Card {
                 int interval,
                 @Nullable Timestamp lastReviewedAt,
                 @Nullable Timestamp dueDate) {
+        this(id, noteId, deckId, flagId, cardType, status, difficulty, isSuspended,
+                false, DEFAULT_FLEXIBLE_INTERVAL_VALUE, FLEXIBLE_UNIT_DAYS,
+                interval, lastReviewedAt, dueDate);
+    }
+
+    public Card(@Nullable String id,
+                @NonNull String noteId,
+                @NonNull String deckId,
+                @Nullable String flagId,
+                @NonNull CardType cardType,
+                @NonNull CardStatus status,
+                @Nullable Difficulty difficulty,
+                boolean isSuspended,
+                boolean isFlexible,
+                int flexibleIntervalValue,
+                @Nullable String flexibleIntervalUnit,
+                int interval,
+                @Nullable Timestamp lastReviewedAt,
+                @Nullable Timestamp dueDate) {
         this.id = id;
         this.noteId = noteId;
         this.deckId = deckId;
@@ -86,9 +118,20 @@ public class Card {
         this.status = status;
         this.difficulty = difficulty;
         this.isSuspended = isSuspended;
+        this.isFlexible = isFlexible;
+        this.flexibleIntervalValue = Math.max(1, flexibleIntervalValue);
+        this.flexibleIntervalUnit = normalizeFlexibleUnit(flexibleIntervalUnit);
         this.interval = interval;
         this.lastReviewedAt = lastReviewedAt;
         this.dueDate = dueDate;
+    }
+
+    @NonNull
+    public static String normalizeFlexibleUnit(@Nullable String rawUnit) {
+        if (rawUnit != null && FLEXIBLE_UNIT_HOURS.equalsIgnoreCase(rawUnit.trim())) {
+            return FLEXIBLE_UNIT_HOURS;
+        }
+        return FLEXIBLE_UNIT_DAYS;
     }
 
     @DocumentId
@@ -215,6 +258,58 @@ public class Card {
         isSuspended = suspended;
     }
 
+    @PropertyName(FIELD_IS_FLEXIBLE)
+    public boolean isFlexible() {
+        return isFlexible;
+    }
+
+    @PropertyName(FIELD_IS_FLEXIBLE)
+    public void setFlexible(boolean flexible) {
+        isFlexible = flexible;
+    }
+
+    @PropertyName(FIELD_FLEXIBLE_INTERVAL_VALUE)
+    public int getFlexibleIntervalValue() {
+        return Math.max(1, flexibleIntervalValue);
+    }
+
+    @PropertyName(FIELD_FLEXIBLE_INTERVAL_VALUE)
+    public void setFlexibleIntervalValue(int flexibleIntervalValue) {
+        this.flexibleIntervalValue = Math.max(1, flexibleIntervalValue);
+    }
+
+    @PropertyName(FIELD_FLEXIBLE_INTERVAL_UNIT)
+    @NonNull
+    public String getFlexibleIntervalUnit() {
+        return normalizeFlexibleUnit(flexibleIntervalUnit);
+    }
+
+    @PropertyName(FIELD_FLEXIBLE_INTERVAL_UNIT)
+    public void setFlexibleIntervalUnit(@Nullable String flexibleIntervalUnit) {
+        this.flexibleIntervalUnit = normalizeFlexibleUnit(flexibleIntervalUnit);
+    }
+
+    @Exclude
+    public boolean isFlexibleHourly() {
+        return FLEXIBLE_UNIT_HOURS.equals(getFlexibleIntervalUnit());
+    }
+
+    @Exclude
+    public long getFlexibleDurationMillis() {
+        int safeValue = getFlexibleIntervalValue();
+        if (isFlexibleHourly()) {
+            return TimeUnit.HOURS.toMillis(safeValue);
+        }
+        return TimeUnit.DAYS.toMillis(safeValue);
+    }
+
+    @Exclude
+    @NonNull
+    public String formatFlexibleCycleLabel() {
+        int safeValue = getFlexibleIntervalValue();
+        return safeValue + (isFlexibleHourly() ? " giờ" : " ngày");
+    }
+
     @PropertyName(FIELD_INTERVAL)
     public int getInterval() {
         return interval;
@@ -260,6 +355,9 @@ public class Card {
         map.put(FIELD_STATUS, status.name());
         map.put(FIELD_DIFFICULTY, FirestoreMapper.enumToString(difficulty));
         map.put(FIELD_IS_SUSPENDED, isSuspended);
+        map.put(FIELD_IS_FLEXIBLE, isFlexible);
+        map.put(FIELD_FLEXIBLE_INTERVAL_VALUE, getFlexibleIntervalValue());
+        map.put(FIELD_FLEXIBLE_INTERVAL_UNIT, getFlexibleIntervalUnit());
         map.put(FIELD_INTERVAL, interval);
         map.put(FIELD_LAST_REVIEWED_AT, lastReviewedAt);
         map.put(FIELD_DUE_DATE, dueDate != null ? dueDate : Timestamp.now());
@@ -300,6 +398,11 @@ public class Card {
         ));
         card.setDifficulty(Difficulty.fromValue(FirestoreMapper.getString(map, FIELD_DIFFICULTY)));
         card.setSuspended(FirestoreMapper.getBoolean(map, FIELD_IS_SUSPENDED, false));
+        card.setFlexible(FirestoreMapper.getBoolean(map, FIELD_IS_FLEXIBLE, false));
+        card.setFlexibleIntervalValue(FirestoreMapper.getInt(
+                map, FIELD_FLEXIBLE_INTERVAL_VALUE, DEFAULT_FLEXIBLE_INTERVAL_VALUE));
+        card.setFlexibleIntervalUnit(FirestoreMapper.getStringOrDefault(
+                map, FIELD_FLEXIBLE_INTERVAL_UNIT, FLEXIBLE_UNIT_DAYS));
         card.setInterval(FirestoreMapper.getInt(map, FIELD_INTERVAL, 0));
         card.setLastReviewedAt(FirestoreMapper.getTimestamp(map, FIELD_LAST_REVIEWED_AT));
         card.setDueDate(FirestoreMapper.getTimestampOrDefault(map, FIELD_DUE_DATE, Timestamp.now()));

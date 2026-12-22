@@ -130,6 +130,27 @@ public class CardRemoteDataSource {
                 .addOnFailureListener(callback::onError);
     }
 
+    public void updateCardFlexibleSchedule(String cardId,
+                                           boolean isFlexible,
+                                           int flexibleIntervalValue,
+                                           String flexibleIntervalUnit,
+                                           DataCallback<Void> callback) {
+        FirebaseFirestore db = requireFirestore(callback);
+        if (db == null) {
+            return;
+        }
+        Map<String, Object> updates = new HashMap<>();
+        updates.put(Card.FIELD_IS_FLEXIBLE, isFlexible);
+        updates.put(Card.FIELD_FLEXIBLE_INTERVAL_VALUE, Math.max(1, flexibleIntervalValue));
+        updates.put(Card.FIELD_FLEXIBLE_INTERVAL_UNIT, Card.normalizeFlexibleUnit(flexibleIntervalUnit));
+
+        db.collection(FirestoreCollections.CARDS)
+                .document(cardId)
+                .update(updates)
+                .addOnSuccessListener(unused -> callback.onSuccess(null))
+                .addOnFailureListener(callback::onError);
+    }
+
     public void updateCardReviewState(Card card, DataCallback<Card> callback) {
         FirebaseFirestore db = requireFirestore(callback);
         if (db == null) {
@@ -139,6 +160,9 @@ public class CardRemoteDataSource {
         updates.put(Card.FIELD_STATUS, card.getStatusValue());
         updates.put(Card.FIELD_DIFFICULTY, card.getDifficultyValue());
         updates.put(Card.FIELD_INTERVAL, card.getInterval());
+        updates.put(Card.FIELD_IS_FLEXIBLE, card.isFlexible());
+        updates.put(Card.FIELD_FLEXIBLE_INTERVAL_VALUE, card.getFlexibleIntervalValue());
+        updates.put(Card.FIELD_FLEXIBLE_INTERVAL_UNIT, card.getFlexibleIntervalUnit());
         updates.put(Card.FIELD_LAST_REVIEWED_AT, card.getLastReviewedAt());
         updates.put(Card.FIELD_DUE_DATE, card.getDueDate());
 

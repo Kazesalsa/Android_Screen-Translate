@@ -18,6 +18,7 @@ import com.dack.screentranslate.feature_anki.data.repository.NoteRepository;
 import com.dack.screentranslate.feature_anki.data.repository.UserRepository;
 import com.dack.screentranslate.feature_anki.srs.AnswerEvaluator;
 import com.dack.screentranslate.feature_anki.srs.DeckStudyStats;
+import com.dack.screentranslate.feature_anki.srs.SrsConfig;
 import com.dack.screentranslate.feature_anki.srs.SrsScheduler;
 import com.dack.screentranslate.feature_anki.srs.TypedAnswerEvaluation;
 import com.dack.screentranslate.feature_anki.srs.TypedReviewResult;
@@ -93,6 +94,12 @@ public class AnkiBackendFacade {
         userRepository.updateDailyLimits(userId, dailyNewLimit, dailyReviewLimit, callback);
     }
 
+    public void updateSrsConfig(String userId,
+                                SrsConfig config,
+                                DataCallback<Void> callback) {
+        userRepository.updateSrsConfig(userId, config, callback);
+    }
+
     public void getFlagsByUser(String userId, DataCallback<List<Flag>> callback) {
         flagRepository.getFlagsByUser(userId, callback);
     }
@@ -165,6 +172,14 @@ public class AnkiBackendFacade {
         cardRepository.toggleSuspendCard(cardId, isSuspended, callback);
     }
 
+    public void updateCardFlexibleSchedule(String cardId,
+                                           boolean isFlexible,
+                                           int flexibleIntervalValue,
+                                           String flexibleIntervalUnit,
+                                           DataCallback<Void> callback) {
+        cardRepository.updateCardFlexibleSchedule(cardId, isFlexible, flexibleIntervalValue, flexibleIntervalUnit, callback);
+    }
+
     public void getStudyQueue(String deckId,
                               int dailyNewLimit,
                               int dailyReviewLimit,
@@ -205,11 +220,33 @@ public class AnkiBackendFacade {
         return cardRepository.previewNextIntervalDays(card, evaluation, selectedDifficulty);
     }
 
+    public int previewNextIntervalDays(Card card,
+                                       TypedAnswerEvaluation evaluation,
+                                       Difficulty selectedDifficulty,
+                                       SrsConfig config) {
+        return cardRepository.previewNextIntervalDays(card, evaluation, selectedDifficulty, config);
+    }
+
+    public String previewNextIntervalLabel(Card card,
+                                           TypedAnswerEvaluation evaluation,
+                                           Difficulty selectedDifficulty,
+                                           SrsConfig config) {
+        return cardRepository.previewNextIntervalLabel(card, evaluation, selectedDifficulty, config);
+    }
+
     public void submitStudyReview(Card card,
                                   TypedAnswerEvaluation evaluation,
                                   Difficulty selectedDifficulty,
                                   DataCallback<TypedReviewResult> callback) {
         cardRepository.submitStudyReview(card, evaluation, selectedDifficulty, callback);
+    }
+
+    public void submitStudyReview(Card card,
+                                  TypedAnswerEvaluation evaluation,
+                                  Difficulty selectedDifficulty,
+                                  SrsConfig config,
+                                  DataCallback<TypedReviewResult> callback) {
+        cardRepository.submitStudyReview(card, evaluation, selectedDifficulty, config, callback);
     }
 
     public UUID schedulePeriodicReminder(Context context, String userId) {

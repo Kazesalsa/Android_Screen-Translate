@@ -55,6 +55,26 @@ public final class FirestoreMapper {
         return defaultValue;
     }
 
+    public static double getDouble(@Nullable Map<String, Object> map,
+                                   @NonNull String key,
+                                   double defaultValue) {
+        if (map == null) {
+            return defaultValue;
+        }
+        Object value = map.get(key);
+        if (value instanceof Number) {
+            return ((Number) value).doubleValue();
+        }
+        if (value instanceof String) {
+            try {
+                return Double.parseDouble(((String) value).trim());
+            } catch (NumberFormatException ignored) {
+                return defaultValue;
+            }
+        }
+        return defaultValue;
+    }
+
     public static boolean getBoolean(@Nullable Map<String, Object> map,
                                      @NonNull String key,
                                      boolean defaultValue) {

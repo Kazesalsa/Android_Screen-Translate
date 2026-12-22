@@ -5,7 +5,9 @@ import com.dack.screentranslate.common.model.enums.CardStatus;
 import com.dack.screentranslate.common.model.enums.Difficulty;
 import com.google.firebase.Timestamp;
 
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 public class SrsScheduler {
@@ -20,16 +22,27 @@ public class SrsScheduler {
     private static final double PENALTY_SCALE_EASY = 1.2;
 
     private static final int DEFAULT_DAYS_AGAIN = 0;
-    private static final int DEFAULT_DAYS_HARD = 1;
-    private static final int DEFAULT_DAYS_MEDIUM = 3;
-    private static final int DEFAULT_DAYS_EASY = 5;
+
+    private final SrsConfig defaultConfig;
 
     public SrsScheduler() {
+        this(SrsConfig.standard());
+    }
+
+    public SrsScheduler(SrsConfig defaultConfig) {
+        this.defaultConfig = defaultConfig != null ? defaultConfig : SrsConfig.standard();
     }
 
     public int previewIntervalDays(Card card,
                                    TypedAnswerEvaluation evaluation,
                                    Difficulty selectedDifficulty) {
+        return previewIntervalDays(card, evaluation, selectedDifficulty, defaultConfig);
+    }
+
+    public int previewIntervalDays(Card card,
+                                   TypedAnswerEvaluation evaluation,
+                                   Difficulty selectedDifficulty,
+                                   SrsConfig config) {
         if (card == null) {
             throw new IllegalArgumentException("Card must not be null");
         }
@@ -40,40 +53,54 @@ public class SrsScheduler {
             throw new IllegalArgumentException("Difficulty must not be null");
         }
 
-        if (selectedDifficulty == Difficulty.AGAIN) {
-            return DEFAULT_DAYS_AGAIN;
-        }
-
-        ErrorSeverityTier tier = evaluation.getSeverityTier();
-        if (tier == ErrorSeverityTier.CRITICAL) {
-            return 0;
-        }
-
-        boolean isFirstLearn = card.getStatus() == CardStatus.NEW || card.getInterval() <= 0;
-        int defaultDays = resolveDefaultDays(selectedDifficulty);
-
-        if (tier == ErrorSeverityTier.PERFECT) {
-            if (isFirstLearn) {
-                return defaultDays;
+        if (card.isFlexible()) {
+            if (selectedDifficulty == Difficulty.AGAIN) {
+                return DEFAULT_DAYS_AGAIN;
             }
-            int baseInterval = Math.max(1, card.getInterval());
-            int grown = (int) Math.round(baseInterval * resolveFactor(selectedDifficulty));
-            return Math.max(defaultDays, grown);
+            return card.isFlexibleHourly() ? 0 : card.getFlexibleIntervalValue();
         }
 
-        if (isFirstLearn) {
-            return Math.max(1, (int) Math.round(defaultDays * tier.getIntervalRetentionFactor()));
-        }
+        SrsConfig resolvedConfig = config != null ? config : defaultConfig;
+        boolean isFirstLearn = card.getStatus() == CardStatus.NEW || card.getInterval() <= 0;
+        return computeIntervalDays(
+                isFirstLearn,
+                card.getInterval(),
+                evaluation.getSeverityTier(),
+                selectedDifficulty,
+                resolvedConfig
+        );
+    }
 
-        int baseInterval = Math.max(1, card.getInterval());
-        double effectiveFactor = tier.getIntervalRetentionFactor() * resolvePenaltyDifficultyScale(selectedDifficulty);
-        int penalized = Math.max(1, (int) Math.round(baseInterval * effectiveFactor));
-        return Math.min(penalized, baseInterval);
+    public String previewIntervalLabel(Card card,
+                                       TypedAnswerEvaluation evaluation,
+                                       Difficulty selectedDifficulty,
+                                       SrsConfig config) {
+        if (card == null) {
+            throw new IllegalArgumentException("Card must not be null");
+        }
+        if (selectedDifficulty == Difficulty.AGAIN) {
+            return "Lặp lại";
+        }
+        if (card.isFlexible()) {
+            return card.formatFlexibleCycleLabel();
+        }
+        int days = previewIntervalDays(card, evaluation, selectedDifficulty, config);
+        if (days <= 0) {
+            return "Lặp lại";
+        }
+        return days + " ngày";
     }
 
     public Card applyCombinedReview(Card card,
                                     TypedAnswerEvaluation evaluation,
                                     Difficulty selectedDifficulty) {
+        return applyCombinedReview(card, evaluation, selectedDifficulty, defaultConfig);
+    }
+
+    public Card applyCombinedReview(Card card,
+                                    TypedAnswerEvaluation evaluation,
+                                    Difficulty selectedDifficulty,
+                                    SrsConfig config) {
         if (card == null) {
             throw new IllegalArgumentException("Card must not be null");
         }
@@ -85,9 +112,26 @@ public class SrsScheduler {
         }
 
         Timestamp now = Timestamp.now();
+        if (card.isFlexible()) {
+            card.setDifficulty(selectedDifficulty);
+            card.setLastReviewedAt(now);
+            if (selectedDifficulty == Difficulty.AGAIN) {
+                card.setStatus(CardStatus.RELEARNING);
+                card.setDueDate(now);
+                return card;
+            }
+            card.setStatus(CardStatus.REVIEW);
+            if (!card.isFlexibleHourly()) {
+                card.setInterval(card.getFlexibleIntervalValue());
+            }
+            card.setDueDate(addMillis(now, card.getFlexibleDurationMillis()));
+            return card;
+        }
+
+        SrsConfig resolvedConfig = config != null ? config : defaultConfig;
         CardStatus previousStatus = card.getStatus();
         ErrorSeverityTier tier = evaluation.getSeverityTier();
-        int newInterval = previewIntervalDays(card, evaluation, selectedDifficulty);
+        int newInterval = previewIntervalDays(card, evaluation, selectedDifficulty, resolvedConfig);
 
         card.setDifficulty(selectedDifficulty);
         card.setLastReviewedAt(now);
@@ -111,19 +155,98 @@ public class SrsScheduler {
         return card;
     }
 
-    private int resolveDefaultDays(Difficulty difficulty) {
+    /**
+     * Mô phỏng lộ trình số ngày quay lại liên tiếp cho một thẻ mới nếu người dùng trả lời chính xác
+     * theo cấu hình SRS cá nhân hóa. Dùng để hiển thị bản xem trước trực quan trong Cài đặt.
+     */
+    public List<Integer> simulatePerfectSchedule(SrsConfig config,
+                                                 Difficulty difficulty,
+                                                 int steps) {
+        List<Integer> schedule = new ArrayList<>();
+        if (steps <= 0) {
+            return schedule;
+        }
+        SrsConfig resolvedConfig = config != null ? config : defaultConfig;
+        Difficulty resolvedDifficulty = (difficulty == null || difficulty == Difficulty.AGAIN)
+                ? Difficulty.MEDIUM
+                : difficulty;
+
+        int currentInterval = 0;
+        for (int step = 0; step < steps; step++) {
+            boolean isFirstLearn = (step == 0 || currentInterval <= 0);
+            int nextInterval = computeIntervalDays(
+                    isFirstLearn,
+                    currentInterval,
+                    ErrorSeverityTier.PERFECT,
+                    resolvedDifficulty,
+                    resolvedConfig
+            );
+            schedule.add(nextInterval);
+            currentInterval = nextInterval;
+        }
+        return schedule;
+    }
+
+    private int computeIntervalDays(boolean isFirstLearn,
+                                    int currentInterval,
+                                    ErrorSeverityTier tier,
+                                    Difficulty selectedDifficulty,
+                                    SrsConfig config) {
+        if (selectedDifficulty == Difficulty.AGAIN) {
+            return DEFAULT_DAYS_AGAIN;
+        }
+
+        if (tier == ErrorSeverityTier.CRITICAL) {
+            return 0;
+        }
+
+        int defaultDays = resolveDefaultDays(selectedDifficulty, config);
+
+        if (tier == ErrorSeverityTier.PERFECT) {
+            if (isFirstLearn) {
+                return clampInterval(defaultDays, config);
+            }
+            int baseInterval = Math.max(1, currentInterval);
+            double effectiveFactor = resolveEffectiveGrowthFactor(selectedDifficulty, config);
+            int grown = (int) Math.round(baseInterval * effectiveFactor);
+            if (grown <= baseInterval && baseInterval < config.getMaxIntervalDays()) {
+                grown = baseInterval + 1;
+            }
+            return clampInterval(Math.max(defaultDays, grown), config);
+        }
+
+        if (isFirstLearn) {
+            int firstPenalized = Math.max(1, (int) Math.round(defaultDays * tier.getIntervalRetentionFactor()));
+            return clampInterval(firstPenalized, config);
+        }
+
+        int baseInterval = Math.max(1, currentInterval);
+        double modifierPenaltyScale = Math.min(1.0, config.getIntervalModifier());
+        double effectiveFactor = tier.getIntervalRetentionFactor()
+                * resolvePenaltyDifficultyScale(selectedDifficulty)
+                * modifierPenaltyScale;
+        int penalized = Math.max(1, (int) Math.round(baseInterval * effectiveFactor));
+        return Math.min(Math.min(penalized, baseInterval), config.getMaxIntervalDays());
+    }
+
+    private int resolveDefaultDays(Difficulty difficulty, SrsConfig config) {
         switch (difficulty) {
             case AGAIN:
                 return DEFAULT_DAYS_AGAIN;
             case HARD:
-                return DEFAULT_DAYS_HARD;
+                return config.getHardDays();
             case MEDIUM:
-                return DEFAULT_DAYS_MEDIUM;
+                return config.getMediumDays();
             case EASY:
-                return DEFAULT_DAYS_EASY;
+                return config.getEasyDays();
             default:
-                return DEFAULT_DAYS_MEDIUM;
+                return config.getMediumDays();
         }
+    }
+
+    private double resolveEffectiveGrowthFactor(Difficulty difficulty, SrsConfig config) {
+        double baseFactor = resolveFactor(difficulty);
+        return 1.0 + (baseFactor - 1.0) * config.getIntervalModifier();
     }
 
     private double resolveFactor(Difficulty difficulty) {
@@ -154,8 +277,16 @@ public class SrsScheduler {
         }
     }
 
+    private int clampInterval(int days, SrsConfig config) {
+        return Math.max(1, Math.min(days, config.getMaxIntervalDays()));
+    }
+
     private Timestamp addDays(Timestamp base, int days) {
-        long targetMillis = base.toDate().getTime() + TimeUnit.DAYS.toMillis(days);
+        return addMillis(base, TimeUnit.DAYS.toMillis(days));
+    }
+
+    private Timestamp addMillis(Timestamp base, long millis) {
+        long targetMillis = base.toDate().getTime() + millis;
         return new Timestamp(new Date(targetMillis));
     }
 }

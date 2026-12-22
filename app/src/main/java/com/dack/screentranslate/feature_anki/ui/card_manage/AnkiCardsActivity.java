@@ -16,6 +16,8 @@ import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -110,6 +112,7 @@ public class AnkiCardsActivity extends AppCompatActivity {
     @Nullable
     private AnkiTtsManager ttsManager;
     private final SimpleDateFormat dueDateFormat = new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault());
+    private final SimpleDateFormat dueDateTimeFormat = new SimpleDateFormat("HH:mm dd/MM", Locale.getDefault());
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -824,6 +827,12 @@ public class AnkiCardsActivity extends AppCompatActivity {
             TextView tvSchedule = row.findViewById(R.id.tvCardRowSchedule);
             ImageButton btnFlag = row.findViewById(R.id.btnCardRowFlag);
             SwitchMaterial switchSuspend = row.findViewById(R.id.switchCardRowSuspend);
+            SwitchMaterial switchFlexible = row.findViewById(R.id.switchCardRowFlexible);
+            View layoutFlexibleConfig = row.findViewById(R.id.layoutCardRowFlexibleConfig);
+            EditText etFlexibleValue = row.findViewById(R.id.etCardRowFlexibleValue);
+            RadioButton rbFlexibleHour = row.findViewById(R.id.rbCardRowFlexibleHour);
+            RadioButton rbFlexibleDay = row.findViewById(R.id.rbCardRowFlexibleDay);
+            Button btnFlexibleApply = row.findViewById(R.id.btnCardRowFlexibleApply);
 
             tvType.setText(SrsUiFormatter.formatCardType(card.getCardType()));
             SrsUiFormatter.bindStatusBadge(tvStatus, card.getStatus(), card.isSuspended());
@@ -878,7 +887,111 @@ public class AnkiCardsActivity extends AppCompatActivity {
                 }
             });
 
+            etFlexibleValue.setText(String.valueOf(card.getFlexibleIntervalValue()));
+            if (card.isFlexibleHourly()) {
+                rbFlexibleHour.setChecked(true);
+            } else {
+                rbFlexibleDay.setChecked(true);
+            }
+            layoutFlexibleConfig.setVisibility(card.isFlexible() ? View.VISIBLE : View.GONE);
+
+            switchFlexible.setOnCheckedChangeListener(null);
+            switchFlexible.setChecked(card.isFlexible());
+            switchFlexible.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                layoutFlexibleConfig.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+                int val = parsePositiveCycleValue(etFlexibleValue, card.getFlexibleIntervalValue());
+                String unit = rbFlexibleHour.isChecked() ? Card.FLEXIBLE_UNIT_HOURS : Card.FLEXIBLE_UNIT_DAYS;
+                saveCardFlexibleSchedule(card, isChecked, val, unit, switchFlexible, btnFlexibleApply, tvSchedule);
+            });
+
+            btnFlexibleApply.setOnClickListener(v -> {
+                String raw = etFlexibleValue.getText() != null ? etFlexibleValue.getText().toString().trim() : "";
+                int val;
+                try {
+                    val = Integer.parseInt(raw);
+                } catch (NumberFormatException e) {
+                    val = 0;
+                }
+                if (val < 1 || val > 365) {
+                    etFlexibleValue.setError("Nhập 1–365");
+                    return;
+                }
+                etFlexibleValue.setError(null);
+                String unit = rbFlexibleHour.isChecked() ? Card.FLEXIBLE_UNIT_HOURS : Card.FLEXIBLE_UNIT_DAYS;
+                saveCardFlexibleSchedule(card, true, val, unit, switchFlexible, btnFlexibleApply, tvSchedule);
+            });
+
             container.addView(row);
+        }
+    }
+
+    private void saveCardFlexibleSchedule(@NonNull Card card,
+                                          boolean isFlexible,
+                                          int intervalValue,
+                                          @NonNull String intervalUnit,
+                                          @NonNull SwitchMaterial switchFlexible,
+                                          @NonNull Button btnApply,
+                                          @NonNull TextView tvSchedule) {
+        if (card.getId() == null) {
+            return;
+        }
+        int safeValue = Math.max(1, intervalValue);
+        String safeUnit = Card.normalizeFlexibleUnit(intervalUnit);
+        switchFlexible.setEnabled(false);
+        btnApply.setEnabled(false);
+
+        Runnable applyUi = () -> {
+            card.setFlexible(isFlexible);
+            card.setFlexibleIntervalValue(safeValue);
+            card.setFlexibleIntervalUnit(safeUnit);
+            if (!isFinishing()) {
+                switchFlexible.setEnabled(true);
+                btnApply.setEnabled(true);
+                tvSchedule.setText(formatCardSchedule(card));
+                adapter.notifyDataSetChanged();
+                String msg = isFlexible
+                        ? "Đã bật học linh động: mỗi " + card.formatFlexibleCycleLabel() + "."
+                        : "Đã tắt học linh động · Quay về thuật toán SRS.";
+                Toast.makeText(AnkiCardsActivity.this, msg, Toast.LENGTH_SHORT).show();
+            }
+        };
+
+        try {
+            AnkiBackendFacade.getInstance().updateCardFlexibleSchedule(
+                    card.getId(),
+                    isFlexible,
+                    safeValue,
+                    safeUnit,
+                    new DataCallback<Void>() {
+                        @Override
+                        public void onSuccess(Void result) {
+                            AnkiDataBridge.updateLocalCardFlexible(
+                                    AnkiCardsActivity.this, card.getId(), isFlexible, safeValue, safeUnit, false);
+                            applyUi.run();
+                        }
+
+                        @Override
+                        public void onError(Exception e) {
+                            AnkiDataBridge.updateLocalCardFlexible(
+                                    AnkiCardsActivity.this, card.getId(), isFlexible, safeValue, safeUnit, true);
+                            applyUi.run();
+                        }
+                    }
+            );
+        } catch (Exception e) {
+            AnkiDataBridge.updateLocalCardFlexible(
+                    AnkiCardsActivity.this, card.getId(), isFlexible, safeValue, safeUnit, true);
+            applyUi.run();
+        }
+    }
+
+    private static int parsePositiveCycleValue(@NonNull EditText editText, int fallback) {
+        String raw = editText.getText() != null ? editText.getText().toString().trim() : "";
+        try {
+            int val = Integer.parseInt(raw);
+            return val >= 1 ? Math.min(val, 365) : Math.max(1, fallback);
+        } catch (NumberFormatException e) {
+            return Math.max(1, fallback);
         }
     }
 
@@ -1041,17 +1154,25 @@ public class AnkiCardsActivity extends AppCompatActivity {
 
     @NonNull
     private String formatCardSchedule(@NonNull Card card) {
-        String intervalText = card.getInterval() <= 0
-                ? "Chu kỳ: 0 ngày"
-                : "Chu kỳ: " + card.getInterval() + " ngày";
+        String intervalText;
+        if (card.isFlexible()) {
+            intervalText = "Linh động: mỗi " + card.formatFlexibleCycleLabel();
+        } else {
+            intervalText = card.getInterval() <= 0
+                    ? "Chu kỳ: 0 ngày"
+                    : "Chu kỳ: " + card.getInterval() + " ngày";
+        }
         Timestamp due = card.getDueDate();
         if (due == null) {
             return intervalText;
         }
         Date dueDate = due.toDate();
+        String formattedDue = card.isFlexible() && card.isFlexibleHourly()
+                ? dueDateTimeFormat.format(dueDate)
+                : dueDateFormat.format(dueDate);
         String dueLabel = dueDate.getTime() <= System.currentTimeMillis()
                 ? "Đến hạn ngay"
-                : "Hạn: " + dueDateFormat.format(dueDate);
+                : "Hạn: " + formattedDue;
         return intervalText + "  ·  " + dueLabel;
     }
 

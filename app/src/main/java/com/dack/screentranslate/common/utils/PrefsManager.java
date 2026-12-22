@@ -4,11 +4,14 @@ import android.content.Context;
 import android.content.SharedPreferences;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDelegate;
+
+import com.dack.screentranslate.feature_anki.srs.SrsConfig;
 
 /**
  * Tiện ích lưu trữ các tùy chọn cấu hình cục bộ bằng {@link SharedPreferences}:
- * cặp ngôn ngữ nguồn/đích, chế độ Auto-Translate, nhắc ôn tập Anki và giao diện Sáng/Tối.
+ * cặp ngôn ngữ nguồn/đích, chế độ Auto-Translate, nhắc ôn tập Anki, lịch SRS cá nhân hóa và giao diện Sáng/Tối.
  */
 public final class PrefsManager {
 
@@ -21,6 +24,12 @@ public final class PrefsManager {
     private static final String KEY_THEME_MODE = "theme_mode";
     private static final String KEY_DAILY_NEW_LIMIT = "daily_new_limit";
     private static final String KEY_DAILY_REVIEW_LIMIT = "daily_review_limit";
+    private static final String KEY_SRS_PACE_PRESET = "srs_pace_preset";
+    private static final String KEY_SRS_HARD_DAYS = "srs_hard_days";
+    private static final String KEY_SRS_MEDIUM_DAYS = "srs_medium_days";
+    private static final String KEY_SRS_EASY_DAYS = "srs_easy_days";
+    private static final String KEY_SRS_INTERVAL_MODIFIER_PCT = "srs_interval_modifier_pct";
+    private static final String KEY_SRS_MAX_INTERVAL_DAYS = "srs_max_interval_days";
 
     public static final String DEFAULT_SOURCE_LANG = "en";
     public static final String DEFAULT_TARGET_LANG = "vi";
@@ -104,6 +113,29 @@ public final class PrefsManager {
 
     public void setDailyReviewLimit(int limit) {
         prefs.edit().putInt(KEY_DAILY_REVIEW_LIMIT, Math.max(0, limit)).apply();
+    }
+
+    @NonNull
+    public SrsConfig getSrsConfig() {
+        String presetKey = prefs.getString(KEY_SRS_PACE_PRESET, SrsConfig.PacePreset.STANDARD.getKey());
+        int hardDays = prefs.getInt(KEY_SRS_HARD_DAYS, SrsConfig.DEFAULT_HARD_DAYS);
+        int mediumDays = prefs.getInt(KEY_SRS_MEDIUM_DAYS, SrsConfig.DEFAULT_MEDIUM_DAYS);
+        int easyDays = prefs.getInt(KEY_SRS_EASY_DAYS, SrsConfig.DEFAULT_EASY_DAYS);
+        int modifierPct = prefs.getInt(KEY_SRS_INTERVAL_MODIFIER_PCT, 100);
+        int maxIntervalDays = prefs.getInt(KEY_SRS_MAX_INTERVAL_DAYS, SrsConfig.DEFAULT_MAX_INTERVAL_DAYS);
+        return SrsConfig.of(presetKey, hardDays, mediumDays, easyDays, modifierPct / 100.0, maxIntervalDays);
+    }
+
+    public void setSrsConfig(@Nullable SrsConfig config) {
+        SrsConfig resolved = config != null ? config : SrsConfig.standard();
+        prefs.edit()
+                .putString(KEY_SRS_PACE_PRESET, resolved.getPreset().getKey())
+                .putInt(KEY_SRS_HARD_DAYS, resolved.getHardDays())
+                .putInt(KEY_SRS_MEDIUM_DAYS, resolved.getMediumDays())
+                .putInt(KEY_SRS_EASY_DAYS, resolved.getEasyDays())
+                .putInt(KEY_SRS_INTERVAL_MODIFIER_PCT, resolved.getModifierPercent())
+                .putInt(KEY_SRS_MAX_INTERVAL_DAYS, resolved.getMaxIntervalDays())
+                .apply();
     }
 
     public int getThemeMode() {

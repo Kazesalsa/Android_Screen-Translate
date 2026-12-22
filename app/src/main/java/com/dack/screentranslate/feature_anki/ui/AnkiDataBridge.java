@@ -550,6 +550,34 @@ public final class AnkiDataBridge {
         });
     }
 
+    public static void updateLocalCardFlexible(@NonNull Context context,
+                                               @NonNull String cardId,
+                                               boolean isFlexible,
+                                               int intervalValue,
+                                               @Nullable String intervalUnit,
+                                               boolean pendingSync) {
+        Context appContext = context.getApplicationContext();
+        int safeValue = Math.max(1, intervalValue);
+        String safeUnit = Card.normalizeFlexibleUnit(intervalUnit);
+        AppExecutors.getInstance().diskIO().execute(() -> {
+            try {
+                if (pendingSync) {
+                    AppDatabase.getInstance(appContext).getOpenHelper().getWritableDatabase().execSQL(
+                            "UPDATE cards SET is_flexible = ?, flexible_interval_value = ?, flexible_interval_unit = ?, "
+                                    + "sync_status = CASE WHEN sync_status = 3 THEN 3 ELSE 1 END WHERE id = ?",
+                            new Object[]{isFlexible ? 1 : 0, safeValue, safeUnit, cardId}
+                    );
+                } else {
+                    AppDatabase.getInstance(appContext).getOpenHelper().getWritableDatabase().execSQL(
+                            "UPDATE cards SET is_flexible = ?, flexible_interval_value = ?, flexible_interval_unit = ? WHERE id = ?",
+                            new Object[]{isFlexible ? 1 : 0, safeValue, safeUnit, cardId}
+                    );
+                }
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
     public static void clearLocalFlagOnCards(@NonNull Context context, @NonNull String flagId) {
         Context appContext = context.getApplicationContext();
         AppExecutors.getInstance().diskIO().execute(() -> {

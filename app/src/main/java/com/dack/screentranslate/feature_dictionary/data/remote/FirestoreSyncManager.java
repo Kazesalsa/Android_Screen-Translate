@@ -526,6 +526,9 @@ public class FirestoreSyncManager implements RemoteSyncGateway {
         safeUpdates.put(Card.FIELD_DECK_ID, card.getDeckId() != null ? card.getDeckId() : "");
         safeUpdates.put(Card.FIELD_FLAG_ID, card.getFlagId());
         safeUpdates.put(Card.FIELD_IS_SUSPENDED, card.isSuspended());
+        safeUpdates.put(Card.FIELD_IS_FLEXIBLE, card.isFlexible());
+        safeUpdates.put(Card.FIELD_FLEXIBLE_INTERVAL_VALUE, card.getFlexibleIntervalValue());
+        safeUpdates.put(Card.FIELD_FLEXIBLE_INTERVAL_UNIT, card.getFlexibleIntervalUnit());
         if (includeSrsFields) {
             Map<String, Object> fullMap = card.toMap();
             safeUpdates.put(Card.FIELD_STATUS, fullMap.get(Card.FIELD_STATUS));

@@ -86,6 +86,18 @@ public class UserRepository {
         remoteDataSource.updateDailyLimits(userId.trim(), dailyNewLimit, dailyReviewLimit, callback);
     }
 
+    public void updateSrsConfig(String userId,
+                                com.dack.screentranslate.feature_anki.srs.SrsConfig config,
+                                DataCallback<Void> callback) {
+        if (ValidationUtils.isBlank(userId)) {
+            callback.onError(new IllegalArgumentException("User ID must not be empty"));
+            return;
+        }
+        com.dack.screentranslate.feature_anki.srs.SrsConfig resolved =
+                config != null ? config : com.dack.screentranslate.feature_anki.srs.SrsConfig.standard();
+        remoteDataSource.updateSrsConfig(userId.trim(), resolved, callback);
+    }
+
     private List<Flag> buildDefaultFlags(String userId, Timestamp now) {
         List<Flag> flags = new ArrayList<>();
         String ownerId = userId != null ? userId : "";

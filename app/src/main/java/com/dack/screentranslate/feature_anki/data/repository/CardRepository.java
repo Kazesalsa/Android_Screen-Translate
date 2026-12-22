@@ -91,6 +91,20 @@ public class CardRepository {
         remoteDataSource.toggleSuspendCard(cardId.trim(), isSuspended, callback);
     }
 
+    public void updateCardFlexibleSchedule(String cardId,
+                                           boolean isFlexible,
+                                           int flexibleIntervalValue,
+                                           String flexibleIntervalUnit,
+                                           DataCallback<Void> callback) {
+        if (ValidationUtils.isBlank(cardId)) {
+            callback.onError(new IllegalArgumentException("Card ID must not be empty"));
+            return;
+        }
+        int safeValue = Math.max(1, flexibleIntervalValue);
+        String safeUnit = Card.normalizeFlexibleUnit(flexibleIntervalUnit);
+        remoteDataSource.updateCardFlexibleSchedule(cardId.trim(), isFlexible, safeValue, safeUnit, callback);
+    }
+
     public void getStudyQueue(String deckId,
                               int dailyNewLimit,
                               int dailyReviewLimit,
@@ -340,12 +354,34 @@ public class CardRepository {
     public int previewNextIntervalDays(Card card,
                                        TypedAnswerEvaluation evaluation,
                                        Difficulty selectedDifficulty) {
-        return srsScheduler.previewIntervalDays(card, evaluation, selectedDifficulty);
+        return previewNextIntervalDays(card, evaluation, selectedDifficulty, null);
+    }
+
+    public int previewNextIntervalDays(Card card,
+                                       TypedAnswerEvaluation evaluation,
+                                       Difficulty selectedDifficulty,
+                                       com.dack.screentranslate.feature_anki.srs.SrsConfig config) {
+        return srsScheduler.previewIntervalDays(card, evaluation, selectedDifficulty, config);
+    }
+
+    public String previewNextIntervalLabel(Card card,
+                                           TypedAnswerEvaluation evaluation,
+                                           Difficulty selectedDifficulty,
+                                           com.dack.screentranslate.feature_anki.srs.SrsConfig config) {
+        return srsScheduler.previewIntervalLabel(card, evaluation, selectedDifficulty, config);
     }
 
     public void submitStudyReview(Card card,
                                   TypedAnswerEvaluation evaluation,
                                   Difficulty selectedDifficulty,
+                                  DataCallback<TypedReviewResult> callback) {
+        submitStudyReview(card, evaluation, selectedDifficulty, null, callback);
+    }
+
+    public void submitStudyReview(Card card,
+                                  TypedAnswerEvaluation evaluation,
+                                  Difficulty selectedDifficulty,
+                                  com.dack.screentranslate.feature_anki.srs.SrsConfig config,
                                   DataCallback<TypedReviewResult> callback) {
         if (card == null || ValidationUtils.isBlank(card.getId())) {
             callback.onError(new IllegalArgumentException("Card ID must not be empty"));
@@ -366,7 +402,7 @@ public class CardRepository {
         Timestamp previousLastReviewedAt = card.getLastReviewedAt();
         Timestamp previousDueDate = card.getDueDate();
 
-        srsScheduler.applyCombinedReview(card, evaluation, selectedDifficulty);
+        srsScheduler.applyCombinedReview(card, evaluation, selectedDifficulty, config);
 
         remoteDataSource.updateCardReviewState(card, new DataCallback<Card>() {
             @Override

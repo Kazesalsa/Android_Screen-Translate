@@ -67,6 +67,16 @@ public class CardEntity {
     @ColumnInfo(name = "is_suspended")
     private boolean isSuspended = false;
 
+    @ColumnInfo(name = "is_flexible", defaultValue = "0")
+    private boolean isFlexible = false;
+
+    @ColumnInfo(name = "flexible_interval_value", defaultValue = "1")
+    private int flexibleIntervalValue = 1;
+
+    @NonNull
+    @ColumnInfo(name = "flexible_interval_unit", defaultValue = "DAYS")
+    private String flexibleIntervalUnit = "DAYS";
+
     @ColumnInfo(name = "interval")
     private int interval = 0;
 
@@ -96,6 +106,26 @@ public class CardEntity {
                       @Nullable Long lastReviewedAt,
                       long dueDate,
                       int syncStatus) {
+        this(id, noteId, deckId, flagId, cardType, status, difficulty, isSuspended,
+                false, 1, "DAYS", interval, lastReviewedAt, dueDate, syncStatus);
+    }
+
+    @Ignore
+    public CardEntity(@NonNull String id,
+                      @NonNull String noteId,
+                      @NonNull String deckId,
+                      @Nullable String flagId,
+                      @NonNull String cardType,
+                      @NonNull String status,
+                      @Nullable String difficulty,
+                      boolean isSuspended,
+                      boolean isFlexible,
+                      int flexibleIntervalValue,
+                      @Nullable String flexibleIntervalUnit,
+                      int interval,
+                      @Nullable Long lastReviewedAt,
+                      long dueDate,
+                      int syncStatus) {
         this.id = id;
         this.noteId = noteId;
         this.deckId = deckId;
@@ -104,6 +134,11 @@ public class CardEntity {
         this.status = status;
         this.difficulty = difficulty;
         this.isSuspended = isSuspended;
+        this.isFlexible = isFlexible;
+        this.flexibleIntervalValue = Math.max(1, flexibleIntervalValue);
+        this.flexibleIntervalUnit = (flexibleIntervalUnit != null && "HOURS".equalsIgnoreCase(flexibleIntervalUnit.trim()))
+                ? "HOURS"
+                : "DAYS";
         this.interval = interval;
         this.lastReviewedAt = lastReviewedAt;
         this.dueDate = dueDate;
@@ -179,6 +214,33 @@ public class CardEntity {
 
     public void setSuspended(boolean suspended) {
         isSuspended = suspended;
+    }
+
+    public boolean isFlexible() {
+        return isFlexible;
+    }
+
+    public void setFlexible(boolean flexible) {
+        isFlexible = flexible;
+    }
+
+    public int getFlexibleIntervalValue() {
+        return flexibleIntervalValue;
+    }
+
+    public void setFlexibleIntervalValue(int flexibleIntervalValue) {
+        this.flexibleIntervalValue = Math.max(1, flexibleIntervalValue);
+    }
+
+    @NonNull
+    public String getFlexibleIntervalUnit() {
+        return flexibleIntervalUnit;
+    }
+
+    public void setFlexibleIntervalUnit(@Nullable String flexibleIntervalUnit) {
+        this.flexibleIntervalUnit = (flexibleIntervalUnit != null && "HOURS".equalsIgnoreCase(flexibleIntervalUnit.trim()))
+                ? "HOURS"
+                : "DAYS";
     }
 
     public int getInterval() {

@@ -15,8 +15,10 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
+import android.widget.RadioButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -45,6 +47,7 @@ import com.dack.screentranslate.feature_anki.garden.StudyGardenActivity;
 import com.dack.screentranslate.feature_anki.garden.StudyGardenManager;
 import com.dack.screentranslate.feature_anki.garden.TreeArtworkView;
 import com.dack.screentranslate.feature_anki.garden.TreeSpecies;
+import com.dack.screentranslate.feature_anki.srs.SrsConfig;
 import com.dack.screentranslate.feature_anki.srs.SrsScheduler;
 import com.dack.screentranslate.feature_anki.srs.TypedAnswerEvaluation;
 import com.dack.screentranslate.feature_anki.srs.TypedReviewResult;
@@ -55,6 +58,7 @@ import com.dack.screentranslate.feature_dictionary.data.local.entity.NoteEntity;
 import com.dack.screentranslate.feature_dictionary.data.local.entity.SyncStatus;
 import com.dack.screentranslate.feature_dictionary.data.mapper.DictionaryEntityMapper;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.firebase.Timestamp;
 
 import java.util.ArrayDeque;
@@ -90,7 +94,15 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private ProgressBar progressSession;
     private ProgressBar progressLoading;
     private View layoutCardTools;
+    private ImageButton btnFlashcardFlexible;
     private View btnFlashcardSuspend;
+    private View layoutFlashcardFlexiblePanel;
+    private SwitchMaterial switchFlashcardFlexible;
+    private View layoutFlashcardFlexibleInput;
+    private EditText etFlashcardFlexibleValue;
+    private RadioButton rbFlashcardFlexibleHour;
+    private RadioButton rbFlashcardFlexibleDay;
+    private Button btnFlashcardFlexibleApply;
     private View layoutSessionStatusBar;
     private TextView tvSessionRemNew;
     private TextView tvSessionRemRelearn;
@@ -164,6 +176,8 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private final List<Flag> userFlags = new ArrayList<>();
     private final Set<String> rewardedCardIds = new HashSet<>();
     private final SrsScheduler localScheduler = new SrsScheduler();
+    @NonNull
+    private SrsConfig activeSrsConfig = SrsConfig.standard();
 
     private int totalInitialCards = 0;
     private int completedCount = 0;
@@ -181,6 +195,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private boolean isSubmittingRating = false;
     private boolean isSuspendingCard = false;
     private boolean hasMilestoneText = false;
+    private boolean suppressFlexibleSwitch = false;
 
     @Nullable
     private AnkiTtsManager ttsManager;
@@ -244,7 +259,15 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         progressSession = findViewById(R.id.progressFlashcardSession);
         progressLoading = findViewById(R.id.progressFlashcardLoading);
         layoutCardTools = findViewById(R.id.layoutCardTools);
+        btnFlashcardFlexible = findViewById(R.id.btnFlashcardFlexible);
         btnFlashcardSuspend = findViewById(R.id.btnFlashcardSuspend);
+        layoutFlashcardFlexiblePanel = findViewById(R.id.layoutFlashcardFlexiblePanel);
+        switchFlashcardFlexible = findViewById(R.id.switchFlashcardFlexible);
+        layoutFlashcardFlexibleInput = findViewById(R.id.layoutFlashcardFlexibleInput);
+        etFlashcardFlexibleValue = findViewById(R.id.etFlashcardFlexibleValue);
+        rbFlashcardFlexibleHour = findViewById(R.id.rbFlashcardFlexibleHour);
+        rbFlashcardFlexibleDay = findViewById(R.id.rbFlashcardFlexibleDay);
+        btnFlashcardFlexibleApply = findViewById(R.id.btnFlashcardFlexibleApply);
         layoutSessionStatusBar = findViewById(R.id.layoutSessionStatusBar);
         tvSessionRemNew = findViewById(R.id.tvSessionRemNew);
         tvSessionRemRelearn = findViewById(R.id.tvSessionRemRelearn);
@@ -307,7 +330,20 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private void bindEvents() {
         findViewById(R.id.btnFlashcardBack).setOnClickListener(v -> finish());
         btnDoneBack.setOnClickListener(v -> finish());
+        btnFlashcardFlexible.setOnClickListener(v -> toggleFlexiblePanel());
         btnFlashcardSuspend.setOnClickListener(v -> suspendCurrentCard());
+        switchFlashcardFlexible.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (suppressFlexibleSwitch || currentCard == null) {
+                return;
+            }
+            layoutFlashcardFlexibleInput.setVisibility(isChecked ? View.VISIBLE : View.GONE);
+            int val = parseFlexibleInputOrFallback(currentCard.getFlexibleIntervalValue());
+            String unit = rbFlashcardFlexibleHour.isChecked()
+                    ? Card.FLEXIBLE_UNIT_HOURS
+                    : Card.FLEXIBLE_UNIT_DAYS;
+            saveCurrentCardFlexible(isChecked, val, unit);
+        });
+        btnFlashcardFlexibleApply.setOnClickListener(v -> applyFlexibleCycleFromPanel());
         layoutDewPill.setOnClickListener(v ->
                 startActivity(new Intent(this, StudyGardenActivity.class)));
         btnSessionOpenGarden.setOnClickListener(v ->
@@ -516,29 +552,26 @@ public class FlashcardSessionActivity extends AppCompatActivity {
             }
         }
 
-        AnkiBackendFacade facade = AnkiBackendFacade.getInstance();
-        int daysAgain = facade.previewNextIntervalDays(card, eval, Difficulty.AGAIN);
-        int daysHard = facade.previewNextIntervalDays(card, eval, Difficulty.HARD);
-        int daysMedium = facade.previewNextIntervalDays(card, eval, Difficulty.MEDIUM);
-        int daysEasy = facade.previewNextIntervalDays(card, eval, Difficulty.EASY);
-
-        btnRateAgain.setText("Quên\n" + formatIntervalLabel(daysAgain));
-        btnRateHard.setText("Khó\n" + formatIntervalLabel(daysHard));
-        btnRateMedium.setText("Tốt\n" + formatIntervalLabel(daysMedium));
-        btnRateEasy.setText("Dễ\n" + formatIntervalLabel(daysEasy));
+        refreshRatingButtonLabels(card, eval);
     }
 
-    @NonNull
-    private static String formatIntervalLabel(int days) {
-        if (days <= 0) {
-            return "Lặp lại";
-        }
-        return days + " ngày";
+    private void refreshRatingButtonLabels(@NonNull Card card, @NonNull TypedAnswerEvaluation eval) {
+        AnkiBackendFacade facade = AnkiBackendFacade.getInstance();
+        String labelAgain = facade.previewNextIntervalLabel(card, eval, Difficulty.AGAIN, activeSrsConfig);
+        String labelHard = facade.previewNextIntervalLabel(card, eval, Difficulty.HARD, activeSrsConfig);
+        String labelMedium = facade.previewNextIntervalLabel(card, eval, Difficulty.MEDIUM, activeSrsConfig);
+        String labelEasy = facade.previewNextIntervalLabel(card, eval, Difficulty.EASY, activeSrsConfig);
+
+        btnRateAgain.setText("Quên\n" + labelAgain);
+        btnRateHard.setText("Khó\n" + labelHard);
+        btnRateMedium.setText("Tốt\n" + labelMedium);
+        btnRateEasy.setText("Dễ\n" + labelEasy);
     }
 
     private void loadSessionData() {
         progressLoading.setVisibility(View.VISIBLE);
         PrefsManager prefs = PrefsManager.getInstance(this);
+        activeSrsConfig = prefs.getSrsConfig();
         currentUserId = DictionaryModule.getInstance(this)
                 .getUserSessionProvider()
                 .getCurrentUserId();
@@ -1172,6 +1205,8 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         updateProgressHeader();
         layoutSessionDone.setVisibility(View.GONE);
         layoutCardTools.setVisibility(View.VISIBLE);
+        layoutFlashcardFlexiblePanel.setVisibility(View.GONE);
+        btnFlashcardFlexible.setEnabled(true);
         btnFlashcardSuspend.setEnabled(true);
         layoutSessionStatusBar.setVisibility(View.VISIBLE);
         cardFlashcard.setVisibility(View.VISIBLE);
@@ -1199,9 +1234,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
         tvCardTypeBadge.setText(SrsUiFormatter.formatCardType(cardType));
         SrsUiFormatter.bindStatusBadge(tvCardStatusBadge, currentCard.getStatus(), currentCard.isSuspended());
-        tvCardIntervalBadge.setText(currentCard.getInterval() <= 0
-                ? "0 ngày"
-                : currentCard.getInterval() + " ngày");
+        refreshFlexibleUi();
         refreshFlagViews();
 
         if (cardType == CardType.BACK_TO_FRONT) {
@@ -1326,6 +1359,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                 reviewedCard,
                 eval,
                 difficulty,
+                activeSrsConfig,
                 new DataCallback<TypedReviewResult>() {
                     @Override
                     public void onSuccess(TypedReviewResult result) {
@@ -1341,7 +1375,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
 
                     @Override
                     public void onError(Exception e) {
-                        localScheduler.applyCombinedReview(reviewedCard, eval, difficulty);
+                        localScheduler.applyCombinedReview(reviewedCard, eval, difficulty, activeSrsConfig);
                         persistCardLocallyIfPresent(reviewedCard, SyncStatus.PENDING_SRS_REVIEW);
                         if (isFinishing() || isDestroyed()) {
                             return;
@@ -1359,15 +1393,19 @@ public class FlashcardSessionActivity extends AppCompatActivity {
                                          boolean exactTyped) {
         isSubmittingRating = false;
         setRatingButtonsEnabled(true);
+        btnFlashcardFlexible.setEnabled(true);
         btnFlashcardSuspend.setEnabled(true);
-        if (resolved.getInterval() > 0) {
+        boolean scheduledForward = resolved.isFlexible()
+                ? (difficulty != Difficulty.AGAIN)
+                : (resolved.getInterval() > 0);
+        if (scheduledForward) {
             recordDailyQuotaUsedToday(currentUserId, wasNewCard);
             String cardId = resolved.getId();
             if (cardId == null || rewardedCardIds.add(cardId)) {
                 rewardTreeWaterOnReview(difficulty, exactTyped);
             }
         }
-        advanceAfterReview(previousStatus, resolved);
+        advanceAfterReview(previousStatus, resolved, difficulty);
     }
 
     private void rewardTreeWaterOnReview(@NonNull Difficulty difficulty, boolean exactTypedMatch) {
@@ -1411,13 +1449,181 @@ public class FlashcardSessionActivity extends AppCompatActivity {
         }
     }
 
-    private void advanceAfterReview(@Nullable CardStatus previousStatus, @NonNull Card updatedCard) {
-        if (previousStatus == CardStatus.NEW || updatedCard.getInterval() == 0) {
+    private void advanceAfterReview(@Nullable CardStatus previousStatus,
+                                    @NonNull Card updatedCard,
+                                    @NonNull Difficulty difficulty) {
+        boolean repeatInSession;
+        if (updatedCard.isFlexible()) {
+            repeatInSession = (difficulty == Difficulty.AGAIN);
+        } else {
+            repeatInSession = (previousStatus == CardStatus.NEW || updatedCard.getInterval() == 0);
+        }
+        if (repeatInSession) {
             studyQueue.offer(updatedCard);
         } else {
             completedCount++;
         }
         showNextCard();
+    }
+
+    private void toggleFlexiblePanel() {
+        if (currentCard == null) {
+            return;
+        }
+        hideKeyboard();
+        boolean nextVisible = layoutFlashcardFlexiblePanel.getVisibility() != View.VISIBLE;
+        if (nextVisible) {
+            refreshFlexibleUi();
+            layoutFlashcardFlexiblePanel.setVisibility(View.VISIBLE);
+        } else {
+            layoutFlashcardFlexiblePanel.setVisibility(View.GONE);
+        }
+    }
+
+    private void refreshFlexibleUi() {
+        if (currentCard == null) {
+            return;
+        }
+        boolean flexible = currentCard.isFlexible();
+        int iconTint = getColor(flexible ? R.color.garden_accent : R.color.text_secondary);
+        btnFlashcardFlexible.setImageTintList(ColorStateList.valueOf(iconTint));
+
+        if (flexible) {
+            tvCardIntervalBadge.setText("Linh động · " + currentCard.formatFlexibleCycleLabel());
+        } else {
+            tvCardIntervalBadge.setText(currentCard.getInterval() <= 0
+                    ? "0 ngày"
+                    : currentCard.getInterval() + " ngày");
+        }
+
+        suppressFlexibleSwitch = true;
+        try {
+            switchFlashcardFlexible.setChecked(flexible);
+            layoutFlashcardFlexibleInput.setVisibility(flexible ? View.VISIBLE : View.GONE);
+            etFlashcardFlexibleValue.setText(String.valueOf(currentCard.getFlexibleIntervalValue()));
+            if (currentCard.isFlexibleHourly()) {
+                rbFlashcardFlexibleHour.setChecked(true);
+            } else {
+                rbFlashcardFlexibleDay.setChecked(true);
+            }
+        } finally {
+            suppressFlexibleSwitch = false;
+        }
+
+        if (hasRevealedOnce && currentEvaluation != null) {
+            refreshRatingButtonLabels(currentCard, currentEvaluation);
+        }
+    }
+
+    private void applyFlexibleCycleFromPanel() {
+        if (currentCard == null) {
+            return;
+        }
+        String raw = etFlashcardFlexibleValue.getText() != null
+                ? etFlashcardFlexibleValue.getText().toString().trim()
+                : "";
+        int val;
+        try {
+            val = Integer.parseInt(raw);
+        } catch (NumberFormatException e) {
+            val = 0;
+        }
+        if (val < 1 || val > 365) {
+            etFlashcardFlexibleValue.setError("Nhập 1–365");
+            return;
+        }
+        etFlashcardFlexibleValue.setError(null);
+        hideKeyboard();
+        String unit = rbFlashcardFlexibleHour.isChecked()
+                ? Card.FLEXIBLE_UNIT_HOURS
+                : Card.FLEXIBLE_UNIT_DAYS;
+        saveCurrentCardFlexible(true, val, unit);
+    }
+
+    private int parseFlexibleInputOrFallback(int fallback) {
+        String raw = etFlashcardFlexibleValue.getText() != null
+                ? etFlashcardFlexibleValue.getText().toString().trim()
+                : "";
+        try {
+            int val = Integer.parseInt(raw);
+            return val >= 1 ? Math.min(val, 365) : Math.max(1, fallback);
+        } catch (NumberFormatException e) {
+            return Math.max(1, fallback);
+        }
+    }
+
+    private void saveCurrentCardFlexible(boolean isFlexible, int value, @NonNull String unit) {
+        if (currentCard == null || currentCard.getId() == null) {
+            return;
+        }
+        final Card targetCard = currentCard;
+        final int safeValue = Math.max(1, value);
+        final String safeUnit = Card.normalizeFlexibleUnit(unit);
+        switchFlashcardFlexible.setEnabled(false);
+        btnFlashcardFlexibleApply.setEnabled(false);
+
+        Runnable finishUi = () -> {
+            targetCard.setFlexible(isFlexible);
+            targetCard.setFlexibleIntervalValue(safeValue);
+            targetCard.setFlexibleIntervalUnit(safeUnit);
+            if (!isFinishing() && !isDestroyed()) {
+                switchFlashcardFlexible.setEnabled(true);
+                btnFlashcardFlexibleApply.setEnabled(true);
+                if (currentCard == targetCard) {
+                    refreshFlexibleUi();
+                }
+                String msg = isFlexible
+                        ? "Đã bật học linh động: mỗi " + targetCard.formatFlexibleCycleLabel() + "."
+                        : "Đã tắt học linh động · Quay về thuật toán SRS.";
+                Toast.makeText(FlashcardSessionActivity.this, msg, Toast.LENGTH_SHORT).show();
+            }
+        };
+
+        try {
+            AnkiBackendFacade.getInstance().updateCardFlexibleSchedule(
+                    targetCard.getId(),
+                    isFlexible,
+                    safeValue,
+                    safeUnit,
+                    new DataCallback<Void>() {
+                        @Override
+                        public void onSuccess(Void data) {
+                            AnkiDataBridge.updateLocalCardFlexible(
+                                    FlashcardSessionActivity.this,
+                                    targetCard.getId(),
+                                    isFlexible,
+                                    safeValue,
+                                    safeUnit,
+                                    false
+                            );
+                            finishUi.run();
+                        }
+
+                        @Override
+                        public void onError(Exception e) {
+                            AnkiDataBridge.updateLocalCardFlexible(
+                                    FlashcardSessionActivity.this,
+                                    targetCard.getId(),
+                                    isFlexible,
+                                    safeValue,
+                                    safeUnit,
+                                    true
+                            );
+                            finishUi.run();
+                        }
+                    }
+            );
+        } catch (Exception e) {
+            AnkiDataBridge.updateLocalCardFlexible(
+                    FlashcardSessionActivity.this,
+                    targetCard.getId(),
+                    isFlexible,
+                    safeValue,
+                    safeUnit,
+                    true
+            );
+            finishUi.run();
+        }
     }
 
     private void showFlagPickerDialog() {
@@ -1500,6 +1706,7 @@ public class FlashcardSessionActivity extends AppCompatActivity {
     private void showSessionCompleted() {
         updateProgressHeader();
         layoutCardTools.setVisibility(View.GONE);
+        layoutFlashcardFlexiblePanel.setVisibility(View.GONE);
         layoutSessionStatusBar.setVisibility(View.GONE);
         cardFlashcard.setVisibility(View.GONE);
         layoutPreFlipControls.setVisibility(View.GONE);

@@ -6,6 +6,8 @@ import androidx.annotation.NonNull;
 import androidx.room.Database;
 import androidx.room.Room;
 import androidx.room.RoomDatabase;
+import androidx.room.migration.Migration;
+import androidx.sqlite.db.SupportSQLiteDatabase;
 
 import com.dack.screentranslate.feature_dictionary.data.local.entity.CardEntity;
 import com.dack.screentranslate.feature_dictionary.data.local.entity.DeckEntity;
@@ -26,12 +28,21 @@ import com.dack.screentranslate.feature_dictionary.data.local.entity.Translation
                 TranslationHistoryEntity.class,
                 DictionaryCacheEntity.class
         },
-        version = 1,
+        version = 2,
         exportSchema = false
 )
 public abstract class AppDatabase extends RoomDatabase {
 
     public static final String DATABASE_NAME = "screen_translate_dictionary.db";
+
+    public static final Migration MIGRATION_1_2 = new Migration(1, 2) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase db) {
+            db.execSQL("ALTER TABLE cards ADD COLUMN is_flexible INTEGER NOT NULL DEFAULT 0");
+            db.execSQL("ALTER TABLE cards ADD COLUMN flexible_interval_value INTEGER NOT NULL DEFAULT 1");
+            db.execSQL("ALTER TABLE cards ADD COLUMN flexible_interval_unit TEXT NOT NULL DEFAULT 'DAYS'");
+        }
+    };
 
     private static volatile AppDatabase instance;
 
@@ -58,6 +69,7 @@ public abstract class AppDatabase extends RoomDatabase {
                                     AppDatabase.class,
                                     DATABASE_NAME
                             )
+                            .addMigrations(MIGRATION_1_2)
                             .fallbackToDestructiveMigration()
                             .build();
                 }
